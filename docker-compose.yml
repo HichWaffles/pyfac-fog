@@ -1,0 +1,116 @@
+# A laptop in the PYFAC fog. `join.ps1` / `join.sh` write .env and config/ca.crt and start it; `fog` controls it.
+# Two workers, each optional, each its own node with its own identity:
+#   worker-llm    reads CVs: splits, extracts, summarises, reviews, links skills (useful with an NVIDIA GPU)
+#   worker-embed  search vectors only, always on the CPU (any laptop can help here)
+# The orchestrator hands each worker only the task types it advertises; laptops never talk to each other.
+#
+# COMPOSE_PROFILES (in .env) picks the workers and where the LLM runs:
+#   llm     the LLM worker            embed   the embedding worker (with its own CPU Ollama)
+#   nvidia  LLM on the NVIDIA GPU     cpu     LLM on the CPU (works anywhere, slow)
+#   neither nvidia nor cpu: the laptop's own Ollama at OLLAMA_URL=http://host.docker.internal:11434 (macOS, AMD).
+#
+# Status page: http://127.0.0.1:7801 (both workers on one page). The ports are published on 127.0.0.1 only: nothing
+# outside the laptop can reach them.
+name: pyfac-fog
+
+x-worker: &worker
+  restart: unless-stopped
+  env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  stop_grace_period: 20s                # running tasks are handed back to the fleet, not finished
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  worker-llm:
+    <<: *worker
+    profiles: [llm]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        NODE_IMAGE: ghcr.io/hichwaffles/resume-node-llm:${NODE_IMAGE_TAG:-latest}
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-llm:${FOG_IMAGE_TAG:-latest}
+    environment:
+      NODE_NAME: ${NODE_NAME:-laptop}-llm
+      FOG_ROLE: llm
+      ENROLLMENT_TOKEN: ${LLM_ENROLLMENT_TOKEN:-}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      STATUS_PORT: "7801"
+      STATUS_PEERS: ${STATUS_PEERS:-7801,7802}
+    ports:
+      - "127.0.0.1:7801:7801"
+    volumes:
+      - identity-llm:/data              # this worker's key, certificate and pause switch
+      - ./config:/config:ro             # ca.crt from the orchestrator (first enrollment only)
+
+  worker-embed:
+    <<: *worker
+    profiles: [embed]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        NODE_IMAGE: ghcr.io/hichwaffles/resume-node-embed:${NODE_IMAGE_TAG:-latest}
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-embed:${FOG_IMAGE_TAG:-latest}
+    environment:
+      NODE_NAME: ${NODE_NAME:-laptop}-embed
+      FOG_ROLE: embed
+      ENROLLMENT_TOKEN: ${EMBED_ENROLLMENT_TOKEN:-}
+      OLLAMA_URL: ${EMBED_OLLAMA_URL:-http://ollama-embed:11434}
+      STATUS_PORT: "7802"
+      STATUS_PEERS: ${STATUS_PEERS:-7801,7802}
+    ports:
+      - "127.0.0.1:7802:7802"
+    volumes:
+      - identity-embed:/data
+      - ./config:/config:ro
+    depends_on: [ollama-embed]
+
+  # The LLM's model server: on the GPU (nvidia) or the CPU (cpu).
+  ollama:
+    image: ollama/ollama:0.40.3
+    profiles: [nvidia]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ollama-cpu:
+    image: ollama/ollama:0.40.3
+    profiles: [cpu]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - models:/root/.ollama
+    networks:
+      default:
+        aliases: [ollama]
+
+  # The embedding model's own server, always on the CPU, so it never takes GPU memory from the LLM.
+  ollama-embed:
+    image: ollama/ollama:0.40.3
+    profiles: [embed]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      - models-embed:/root/.ollama
+
+volumes:
+  identity-llm:
+  identity-embed:
+  models:
+  models-embed:
