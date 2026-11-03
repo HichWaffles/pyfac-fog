@@ -114,7 +114,7 @@ function render() {
   document.getElementById("workers").innerHTML = workers.map(w => {
     const [tone, head, detail] = describe(w);
     const s = w.data || {};
-    const model = s.model || s.embed_model || "";
+    const model = (s.model || s.embed_model || "") + (s.build && s.build.quantization ? " " + s.build.quantization : "");
     const facts = w.ok ? [
       ["Done", s.done], ["Failed", s.failed],
       s.connected_seconds != null && ["Connected for", dur(s.connected_seconds)],

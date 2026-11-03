@@ -104,3 +104,23 @@ async def test_embedding_worker_reports_its_role(tmp_path):
     agent = make_agent(tmp_path, "--task-types", "embed.*,link_embed")
     s = agent.status()
     assert s["role"] == "embed" and s["model"] is None and s["embed_model"] == "qwen3-embedding:0.6b"
+
+
+def test_the_worker_declares_its_hardware_and_model_builds(tmp_path, monkeypatch):
+    for k, v in {"FOG_GPU_VENDOR": "nvidia", "FOG_GPU_NAME": "RTX 3050 Laptop GPU", "FOG_GPU_MB": "4096",
+                 "FOG_CPU_CORES": "16", "FOG_RAM_MB": "15800", "FOG_OS": "Windows 11"}.items():
+        monkeypatch.setenv(k, v)
+    agent = make_agent(tmp_path, "--task-types", "ingest,segment,extract.*", "--model", "qwen3:4b")
+    agent.builds = {"qwen3:4b": {"quantization": "Q4_K_M", "digest": "sha256:359d7dd4bcda"}}
+    caps = agent.capabilities()
+    assert caps["hardware"] == {"gpu": {"vendor": "nvidia", "name": "RTX 3050 Laptop GPU", "vram_mb": 4096},
+                                "cpu_cores": 16, "ram_mb": 15800, "os": "Windows 11"}
+    assert caps["llm"]["quantization"] == "Q4_K_M" and caps["llm"]["model"] == "qwen3:4b"
+    assert agent.status()["build"]["quantization"] == "Q4_K_M"
+
+
+def test_heartbeats_carry_the_laptops_own_load(tmp_path):
+    agent = make_agent(tmp_path)
+    agent._util = (0.85, 0.6)
+    hb = agent._heartbeat_message().heartbeat
+    assert round(hb.util.cpu, 2) == 0.85 and round(hb.util.ram, 2) == 0.6

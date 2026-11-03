@@ -6,7 +6,10 @@ It runs the unchanged agent from resume_extractor (enrollment, mutual TLS, signe
 - a status of its own (connected or not, what it's working on, totals, battery, recent tasks), served as JSON and as a
   small page on STATUS_PORT (published only on the laptop's 127.0.0.1, see docker-compose.yml);
 - pause / resume from the laptop: no new work while paused, running tasks finish; kept across restarts in /data.
-The orchestrator sees a pause through the heartbeat (free_slots 0, paused), so nothing changes on its side."""
+  The orchestrator sees a pause through the heartbeat (free_slots 0, paused), so nothing changes on its side;
+- what the orchestrator scores it by: the laptop's hardware (from join.ps1 / join.sh, which see the real machine
+  rather than Docker's VM) and the exact build of each model it holds (quantisation and digest, from Ollama), in its
+  capabilities; and how busy the laptop is with other things, in each heartbeat."""
 from __future__ import annotations
 
 import asyncio
@@ -16,6 +19,8 @@ import os
 import signal
 import time
 from pathlib import Path
+
+import httpx
 
 from node.agent import AGENT_VERSION, Agent, NodeRefused, parser
 
@@ -41,6 +46,9 @@ class FogAgent(Agent):
         self._pause_file = self.dir / "paused"
         self.paused_by_laptop = self._pause_file.exists()
         self.paused = self.paused_by_laptop
+        self.builds: dict[str, dict] = {}                          # model name → quantization, digest, parameters
+        self._util = (0.0, 0.0)                                    # cpu, ram: the laptop's load besides our tasks
+        self._sampler: asyncio.Task | None = None
 
     # ── state ────────────────────────────────────────────────────────────────────────────────────────────
     def _set(self, state: str, error: str = "") -> None:
@@ -51,6 +59,64 @@ class FogAgent(Agent):
     async def ensure_models(self) -> None:
         self._set("pulling_models")
         await super().ensure_models()
+        await self._read_builds()
+
+    async def _read_builds(self) -> None:
+        """Which build of each model Ollama holds: a floating tag like qwen3:4b moves to another build when Ollama
+        republishes it, and the orchestrator compares laptops (and accepts embeddings) per build."""
+        wanted = ([self.args.model] if self.runs_llm() else []) + ([self.args.embed_model] if self.runs_embeddings() else [])
+        try:
+            async with httpx.AsyncClient(base_url=self.args.ollama_url.rstrip("/"), timeout=10) as http:
+                tags = {m["name"]: m for m in (await http.get("/api/tags")).json().get("models", [])}
+                for name in wanted:
+                    tag = tags.get(name) or tags.get(f"{name}:latest") or {}
+                    details = tag.get("details") or (await http.post("/api/show", json={"model": name})).json().get("details", {})
+                    self.builds[name] = {k: v for k, v in {
+                        "quantization": (details.get("quantization_level") or "").upper(),
+                        "parameters": details.get("parameter_size"),
+                        "digest": tag.get("digest"),
+                    }.items() if v}
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            log.warning("couldn't read the models' builds from Ollama (%s): the orchestrator may send no embedding work", exc)
+
+    @staticmethod
+    def hardware() -> dict:
+        """The laptop as join.ps1 / join.sh saw it (FOG_*), else what this container sees (Docker's VM on Windows and
+        macOS: fewer cores and less memory than the laptop). Self-reported: the orchestrator only starts from it."""
+        env = os.environ.get
+        try:
+            import psutil
+            ram = psutil.virtual_memory().total // 2**20
+        except Exception:
+            ram = None
+        gpu = {k: v for k, v in {"vendor": env("FOG_GPU_VENDOR"), "name": env("FOG_GPU_NAME"),
+                                 "vram_mb": int(env("FOG_GPU_MB") or 0) or None}.items() if v}
+        return {k: v for k, v in {"gpu": gpu, "cpu_cores": int(env("FOG_CPU_CORES") or 0) or os.cpu_count(),
+                                  "ram_mb": int(env("FOG_RAM_MB") or 0) or ram, "os": env("FOG_OS")}.items() if v}
+
+    def capabilities(self) -> dict:
+        caps = super().capabilities() | {"hardware": self.hardware()}
+        if "llm" in caps:
+            caps["llm"] = caps["llm"] | self.builds.get(self.args.model, {})
+        if "embedder" in caps:
+            caps["embedder"] = caps["embedder"] | self.builds.get(self.args.embed_model, {})
+        return caps
+
+    async def _sample_load(self) -> None:
+        """The laptop's CPU and memory use, sampled only while no task of ours runs: the orchestrator already counts
+        our own tasks, and wants to know whether the owner is busy (a game, a build) rather than whether we are."""
+        import psutil
+        psutil.cpu_percent(None)
+        while True:
+            await asyncio.sleep(5)
+            cpu = psutil.cpu_percent(None) / 100
+            if not self.running:
+                self._util = (cpu, psutil.virtual_memory().percent / 100)
+
+    def _heartbeat_message(self):
+        msg = super()._heartbeat_message()
+        msg.heartbeat.util.cpu, msg.heartbeat.util.ram = self._util
+        return msg
 
     async def enroll(self) -> None:
         if not (self.dir / "node.crt").exists():
@@ -58,6 +124,8 @@ class FogAgent(Agent):
         await super().enroll()
 
     async def session(self) -> None:
+        if not self.builds:                                         # PULL_MODELS=false skips ensure_models
+            await self._read_builds()
         self._set("connecting" if self.state in ("starting", "pulling_models", "enrolling") else "reconnecting",
                   self.last_error)
         try:
@@ -75,6 +143,12 @@ class FogAgent(Agent):
         # Started by the agent when the orchestrator's Welcome arrives: from here the laptop is connected.
         self.connected_since = time.time()
         self._set("connected")
+        if self._sampler is None:
+            try:
+                import psutil  # noqa: F401
+                self._sampler = asyncio.create_task(self._sample_load())
+            except ImportError:
+                pass
         try:
             while True:
                 self.last_heartbeat_at = time.time()
@@ -149,6 +223,8 @@ class FogAgent(Agent):
             "min_battery": int(os.environ.get("NODE_MIN_BATTERY", "30")),
             "model": self.args.model if self.runs_llm() else None,
             "embed_model": self.args.embed_model if self.runs_embeddings() else None,
+            "build": self.builds.get(self.args.model if self.runs_llm() else self.args.embed_model),
+            "hardware": self.hardware(),
             "cert_expires_in_h": round(self._cert_expires_in_h(), 1) if (self.dir / "node.crt").exists() else None,
             "agent_version": AGENT_VERSION, "fog_version": FOG_VERSION,
         }

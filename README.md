@@ -60,6 +60,19 @@ What the fleet already does without you: a laptop unplugged below 30 % battery g
 loses Wi-Fi has its tasks moved to another laptop within about half a minute and picks up again when it's back; a slow or
 failing laptop gets fewer tasks.
 
+**How the fleet picks a laptop.** Each worker tells the orchestrator what the laptop is (GPU, cores, memory: `join`
+writes them to `.env` as `FOG_*`) and exactly which build of each model it holds (quantisation and digest, read from
+Ollama). The hardware is only a starting estimate, and it can only lower a laptop's chances, never raise them; within a
+few tasks the orchestrator goes by what the laptop actually did: how often its tasks succeed, how fast they are next to
+laptops on the same model build, whether it stays online, and how busy the laptop is with other things (the worker
+reports CPU and memory use, measured while none of its own tasks runs). The admin app's Laptops page shows the result
+as a reliability and a speed score per laptop, and flags one that runs far slower than its hardware should.
+
+Models: an embedding worker must hold exactly the orchestrator's build, or it gets no embedding work. An LLM worker
+must run a validated quantisation (`Q4_K_M` or `Q8_0`). Note that Ollama's `qwen3:4b` tag is a moving target: it now
+points to the 2507 "thinking" build, a different model from `qwen3:4b-q4_K_M`. Laptops that pulled it at different
+times can hold different builds; the orchestrator compares them separately.
+
 **Privacy.** CV text and task data stay in memory only; nothing is written to the laptop's disk except the worker's
 key, certificate and pause switch (the `identity-*` volumes). The status page shows task types and counts, never CV
 content, and is reachable only from the laptop itself (published on 127.0.0.1, and it refuses other hosts and other
@@ -113,3 +126,5 @@ and recreated on each scenario).
 - **Where laptops connect.** The orchestrator's gRPC ports (8443, 8444) must be reachable from the laptops; the
   current Azure deployment runs single mode with an internal-only extractor, so fog mode needs its own endpoint first.
 - The admin app's Laptops page still tells people to use `resume_extractor/node/.env`; it should point here.
+- **Which `qwen3:4b`.** Pin `MODEL` to one build (`qwen3:4b-q4_K_M`, or the 2507 thinking build the bare tag now
+  points to) once the test CVs say which reads better; the orchestrator's own `LLM_MODEL` should match.

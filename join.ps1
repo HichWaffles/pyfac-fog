@@ -60,6 +60,12 @@ if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
 if ($gpuName) { Write-Host "    NVIDIA $gpuName, $([math]::Round($gpuMb / 1024, 1)) GB" } else { Write-Host "    No NVIDIA GPU found" }
 $goodGpu = $gpuMb -ge 3800
 
+# The machine as the orchestrator should picture it (Docker's VM shows fewer cores and less memory). It only sets the
+# starting speed estimate; measured tasks replace it.
+$cores = (Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+$ramMb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1MB)
+$osName = (Get-CimInstance Win32_OperatingSystem).Caption
+
 $runLlm = $false; $runEmbed = $false
 switch ($Workers) {
   "llm"   { $runLlm = $true }
@@ -114,6 +120,13 @@ EMBED_MODEL=qwen3-embedding:0.6b
 MAX_CONCURRENCY=$MaxConcurrency
 PULL_MODELS=true
 NODE_MIN_BATTERY=30
+# This laptop, as join.ps1 saw it (the orchestrator's starting estimate of its speed).
+FOG_GPU_VENDOR=$(if ($gpuName) { "nvidia" })
+FOG_GPU_NAME=$gpuName
+FOG_GPU_MB=$(if ($gpuMb) { $gpuMb })
+FOG_CPU_CORES=$cores
+FOG_RAM_MB=$ramMb
+FOG_OS=$osName
 "@
 [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot ".env"), $envText)
 

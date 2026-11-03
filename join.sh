@@ -44,6 +44,17 @@ if [ "$(uname)" = "Darwin" ] && curl -fsS -m 2 http://127.0.0.1:11434/api/versio
 fi
 GOOD_GPU=false; [ "$GPU_MB" -ge 3800 ] && GOOD_GPU=true
 
+# The machine as the orchestrator should picture it (Docker's VM on a Mac shows fewer cores and less memory). It only
+# sets the starting speed estimate; measured tasks replace it.
+GPU_VENDOR="" GPU_NAME=""
+if [ "$GPU_MB" -gt 0 ]; then GPU_VENDOR=nvidia GPU_NAME=$(echo "$line" | cut -d, -f1 | sed 's/^ *//; s/ *$//')
+elif $HOST_OLLAMA; then GPU_VENDOR=apple GPU_NAME="Apple $(uname -m)"; fi
+if [ "$(uname)" = "Darwin" ]; then
+  CORES=$(sysctl -n hw.ncpu); RAM_MB=$(( $(sysctl -n hw.memsize) / 1048576 )); OS="macOS $(sw_vers -productVersion)"
+else
+  CORES=$(nproc); RAM_MB=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1024 )); OS="Linux $(uname -r)"
+fi
+
 RUN_LLM=false RUN_EMBED=false
 case "$WORKERS" in
   llm) RUN_LLM=true ;;
@@ -102,6 +113,13 @@ MAX_CONCURRENCY=$MAXC
 PULL_MODELS=true
 NODE_MIN_BATTERY=30
 $OLLAMA_LINE
+# This laptop, as join.sh saw it (the orchestrator's starting estimate of its speed).
+FOG_GPU_VENDOR=$GPU_VENDOR
+FOG_GPU_NAME=$GPU_NAME
+FOG_GPU_MB=$( [ "$GPU_MB" -gt 0 ] && echo "$GPU_MB" )
+FOG_CPU_CORES=$CORES
+FOG_RAM_MB=$RAM_MB
+FOG_OS=$OS
 EOF
 chmod 600 .env
 
