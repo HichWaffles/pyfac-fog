@@ -4,10 +4,16 @@
 
 .DESCRIPTION
   Checks Docker, looks at the GPU, picks which workers to run, writes .env and config\ca.crt, starts the containers
-  and waits until the orchestrator has accepted them. Ask an admin for one token per worker (admin app, Laptops page)
-  and for the orchestrator's ca.crt.
+  and waits until the orchestrator has accepted them.
 
-    .\join.ps1 -Orchestrator extract.pyfac.com -Name hich -LlmToken <token> -EmbedToken <token> -Ca .\ca.crt
+  In class, the host's screen shows its address and a code; nothing else is needed:
+    .\join.ps1 -Class 192.168.1.20 -Code 4821 -Name ali
+
+  The night before, download everything (images, about 3 GB of models) so the class Wi-Fi isn't needed:
+    .\join.ps1 -Prepare
+
+  Elsewhere, with tokens from the admin app (Laptops page) and the orchestrator's ca.crt:
+    .\join.ps1 -Orchestrator extract.pyfac.com -Name ali -LlmToken <token> -EmbedToken <token> -Ca .\ca.crt
 
   Rerunning it on a laptop that already joined keeps its identity: tokens are then ignored.
 
@@ -19,11 +25,15 @@
   Run the LLM worker on the CPU when there is no usable GPU (slow: minutes per CV).
 #>
 param(
-  [Parameter(Mandatory = $true)] [string] $Orchestrator,
-  [Parameter(Mandatory = $true)] [string] $Name,
+  [string] $Class = "",
+  [string] $Code = "",
+  [switch] $Prepare,
+  [string] $Orchestrator = "",
+  [string] $Name = "",
   [string] $LlmToken = "",
   [string] $EmbedToken = "",
   [string] $Ca = "",
+  [string] $TlsName = "",
   [ValidateSet("auto", "llm", "embed", "both")] [string] $Workers = "auto",
   [switch] $CpuLlm,
   [int] $MaxConcurrency = 1
@@ -31,29 +41,41 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
+# The exact builds: qwen3:4b alone is a tag Ollama moves (today it is the 2507 thinking build, which the pipeline was
+# tuned on). The embedding model must be the orchestrator's, name and build.
+$Model = "qwen3:4b-thinking-2507-q4_K_M"
+$EmbedModel = "qwen3-embedding:0.6b"
+
 function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
 function Fail($text) { Write-Host $text -ForegroundColor Red; exit 1 }
+# A native command whose errors we only read from its exit code (Windows PowerShell stops on any stderr line
+# otherwise). Returns its output; $LASTEXITCODE is set as usual.
+function Native([scriptblock] $command) { $ErrorActionPreference = "Continue"; & $command 2>$null }
 
 # ── Docker ──────────────────────────────────────────────────────────────────────────────────────────────
 Step "Checking Docker"
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
   Fail "Docker isn't installed. Install Docker Desktop (https://www.docker.com/products/docker-desktop/), start it, and rerun."
 }
-$null = docker info --format "{{.ServerVersion}}" 2>$null
+$null = Native { docker info --format "{{.ServerVersion}}" }
 if ($LASTEXITCODE -ne 0) { Fail "Docker is installed but not running. Start Docker Desktop, wait until it says 'running', and rerun." }
-$null = docker compose version 2>$null
+$null = Native { docker compose version }
 if ($LASTEXITCODE -ne 0) { Fail "This Docker has no 'docker compose'. Update Docker Desktop and rerun." }
 
 # ── Name ────────────────────────────────────────────────────────────────────────────────────────────────
-if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,40}$') { Fail "-Name: letters, digits and dashes only (e.g. hich-laptop)." }
+if (-not $Prepare) {
+  if (-not $Name) { Fail "-Name is required (letters, digits and dashes, e.g. ali-laptop)." }
+  if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,40}$') { Fail "-Name: letters, digits and dashes only (e.g. ali-laptop)." }
+  if (-not $Class -and -not $Orchestrator) { Fail "Give -Class <host> -Code <code> (in class), or -Orchestrator <host> with tokens." }
+}
 
-# ── GPU and workers ─────────────────────────────────────────────────────────────────────────────────────
+# ── GPU, machine and workers ────────────────────────────────────────────────────────────────────────────
 Step "Looking at the GPU"
 $gpuName = ""; $gpuMb = 0
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
-  $line = (nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>$null | Select-Object -First 1)
+  $line = Native { nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits } | Select-Object -First 1
   if ($line) {
-    $parts = $line.Split(",")
+    $parts = "$line".Split(",")
     $gpuName = $parts[0].Trim(); $gpuMb = [int]$parts[1].Trim()
   }
 }
@@ -76,15 +98,41 @@ switch ($Workers) {
 if ($runLlm -and -not $goodGpu -and -not $CpuLlm) {
   Fail "The LLM worker needs an NVIDIA GPU with 4 GB or more. Use -CpuLlm to run it on the CPU anyway (slow), or -Workers embed."
 }
-if ($runLlm -and -not $LlmToken -and -not (docker volume ls -q --filter name=pyfac-fog_identity-llm)) {
-  if ($Workers -eq "auto") { Write-Host "    No -LlmToken: skipping the LLM worker"; $runLlm = $false }
-  else { Fail "The LLM worker needs -LlmToken (admin app, Laptops page)." }
+function Enrolled($role) { [bool](Native { docker volume ls -q --filter "name=pyfac-fog_identity-$role" }) }
+
+# ── In class: tokens, address and certificate from the host ─────────────────────────────────────────────
+if ($Class -and -not $Prepare) {
+  Step "Asking the class host for this laptop's tokens"
+  $hostPart = if ($Class -match ':') { $Class } else { "${Class}:7900" }
+  $body = @{ code = $Code; name = $Name; llm = ($runLlm -and -not (Enrolled "llm"));
+             embed = ($runEmbed -and -not (Enrolled "embed")) } | ConvertTo-Json
+  try {
+    $j = Invoke-RestMethod -TimeoutSec 15 -Method Post -ContentType "application/json" -Body $body -Uri "http://$hostPart/api/join"
+  } catch {
+    $msg = $_.ErrorDetails.Message
+    if ($msg) { try { $msg = ($msg | ConvertFrom-Json).error } catch {} }
+    if (-not $msg) { $msg = "no answer from http://$hostPart (on the same Wi-Fi as the host? Its firewall open?)" }
+    Fail "The class host said: $msg"
+  }
+  $Orchestrator = $j.orchestrator; $TlsName = $j.tls_name
+  if ($j.llm_token) { $LlmToken = $j.llm_token }
+  if ($j.embed_token) { $EmbedToken = $j.embed_token }
+  New-Item -ItemType Directory -Force config | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "config\ca.crt"), $j.ca_pem)
+  Write-Host "    Orchestrator $Orchestrator ($TlsName)"
 }
-if ($runEmbed -and -not $EmbedToken -and -not (docker volume ls -q --filter name=pyfac-fog_identity-embed)) {
-  if ($Workers -eq "auto") { Write-Host "    No -EmbedToken: skipping the embedding worker"; $runEmbed = $false }
-  else { Fail "The embedding worker needs -EmbedToken (admin app, Laptops page)." }
+
+if (-not $Prepare) {
+  if ($runLlm -and -not $LlmToken -and -not (Enrolled "llm")) {
+    if ($Workers -eq "auto") { Write-Host "    No LLM token: skipping the LLM worker"; $runLlm = $false }
+    else { Fail "The LLM worker needs -LlmToken (admin app, Laptops page)." }
+  }
+  if ($runEmbed -and -not $EmbedToken -and -not (Enrolled "embed")) {
+    if ($Workers -eq "auto") { Write-Host "    No embedding token: skipping the embedding worker"; $runEmbed = $false }
+    else { Fail "The embedding worker needs -EmbedToken (admin app, Laptops page)." }
+  }
+  if (-not $runLlm -and -not $runEmbed) { Fail "Nothing to run: give at least one token (-LlmToken and/or -EmbedToken)." }
 }
-if (-not $runLlm -and -not $runEmbed) { Fail "Nothing to run: give at least one token (-LlmToken and/or -EmbedToken)." }
 
 $profiles = @()
 if ($runLlm) { $profiles += "llm"; if ($goodGpu) { $profiles += "nvidia" } else { $profiles += "cpu" } }
@@ -99,24 +147,29 @@ if ($Ca) {
   if ($Ca -match '^https://') { Invoke-WebRequest -UseBasicParsing -Uri $Ca -OutFile config\ca.crt }
   elseif (Test-Path $Ca) { Copy-Item -Force $Ca config\ca.crt }
   else { Fail "-Ca: $Ca not found." }
-  if (-not (Select-String -Quiet -Path config\ca.crt -Pattern "BEGIN CERTIFICATE")) { Fail "-Ca isn't a PEM certificate." }
-} elseif (-not (Test-Path config\ca.crt)) {
-  Fail "Give the orchestrator's certificate with -Ca (a file path or an https:// address); the admin has it."
+}
+if (-not $Prepare) {
+  if (-not (Test-Path config\ca.crt)) { Fail "Give the orchestrator's certificate with -Ca (a file path or an https:// address); the admin has it." }
+  if (-not (Select-String -Quiet -Path config\ca.crt -Pattern "BEGIN CERTIFICATE")) { Fail "config\ca.crt isn't a PEM certificate." }
 }
 
 # ── .env ────────────────────────────────────────────────────────────────────────────────────────────────
-Step "Writing .env"
-if (Test-Path .env) { Copy-Item -Force .env .env.bak; Write-Host "    The previous .env is in .env.bak" }
-$envText = @"
+# Base images built here from the bundled source (Get-Images) are kept across reruns.
+$nodeImages = ""
+if (Test-Path .env) { $nodeImages = (Get-Content .env | Where-Object { $_ -match '^NODE_IMAGE_(LLM|EMBED)=' }) -join "`n" }
+function Write-Env {
+  if (Test-Path .env) { Copy-Item -Force .env .env.bak }
+  $envText = @"
 # Written by join.ps1 on $(Get-Date -Format "yyyy-MM-dd HH:mm"). See .env.example for every setting.
-ORCHESTRATOR_HOST=$Orchestrator
-NODE_NAME=$Name
+ORCHESTRATOR_HOST=$(if ($Orchestrator) { $Orchestrator } else { "not-joined-yet" })
+TLS_SERVER_NAME=$TlsName
+NODE_NAME=$(if ($Name) { $Name } else { $env:COMPUTERNAME.ToLower() })
 COMPOSE_PROFILES=$($profiles -join ",")
 STATUS_PEERS=$($peers -join ",")
 LLM_ENROLLMENT_TOKEN=$LlmToken
 EMBED_ENROLLMENT_TOKEN=$EmbedToken
-MODEL=qwen3:4b
-EMBED_MODEL=qwen3-embedding:0.6b
+MODEL=$Model
+EMBED_MODEL=$EmbedModel
 MAX_CONCURRENCY=$MaxConcurrency
 PULL_MODELS=true
 NODE_MIN_BATTERY=30
@@ -127,23 +180,70 @@ FOG_GPU_MB=$(if ($gpuMb) { $gpuMb })
 FOG_CPU_CORES=$cores
 FOG_RAM_MB=$ramMb
 FOG_OS=$osName
+$nodeImages
 "@
-[System.IO.File]::WriteAllText((Join-Path $PSScriptRoot ".env"), $envText)
+  [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot ".env"), $envText)
+}
+
+# ── Images ──────────────────────────────────────────────────────────────────────────────────────────────
+function Get-Images {
+  Step "Getting the images (first time: a few minutes)"
+  docker compose pull --ignore-buildable --quiet
+  if ($LASTEXITCODE -ne 0) { Fail "Couldn't download the model server image. Check the internet connection and rerun." }
+  $workers = @(); if ($runLlm) { $workers += "worker-llm" }; if ($runEmbed) { $workers += "worker-embed" }
+  $null = Native { docker compose pull --quiet @workers }
+  if ($LASTEXITCODE -eq 0) { return }
+  # The worker images aren't public: build them here, from the extractor's source bundled with the class kit.
+  if (-not (Test-Path vendor\resume_extractor\node\Dockerfile)) {
+    Fail "Couldn't download the worker images, and this folder has no vendor\resume_extractor to build them from. Use the class kit."
+  }
+  Write-Host "    Building them here from vendor\resume_extractor (once; about 5 minutes)"
+  $lines = @()
+  if ($runLlm) {
+    docker build -t resume-node-llm:local -f vendor\resume_extractor\node\Dockerfile vendor\resume_extractor
+    if ($LASTEXITCODE -ne 0) { Fail "Building the LLM worker's base image failed. See the errors above." }
+    $lines += "NODE_IMAGE_LLM=resume-node-llm:local"
+  }
+  if ($runEmbed) {
+    docker build -t resume-node-embed:local -f vendor\resume_extractor\node\Dockerfile.embed vendor\resume_extractor
+    if ($LASTEXITCODE -ne 0) { Fail "Building the embedding worker's base image failed. See the errors above." }
+    $lines += "NODE_IMAGE_EMBED=resume-node-embed:local"
+  }
+  $script:nodeImages = $lines -join "`n"
+  Write-Env
+  docker compose build @workers
+  if ($LASTEXITCODE -ne 0) { Fail "Building the worker images failed. See the errors above." }
+}
+
+Step "Writing .env"
+Write-Env
+Get-Images
+
+# ── Prepare: the models too, then stop ──────────────────────────────────────────────────────────────────
+if ($Prepare) {
+  $servers = @()
+  if ($runLlm) { $servers += , @($(if ($goodGpu) { "ollama" } else { "ollama-cpu" }), $Model) }
+  if ($runEmbed) { $servers += , @("ollama-embed", $EmbedModel) }
+  foreach ($s in $servers) {
+    Step "Downloading $($s[1])"
+    docker compose up -d $s[0]
+    Start-Sleep -Seconds 3
+    docker compose exec -T $s[0] ollama pull $s[1]
+    if ($LASTEXITCODE -ne 0) { Fail "Downloading $($s[1]) failed. Check the internet connection and rerun." }
+  }
+  $null = Native { docker compose stop }
+  Write-Host "`nReady. In class, join with the command on the host's screen:" -ForegroundColor Green
+  Write-Host "  .\join.ps1 -Class <host address> -Code <code> -Name <your name>"
+  exit 0
+}
 
 # ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
-Step "Downloading the images (first time: a few minutes)"
-docker compose pull --quiet
-if ($LASTEXITCODE -ne 0) {
-  Write-Host "    Couldn't download them; building them here instead" -ForegroundColor Yellow
-  docker compose build
-  if ($LASTEXITCODE -ne 0) { Fail "Couldn't build the images either. See the errors above." }
-}
 Step "Starting"
 docker compose up -d --remove-orphans
 if ($LASTEXITCODE -ne 0) { Fail "docker compose up failed. See the errors above." }
 
 # ── Wait until accepted ─────────────────────────────────────────────────────────────────────────────────
-Step "Waiting for the orchestrator to accept this laptop (the first start also downloads the models)"
+Step "Waiting for the orchestrator to accept this laptop (a first start also downloads the models)"
 $deadline = (Get-Date).AddMinutes(20); $last = @{}
 while ((Get-Date) -lt $deadline) {
   $states = @()
@@ -159,7 +259,7 @@ while ((Get-Date) -lt $deadline) {
     exit 0
   }
   if ($states -contains "refused") {
-    Fail "The orchestrator refused a worker: its token was already used, expired or revoked. Ask for a new token and run .\fog.ps1 leave, then join again."
+    Fail "The orchestrator refused a worker: its token was already used, expired or revoked. Run .\fog.ps1 leave, then join again."
   }
   Start-Sleep -Seconds 5
 }

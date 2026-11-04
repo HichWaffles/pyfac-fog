@@ -32,7 +32,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       args:
-        NODE_IMAGE: ghcr.io/hichwaffles/resume-node-llm:${NODE_IMAGE_TAG:-latest}
+        NODE_IMAGE: ${NODE_IMAGE_LLM:-ghcr.io/hichwaffles/resume-node-llm:${NODE_IMAGE_TAG:-latest}}
     image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-llm:${FOG_IMAGE_TAG:-latest}
     environment:
       NODE_NAME: ${NODE_NAME:-laptop}-llm
@@ -54,7 +54,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       args:
-        NODE_IMAGE: ghcr.io/hichwaffles/resume-node-embed:${NODE_IMAGE_TAG:-latest}
+        NODE_IMAGE: ${NODE_IMAGE_EMBED:-ghcr.io/hichwaffles/resume-node-embed:${NODE_IMAGE_TAG:-latest}}
     image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-embed:${FOG_IMAGE_TAG:-latest}
     environment:
       NODE_NAME: ${NODE_NAME:-laptop}-embed

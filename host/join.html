@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join the PYFAC fog</title>
+<style>
+  :root { --bg: #f6f5f2; --panel: #fff; --text: #1c1c1a; --muted: #6b6a65; --line: #e3e1db; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151514; --panel: #1e1e1c; --text: #ecebe6; --muted: #9a9890; --line: #2e2e2b; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 16px; }
+  h1 { font-size: 24px; margin: 0 0 8px; }
+  p, li { color: var(--muted); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto;
+        color: var(--text); font: 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+  b { color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Join the PYFAC fog</h1>
+  <p>Your laptop reads CVs for the class run while it's in the fleet. You can pause it or leave at any time.</p>
+  <p><b>1.</b> Docker Desktop running, and the class kit unzipped (ideally prepared at home with <code>join.ps1 -Prepare</code>).</p>
+  <p><b>2.</b> From the kit's folder, with the code on the host's screen:</p>
+  <p>Windows (PowerShell):</p>
+  <pre>.\join.ps1 -Class {{HOST}} -Code &lt;code&gt; -Name &lt;your-name&gt;</pre>
+  <p>macOS, Linux:</p>
+  <pre>./join.sh --class {{HOST}} --code &lt;code&gt; --name &lt;your-name&gt;</pre>
+  <p><b>3.</b> It opens your laptop's own status page when it's in. Pause there, or with <code>.\fog.ps1 pause</code>.
+     When the class is over: <code>.\fog.ps1 leave</code>.</p>
+</main>
+</body>
+</html>

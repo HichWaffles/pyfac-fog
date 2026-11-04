@@ -15,6 +15,13 @@ either. It builds on the agent:
 | **Worker** | resume_extractor's agent, unchanged, plus a state the laptop can read and a pause the laptop can set | `pyfac_fog/agent.py`, `pyfac_fog/control.py` |
 | **Harness** | The real orchestrator and simulated laptops on one machine, with fake models: who gets which task when laptops are slow, flaky, unplugged, paused, stopped or drop off | `harness/` |
 
+## A class run
+
+[`CLASS.md`](CLASS.md): one laptop hosts (`host\host.ps1 prepare`, then `start`): the orchestrator in fog mode,
+Postgres, ClamAV and a dashboard for the projector. Classmates join with one short command, using the code on the
+screen (`join.ps1 -Class <host> -Code <code> -Name <name>`), from a kit they downloaded the night before
+(`join.ps1 -Prepare`). [`host/CLASSMATES.md`](host/CLASSMATES.md) is their one-pager.
+
 ## Joining a laptop
 
 You need Docker Desktop (Windows, macOS) or Docker Engine (Linux), running. From an admin you need:

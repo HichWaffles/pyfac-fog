@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 harness/out/
+.env.bak
+host/run/
+vendor/

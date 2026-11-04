@@ -1,0 +1,278 @@
+"""The class host's dashboard and join desk, beside a local orchestrator in fog mode (host.ps1 starts both).
+
+    python host/server.py          (environment: see CONFIG below; host.ps1 sets it)
+
+On this laptop only (127.0.0.1): the dashboard. Laptops in the fleet with their reliability and speed, CVs sent and
+which laptop did each step, a drop zone to send a CV, the class code and the join command to put on the projector.
+
+On the class network: POST /api/join, which classmates' join.ps1 / join.sh call with the class code. It answers
+with what joining needs (the orchestrator's address, its certificate name and CA, one enrollment token per worker),
+so a laptop joins with one short command. GET /join explains that command to anyone who opens it in a browser.
+
+The orchestrator's API stays on 127.0.0.1 with its key; this server is the only thing that calls it."""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import httpx
+
+HERE = Path(__file__).resolve().parent
+CONFIG = {
+    "api": os.environ.get("API_URL", "http://127.0.0.1:8080"),
+    "key": os.environ.get("API_KEY", ""),
+    "code": os.environ.get("CLASS_CODE", ""),
+    "host_ip": os.environ.get("HOST_IP", "127.0.0.1"),
+    "tls_name": os.environ.get("TLS_NAME", "pyfac-class"),
+    "ca": Path(os.environ.get("CA_PATH", HERE / "run" / "data" / "pki" / "ca.crt")),
+    "jobs": Path(os.environ.get("JOBS_FILE", HERE / "run" / "jobs.json")),
+    "samples": Path(os.environ.get("SAMPLES_DIR", HERE / "samples")),
+    "port": int(os.environ.get("DASHBOARD_PORT", "7900")),
+}
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
+LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+MAX_UPLOAD = 8 * 1024 * 1024
+
+_lock = threading.Lock()
+_failures: dict[str, list[float]] = {}           # wrong class codes per address, for a small rate limit
+
+
+# One client for every call: a new one each time costs seconds on Windows (TLS setup and the proxy lookup), and the
+# API is on this laptop, so no proxy applies anyway.
+_client = httpx.Client(timeout=20, trust_env=False)
+
+
+def api(method: str, path: str, **kw) -> httpx.Response:
+    headers = {"Authorization": f"Bearer {CONFIG['key']}"} if CONFIG["key"] else {}
+    return _client.request(method, CONFIG["api"] + path, headers=headers, **kw)
+
+
+def load_jobs() -> list[dict]:
+    try:
+        return json.loads(CONFIG["jobs"].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+
+
+def save_jobs(jobs: list[dict]) -> None:
+    CONFIG["jobs"].parent.mkdir(parents=True, exist_ok=True)
+    CONFIG["jobs"].write_text(json.dumps(jobs, indent=1), encoding="utf-8")
+
+
+def enroll_token(display_name: str) -> str:
+    r = api("POST", "/admin/enrollment-tokens", data={"display_name": display_name, "trust_tier": "trusted",
+                                                      "region": "class", "ttl_s": "3600"})
+    r.raise_for_status()
+    return r.json()["token"]
+
+
+def state() -> dict:
+    """Everything the dashboard shows, in one call."""
+    out: dict = {"code": CONFIG["code"], "host_ip": CONFIG["host_ip"], "port": CONFIG["port"],
+                 "nodes": [], "jobs": [], "orchestrator": None}
+    try:
+        out["orchestrator"] = api("GET", "/readyz").json()
+        out["nodes"] = api("GET", "/admin/nodes").json()
+    except (httpx.HTTPError, ValueError) as exc:
+        out["error"] = f"the orchestrator doesn't answer ({type(exc).__name__})"
+        return out
+    names = {n["id"][:8]: n.get("name") or n["id"][:8] for n in out["nodes"]}
+    jobs = load_jobs()
+    for job in jobs[-30:]:
+        if job.get("final"):
+            out["jobs"].append(job)
+            continue
+        try:
+            s = api("GET", f"/v1/jobs/{job['id']}").json()
+        except (httpx.HTTPError, ValueError):
+            out["jobs"].append(job)
+            continue
+        steps = [{"type": t["type"], "status": t["status"], "laptop": names.get(t["node"], t["node"]) if t["node"]
+                  else ("host" if t["executor"] else None), "ms": t["ms"]} for t in s.get("tasks", [])]
+        job.update(status=s["status"], phase=s.get("phase"), error=s.get("error"), steps=steps,
+                   started_at=str(s.get("started_at") or ""), completed_at=str(s.get("completed_at") or ""))
+        if s["status"] in ("completed", "failed", "cancelled"):
+            job["final"] = True
+            if s["status"] == "completed":
+                job["summary"] = summarize(job["id"])
+        out["jobs"].append(job)
+    with _lock:
+        current = {j["id"]: j for j in load_jobs()}
+        for j in out["jobs"]:
+            current[j["id"]] = j
+        save_jobs(list(current.values()))
+    out["jobs"].reverse()
+    return out
+
+
+def summarize(job_id: str) -> dict | None:
+    """A few lines of the profile for the dashboard: what was read, not the whole JSON."""
+    try:
+        r = api("GET", f"/v1/jobs/{job_id}/result")
+        if r.status_code != 200:
+            return None
+        p = r.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    skills = [{"name": s.get("name"), "linked": s.get("link_status") == "resolved"} for s in p.get("skills") or []]
+    exp = [" · ".join(x for x in (e.get("title"), e.get("company")) if x) for e in p.get("experiences") or []]
+    edu = [" · ".join(x for x in (e.get("degree"), e.get("institution")) if x) for e in p.get("education") or []]
+    return {"skills": [s for s in skills if s["name"]][:40], "experience": [e for e in exp if e][:6],
+            "education": [e for e in edu if e][:4], "summary": ((p.get("summaries") or {}).get("profile") or "")[:500]}
+
+
+def submit(filename: str, data: bytes) -> dict:
+    r = api("POST", "/v1/jobs", files={"file": (filename, data)}, data={"profile": "staged", "source": "api"})
+    if r.status_code != 202:
+        raise ValueError(r.json().get("detail") or r.text)
+    job = {"id": r.json()["job_id"], "file": filename, "sent_at": time.time(), "status": "queued"}
+    with _lock:
+        jobs = load_jobs()
+        jobs.append(job)
+        save_jobs(jobs)
+    return job
+
+
+def join_answer(body: dict, client: str) -> tuple[int, dict]:
+    now = time.time()
+    with _lock:
+        recent = [t for t in _failures.get(client, []) if now - t < 60]
+        _failures[client] = recent
+        if len(recent) >= 8:
+            return 429, {"error": "too many wrong codes; wait a minute"}
+    if not CONFIG["code"] or not hmac.compare_digest(str(body.get("code", "")), CONFIG["code"]):
+        with _lock:
+            _failures.setdefault(client, []).append(now)
+        return 403, {"error": "wrong class code (it's on the host's screen)"}
+    name = str(body.get("name", ""))
+    if not NAME.match(name):
+        return 400, {"error": "the name: letters, digits and dashes only"}
+    if not CONFIG["ca"].exists():
+        return 503, {"error": "the orchestrator isn't started yet"}
+    answer = {"orchestrator": CONFIG["host_ip"], "tls_name": CONFIG["tls_name"],
+              "ca_pem": CONFIG["ca"].read_text(encoding="utf-8"), "llm_token": "", "embed_token": ""}
+    try:
+        if body.get("llm"):
+            answer["llm_token"] = enroll_token(f"{name}-llm")
+        if body.get("embed"):
+            answer["embed_token"] = enroll_token(f"{name}-embed")
+    except httpx.HTTPError as exc:
+        return 502, {"error": f"the orchestrator didn't make a token ({type(exc).__name__})"}
+    return 200, answer
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "pyfac-class"
+
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass                                  # a browser that reloaded mid-answer
+
+    def log_message(self, fmt, *args):            # one line per request, without the noise of the 2 s refresh
+        if not self.path.startswith("/api/state"):
+            super().log_message(fmt, *args)
+
+    @property
+    def local(self) -> bool:
+        return self.client_address[0] in LOCAL
+
+    def send(self, status: int, body: bytes | str | dict, ctype: str = "application/json") -> None:
+        if isinstance(body, dict):
+            body = json.dumps(body, default=str)
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", ctype if ctype != "application/json" else "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if ctype.startswith("text/html"):
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                                        "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self, limit: int) -> bytes:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > limit:
+            raise ValueError("too big")
+        return self.rfile.read(length)
+
+    def same_site(self) -> bool:
+        """A page on another site can't make this laptop's browser send CVs or make tokens."""
+        origin = self.headers.get("Origin")
+        return origin is None or urlparse(origin).hostname in ("127.0.0.1", "localhost")
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/join":
+            return self.send(200, (HERE / "join.html").read_text(encoding="utf-8")
+                             .replace("{{HOST}}", CONFIG["host_ip"]), "text/html; charset=utf-8")
+        if not self.local:
+            return self.send(404, {"error": "not found"})
+        if url.path == "/":
+            return self.send(200, (HERE / "dashboard.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
+        if url.path == "/api/state":
+            return self.send(200, state())
+        if url.path == "/api/samples":
+            return self.send(200, {"samples": sorted(p.name for p in CONFIG["samples"].glob("*.pdf"))})
+        return self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        if url.path == "/api/join":
+            try:
+                body = json.loads(self.body(4096) or b"{}")
+            except ValueError:
+                return self.send(400, {"error": "bad request"})
+            status, answer = join_answer(body, self.client_address[0])
+            if parse_qs(url.query).get("format") == ["sh"]:     # join.sh reads lines, without a JSON parser
+                if status != 200:
+                    return self.send(status, answer["error"], "text/plain; charset=utf-8")
+                text = "".join(f"{k.upper()}={answer[k]}\n" for k in ("orchestrator", "tls_name", "llm_token", "embed_token"))
+                return self.send(200, text + answer["ca_pem"], "text/plain; charset=utf-8")
+            return self.send(status, answer)
+        if not self.local or not self.same_site():
+            return self.send(404, {"error": "not found"})
+        try:
+            if url.path == "/api/submit":
+                name = Path(self.headers.get("X-Filename") or "cv.pdf").name[:120]
+                return self.send(202, submit(name, self.body(MAX_UPLOAD)))
+            if url.path == "/api/sample":
+                sample = Path(json.loads(self.body(1024))["name"]).name
+                path = CONFIG["samples"] / sample
+                if path.suffix != ".pdf" or not path.exists():
+                    return self.send(404, {"error": "no such sample"})
+                return self.send(202, submit(sample, path.read_bytes()))
+            if url.path == "/api/token":
+                name = json.loads(self.body(1024)).get("name", "")
+                if not NAME.match(name):
+                    return self.send(400, {"error": "letters, digits and dashes only"})
+                return self.send(200, {"name": name, "token": enroll_token(name)})
+        except (ValueError, KeyError, httpx.HTTPError) as exc:
+            return self.send(400, {"error": str(exc)[:300]})
+        return self.send(404, {"error": "not found"})
+
+
+def main() -> None:
+    if not CONFIG["code"]:
+        CONFIG["code"] = f"{secrets.randbelow(10000):04d}"
+    server = ThreadingHTTPServer(("0.0.0.0", CONFIG["port"]), Handler)
+    print(f"dashboard http://127.0.0.1:{CONFIG['port']}  join desk http://{CONFIG['host_ip']}:{CONFIG['port']}  "
+          f"code {CONFIG['code']}", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
