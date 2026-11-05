@@ -1,0 +1,34 @@
+# Local development services for resume_extractor: Postgres with pgvector, and ClamAV.
+# The orchestrator and nodes run from the venv against these (see README §15).
+#   docker compose -f docker-compose.dev.yml up -d
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: resume
+      POSTGRES_PASSWORD: resume
+      POSTGRES_DB: resume_extractor
+    ports:
+      - "55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resume -d resume_extractor"]
+      interval: 5s
+      retries: 20
+
+  clamav:
+    image: clamav/clamav:1.4
+    ports:
+      - "53310:3310"
+    volumes:
+      - clamdb:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      retries: 20
+      start_period: 300s
+
+volumes:
+  pgdata:
+  clamdb:

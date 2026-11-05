@@ -1,0 +1,1624 @@
+{
+  "concepts": [
+    {
+      "uri": "custom:group:backend-as-a-service",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "backend-as-a-service platforms",
+        "fr": "plateformes backend-as-a-service"
+      },
+      "aliases": {
+        "en": [
+          "BaaS"
+        ]
+      },
+      "description": "Managed application backends (database, authentication, storage, server functions) used in place of writing and running one's own server: Firebase, Supabase, Appwrite. A group of alike tools: one can stand in for another. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/bd14968e-e409-45af-b362-3495ed7b10e0"
+      ],
+      "broader_labels": [
+        "cloud technologies"
+      ]
+    },
+    {
+      "uri": "custom:group:web-hosting-deployment",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "web hosting and deployment platforms",
+        "fr": "plateformes d'hébergement et de déploiement web"
+      },
+      "aliases": {
+        "en": [
+          "PaaS",
+          "web hosting platforms"
+        ]
+      },
+      "description": "Platforms that build, deploy and host web applications and sites from a repository: Vercel, Netlify, Render, Heroku. A group of alike tools: one can stand in for another. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/bd14968e-e409-45af-b362-3495ed7b10e0"
+      ],
+      "broader_labels": [
+        "cloud technologies"
+      ]
+    },
+    {
+      "uri": "custom:it:fastapi",
+      "kind": "Skill",
+      "labels": {
+        "en": "FastAPI",
+        "fr": "FastAPI"
+      },
+      "aliases": {
+        "en": [
+          "Fast API"
+        ]
+      },
+      "description": "Python web framework for building HTTP APIs. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28",
+        "http://data.europa.eu/esco/skill/24c200e5-be20-4370-a137-ab53797f3a17"
+      ],
+      "broader_labels": [
+        "web programming",
+        "software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:flutter",
+      "kind": "Skill",
+      "labels": {
+        "en": "Flutter",
+        "fr": "Flutter"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "UI toolkit for building cross-platform mobile and desktop applications. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/b8c01891-e3df-4a4b-948d-95b45e1788f5"
+      ],
+      "broader_labels": [
+        "mobile device software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:firebase",
+      "kind": "Skill",
+      "labels": {
+        "en": "Firebase",
+        "fr": "Firebase"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Application backend platform with managed database, authentication and hosting services. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:backend-as-a-service",
+        "custom:group:web-hosting-deployment",
+        "http://data.europa.eu/esco/skill/ab1e97ed-2319-4293-a8b7-072d2648822f"
+      ],
+      "broader_labels": [
+        "backend-as-a-service platforms",
+        "web hosting and deployment platforms",
+        "database management systems"
+      ]
+    },
+    {
+      "uri": "custom:it:flask",
+      "kind": "Skill",
+      "labels": {
+        "en": "Flask",
+        "fr": "Flask"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Python web framework for web applications and HTTP APIs. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28",
+        "http://data.europa.eu/esco/skill/24c200e5-be20-4370-a137-ab53797f3a17"
+      ],
+      "broader_labels": [
+        "web programming",
+        "software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:jee",
+      "kind": "Skill",
+      "labels": {
+        "en": "JEE",
+        "fr": "JEE"
+      },
+      "aliases": {
+        "en": [
+          "Java EE",
+          "Jakarta EE"
+        ]
+      },
+      "description": "Java enterprise application platform, including Java EE and Jakarta EE terminology. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389",
+        "http://data.europa.eu/esco/skill/24c200e5-be20-4370-a137-ab53797f3a17"
+      ],
+      "broader_labels": [
+        "Java (computer programming)",
+        "software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:bootstrap",
+      "kind": "Skill",
+      "labels": {
+        "en": "Bootstrap",
+        "fr": "Bootstrap"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Frontend CSS framework for responsive web interfaces. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:pyqt",
+      "kind": "Skill",
+      "labels": {
+        "en": "PyQt",
+        "fr": "PyQt"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Python bindings for the Qt graphical user interface framework. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/24c200e5-be20-4370-a137-ab53797f3a17"
+      ],
+      "broader_labels": [
+        "software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:scikit-learn",
+      "kind": "Skill",
+      "labels": {
+        "en": "Scikit-learn",
+        "fr": "Scikit-learn"
+      },
+      "aliases": {
+        "en": [
+          "scikit learn",
+          "sklearn",
+          "Scikit"
+        ]
+      },
+      "description": "Python machine learning library for classification, regression and clustering. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/3a2d5b45-56e4-4f5a-a55a-4a4a65afdc43"
+      ],
+      "broader_labels": [
+        "machine learning"
+      ]
+    },
+    {
+      "uri": "custom:it:tensorflow",
+      "kind": "Skill",
+      "labels": {
+        "en": "TensorFlow",
+        "fr": "TensorFlow"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Machine learning framework for tensor computation and neural networks. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ecc4552a-92c5-4222-b18d-faf5ac841080",
+        "http://data.europa.eu/esco/skill/3a2d5b45-56e4-4f5a-a55a-4a4a65afdc43"
+      ],
+      "broader_labels": [
+        "deep learning",
+        "machine learning"
+      ]
+    },
+    {
+      "uri": "custom:it:pytorch",
+      "kind": "Skill",
+      "labels": {
+        "en": "PyTorch",
+        "fr": "PyTorch"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Machine learning framework for tensor computation and neural networks. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ecc4552a-92c5-4222-b18d-faf5ac841080",
+        "http://data.europa.eu/esco/skill/3a2d5b45-56e4-4f5a-a55a-4a4a65afdc43"
+      ],
+      "broader_labels": [
+        "deep learning",
+        "machine learning"
+      ]
+    },
+    {
+      "uri": "custom:it:spacy",
+      "kind": "Skill",
+      "labels": {
+        "en": "spaCy",
+        "fr": "spaCy"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Python natural language processing library. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/fff0e2cd-d0bd-4b02-9daf-158b79d9688a"
+      ],
+      "broader_labels": [
+        "natural language processing"
+      ]
+    },
+    {
+      "uri": "custom:it:solidworks",
+      "kind": "Skill",
+      "labels": {
+        "en": "SolidWorks",
+        "fr": "SolidWorks"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Computer-aided design software for 3D modeling and engineering. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/a2b5dcf3-5b6a-453d-876c-cff540c0faf1"
+      ],
+      "broader_labels": [
+        "CAD software"
+      ]
+    },
+    {
+      "uri": "custom:it:illustrator",
+      "kind": "Skill",
+      "labels": {
+        "en": "Illustrator",
+        "fr": "Illustrator"
+      },
+      "aliases": {
+        "en": [
+          "Adobe Illustrator"
+        ]
+      },
+      "description": "Adobe vector graphics illustration and design software. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/a71577b2-7550-4222-88ee-dcbd2d881516"
+      ],
+      "broader_labels": [
+        "graphics editor software"
+      ]
+    },
+    {
+      "uri": "custom:it:arduino",
+      "kind": "Skill",
+      "labels": {
+        "en": "Arduino",
+        "fr": "Arduino"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Microcontroller development platform for embedded and robotics projects. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/2180bd8c-86de-4889-8165-adac902eee9d",
+        "http://data.europa.eu/esco/skill/95c35c3a-035f-47c2-90cf-7e934d20fc08"
+      ],
+      "broader_labels": [
+        "embedded systems",
+        "electronics"
+      ]
+    },
+    {
+      "uri": "custom:it:esp32",
+      "kind": "Skill",
+      "labels": {
+        "en": "ESP32",
+        "fr": "ESP32"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Microcontroller family used in embedded and connected device projects. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/2180bd8c-86de-4889-8165-adac902eee9d"
+      ],
+      "broader_labels": [
+        "embedded systems"
+      ]
+    },
+    {
+      "uri": "custom:it:yolo-v9",
+      "kind": "Skill",
+      "labels": {
+        "en": "YOLO v9",
+        "fr": "YOLO v9"
+      },
+      "aliases": {
+        "en": [
+          "YOLOv9"
+        ]
+      },
+      "description": "YOLO version 9 object detection model. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/7b0d5000-00da-4864-b776-6de49a87a669"
+      ],
+      "broader_labels": [
+        "computer vision"
+      ]
+    },
+    {
+      "uri": "custom:it:pdfminer",
+      "kind": "Skill",
+      "labels": {
+        "en": "PDFMiner",
+        "fr": "PDFMiner"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Python library for extracting text and information from PDF documents. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/696e3b5b-8b61-45af-ae4c-3ab700f197ec"
+      ],
+      "broader_labels": [
+        "information extraction"
+      ]
+    },
+    {
+      "uri": "custom:it:hugging-face-transformers",
+      "kind": "Skill",
+      "labels": {
+        "en": "Hugging Face transformers",
+        "fr": "Hugging Face transformers"
+      },
+      "aliases": {
+        "en": [
+          "HuggingFace Transformers"
+        ]
+      },
+      "description": "Hugging Face Transformers library for pretrained machine learning models. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/fff0e2cd-d0bd-4b02-9daf-158b79d9688a",
+        "http://data.europa.eu/esco/skill/ecc4552a-92c5-4222-b18d-faf5ac841080"
+      ],
+      "broader_labels": [
+        "natural language processing",
+        "deep learning"
+      ]
+    },
+    {
+      "uri": "custom:it:docker",
+      "kind": "Skill",
+      "labels": {
+        "en": "Docker",
+        "fr": "Docker"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Software platform for packaging and running applications in containers. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/f0de4973-0a70-4644-8fd4-3a97080476f4",
+        "http://data.europa.eu/esco/skill/d0c6d77e-cb25-4770-bf77-2073fc5f7523"
+      ],
+      "broader_labels": [
+        "devops",
+        "ICT infrastructure"
+      ]
+    },
+    {
+      "uri": "custom:it:kubernetes",
+      "kind": "Skill",
+      "labels": {
+        "en": "Kubernetes",
+        "fr": "Kubernetes"
+      },
+      "aliases": {
+        "en": [
+          "k8s"
+        ]
+      },
+      "description": "Orchestration platform for deploying and managing containerized applications. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/f0de4973-0a70-4644-8fd4-3a97080476f4",
+        "http://data.europa.eu/esco/skill/bd14968e-e409-45af-b362-3495ed7b10e0"
+      ],
+      "broader_labels": [
+        "devops",
+        "cloud technologies"
+      ]
+    },
+    {
+      "uri": "custom:it:react",
+      "kind": "Skill",
+      "labels": {
+        "en": "React",
+        "fr": "React"
+      },
+      "aliases": {
+        "en": [
+          "ReactJS",
+          "React.js"
+        ]
+      },
+      "description": "JavaScript library for building user interfaces. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:node-js",
+      "kind": "Skill",
+      "labels": {
+        "en": "Node.js",
+        "fr": "Node.js"
+      },
+      "aliases": {
+        "en": [
+          "NodeJS"
+        ]
+      },
+      "description": "JavaScript runtime for server-side and command-line applications. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:pymupdf",
+      "kind": "Skill",
+      "labels": {
+        "en": "PyMuPDF",
+        "fr": "PyMuPDF"
+      },
+      "aliases": {
+        "en": [
+          "pymupdf"
+        ]
+      },
+      "description": "Python library for reading and manipulating PDF documents. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/696e3b5b-8b61-45af-ae4c-3ab700f197ec"
+      ],
+      "broader_labels": [
+        "information extraction"
+      ]
+    },
+    {
+      "uri": "custom:it:phpmyadmin",
+      "kind": "Skill",
+      "labels": {
+        "en": "phpMyAdmin",
+        "fr": "phpMyAdmin"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Web administration tool for MySQL and MariaDB databases. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ab1e97ed-2319-4293-a8b7-072d2648822f"
+      ],
+      "broader_labels": [
+        "database management systems"
+      ]
+    },
+    {
+      "uri": "custom:it:sqlite",
+      "kind": "Skill",
+      "labels": {
+        "en": "SQLite",
+        "fr": "SQLite"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Embedded SQL database engine. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ab1e97ed-2319-4293-a8b7-072d2648822f"
+      ],
+      "broader_labels": [
+        "database management systems"
+      ]
+    },
+    {
+      "uri": "custom:it:gemini-api",
+      "kind": "Skill",
+      "labels": {
+        "en": "Gemini API",
+        "fr": "Gemini API"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Google Gemini model API used from applications. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2"
+      ],
+      "broader_labels": [
+        "principles of artificial intelligence"
+      ]
+    },
+    {
+      "uri": "custom:it:u-boot",
+      "kind": "Skill",
+      "labels": {
+        "en": "U-Boot",
+        "fr": "U-Boot"
+      },
+      "aliases": {
+        "en": [
+          "Das U-Boot"
+        ]
+      },
+      "description": "Bootloader used in embedded systems. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/2180bd8c-86de-4889-8165-adac902eee9d"
+      ],
+      "broader_labels": [
+        "embedded systems"
+      ]
+    },
+    {
+      "uri": "custom:it:hugging-face",
+      "kind": "Skill",
+      "labels": {
+        "en": "Hugging Face",
+        "fr": "Hugging Face"
+      },
+      "aliases": {
+        "en": [
+          "HuggingFace"
+        ]
+      },
+      "description": "Hugging Face machine learning platform; distinct from the Transformers library. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/3a2d5b45-56e4-4f5a-a55a-4a4a65afdc43"
+      ],
+      "broader_labels": [
+        "machine learning"
+      ]
+    },
+    {
+      "uri": "custom:it:c",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "C",
+        "fr": "C"
+      },
+      "aliases": {
+        "en": [
+          "C programming language"
+        ]
+      },
+      "description": "C programming language, distinct from C++ and C#. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/21d2f96d-35f7-4e3f-9745-c533d2dd6e97"
+      ],
+      "broader_labels": [
+        "computer programming"
+      ]
+    },
+    {
+      "uri": "custom:it:html",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "HTML",
+        "fr": "HTML"
+      },
+      "aliases": {
+        "en": [
+          "HyperText Markup Language"
+        ]
+      },
+      "description": "HyperText Markup Language for structuring web documents; distinct from the broader activities of web programming and implementing W3C standards. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:mvc",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "MVC",
+        "fr": "MVC"
+      },
+      "aliases": {
+        "en": [
+          "Model-View-Controller"
+        ]
+      },
+      "description": "Model-View-Controller software architecture pattern; distinct from software design patterns in general. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/21d2f96d-35f7-4e3f-9745-c533d2dd6e97"
+      ],
+      "broader_labels": [
+        "computer programming"
+      ]
+    },
+    {
+      "uri": "custom:it:linux-kernel",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Linux kernel",
+        "fr": "noyau Linux"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Linux operating system kernel, distinct from the broader Linux operating system and distribution ecosystem. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/f9a6f35b-01a7-40c9-8b61-b6ee46f97272"
+      ],
+      "broader_labels": [
+        "operating systems"
+      ]
+    },
+    {
+      "uri": "custom:it:linux",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Linux",
+        "fr": "Linux"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Linux operating system platform; a named technology rather than operating systems in general. This term does not assert system administration proficiency. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/f9a6f35b-01a7-40c9-8b61-b6ee46f97272"
+      ],
+      "broader_labels": [
+        "operating systems"
+      ]
+    },
+    {
+      "uri": "custom:it:mongodb",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "MongoDB",
+        "fr": "MongoDB"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Document database software. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.mongodb.com/docs/manual/introduction/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ab1e97ed-2319-4293-a8b7-072d2648822f"
+      ],
+      "broader_labels": [
+        "database management systems"
+      ]
+    },
+    {
+      "uri": "custom:it:postgresql",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "PostgreSQL",
+        "fr": "PostgreSQL"
+      },
+      "aliases": {
+        "en": [
+          "Postgres",
+          "PostgresSQL"
+        ]
+      },
+      "description": "Relational database software. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.postgresql.org/docs/current/intro-whatis.html",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ab1e97ed-2319-4293-a8b7-072d2648822f"
+      ],
+      "broader_labels": [
+        "database management systems"
+      ]
+    },
+    {
+      "uri": "custom:it:spring-boot",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Spring Boot",
+        "fr": "Spring Boot"
+      },
+      "aliases": {
+        "en": [
+          "SpringBoot"
+        ]
+      },
+      "description": "Framework for creating Spring-based Java applications. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://spring.io/projects/spring-boot/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389",
+        "http://data.europa.eu/esco/skill/24c200e5-be20-4370-a137-ab53797f3a17"
+      ],
+      "broader_labels": [
+        "Java (computer programming)",
+        "software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:django",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Django",
+        "fr": "Django"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Python web framework. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.djangoproject.com/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28",
+        "http://data.europa.eu/esco/skill/24c200e5-be20-4370-a137-ab53797f3a17"
+      ],
+      "broader_labels": [
+        "web programming",
+        "software frameworks"
+      ]
+    },
+    {
+      "uri": "custom:it:angular",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Angular",
+        "fr": "Angular"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Web application framework. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://angular.dev/overview",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:d3js",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "D3.js",
+        "fr": "D3.js"
+      },
+      "aliases": {
+        "en": [
+          "D3js"
+        ]
+      },
+      "description": "JavaScript library for data visualisation. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://d3js.org/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/65e58886-bd1e-4c5b-8ca5-8d9b353c8aa1"
+      ],
+      "broader_labels": [
+        "data visualisation software"
+      ]
+    },
+    {
+      "uri": "custom:it:apache-echarts",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Apache ECharts",
+        "fr": "Apache ECharts"
+      },
+      "aliases": {
+        "en": [
+          "ECharts"
+        ]
+      },
+      "description": "JavaScript charting library. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://echarts.apache.org/en/index.html",
+      "broader": [
+        "http://data.europa.eu/esco/skill/65e58886-bd1e-4c5b-8ca5-8d9b353c8aa1"
+      ],
+      "broader_labels": [
+        "data visualisation software"
+      ]
+    },
+    {
+      "uri": "custom:it:clamav",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "ClamAV",
+        "fr": "ClamAV"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Antivirus engine and scanning tools. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://docs.clamav.net/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/5898d99a-62a4-4e10-a2e3-0d815ce44248"
+      ],
+      "broader_labels": [
+        "cyber attack counter-measures"
+      ]
+    },
+    {
+      "uri": "custom:it:yara",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "YARA",
+        "fr": "YARA"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Pattern matching tool for identifying malware using signatures. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://yara.readthedocs.io/en/stable/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/5898d99a-62a4-4e10-a2e3-0d815ce44248"
+      ],
+      "broader_labels": [
+        "cyber attack counter-measures"
+      ]
+    },
+    {
+      "uri": "custom:it:neo4j",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Neo4j",
+        "fr": "Neo4j"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Graph database software. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://neo4j.com/docs/getting-started/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ab1e97ed-2319-4293-a8b7-072d2648822f"
+      ],
+      "broader_labels": [
+        "database management systems"
+      ]
+    },
+    {
+      "uri": "custom:it:n8n",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "n8n",
+        "fr": "n8n"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Workflow automation platform. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://docs.n8n.io/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/6fa1c2c0-a012-4ca0-9642-e01569ba322c"
+      ],
+      "broader_labels": [
+        "ICT system integration"
+      ]
+    },
+    {
+      "uri": "custom:it:langchain",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "LangChain",
+        "fr": "LangChain"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Framework for building applications with language models. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://docs.langchain.com/oss/python/langchain/overview",
+      "broader": [
+        "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2"
+      ],
+      "broader_labels": [
+        "principles of artificial intelligence"
+      ]
+    },
+    {
+      "uri": "custom:it:rdflib",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "RDFLib",
+        "fr": "RDFLib"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Python library for working with RDF data. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://rdflib.readthedocs.io/en/stable/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/99207709-d076-4cce-ba38-e90d3bb28806"
+      ],
+      "broader_labels": [
+        "resource description framework query language"
+      ]
+    },
+    {
+      "uri": "custom:it:sparql",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "SPARQL",
+        "fr": "SPARQL"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Query language for RDF graphs. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.w3.org/TR/sparql11-query/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/9cf681c7-89ec-470c-b651-7fe03786f586",
+        "http://data.europa.eu/esco/skill/99207709-d076-4cce-ba38-e90d3bb28806"
+      ],
+      "broader_labels": [
+        "query languages",
+        "resource description framework query language"
+      ]
+    },
+    {
+      "uri": "custom:it:jenkins",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Jenkins",
+        "fr": "Jenkins"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Automation server for building and deploying software. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.jenkins.io/doc/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/f0de4973-0a70-4644-8fd4-3a97080476f4",
+        "http://data.europa.eu/esco/skill/9d2e926f-53d9-41f5-98f3-19dfaa687f3f"
+      ],
+      "broader_labels": [
+        "devops",
+        "tools for software configuration management"
+      ]
+    },
+    {
+      "uri": "custom:it:elk",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "ELK stack",
+        "fr": "ELK stack"
+      },
+      "aliases": {
+        "en": [
+          "ELK"
+        ]
+      },
+      "description": "Elasticsearch, Logstash and Kibana software stack. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.elastic.co/elastic-stack/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/97bd1c21-66b2-4b7e-ad0f-e3cda590e378",
+        "http://data.europa.eu/esco/skill/d0c6d77e-cb25-4770-bf77-2073fc5f7523"
+      ],
+      "broader_labels": [
+        "data analytics",
+        "ICT infrastructure"
+      ]
+    },
+    {
+      "uri": "custom:it:officejs",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Office.js",
+        "fr": "Office.js"
+      },
+      "aliases": {
+        "en": [
+          "Office JS",
+          "OfficeJS"
+        ]
+      },
+      "description": "JavaScript APIs for developing Microsoft Office add-ins. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://learn.microsoft.com/en-us/office/dev/add-ins/develop/understand-the-javascript-api-for-office",
+      "broader": [
+        "http://data.europa.eu/esco/skill/cf310cff-0d28-4dbc-9dbb-cc500a3196c2",
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "office software",
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:entra-id",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Microsoft Entra ID",
+        "fr": "Microsoft Entra ID"
+      },
+      "aliases": {
+        "en": [
+          "Azure AD",
+          "Azure Active Directory"
+        ]
+      },
+      "description": "Microsoft cloud identity service formerly named Azure Active Directory. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://learn.microsoft.com/en-us/entra/fundamentals/new-name",
+      "broader": [
+        "http://data.europa.eu/esco/skill/d0c6d77e-cb25-4770-bf77-2073fc5f7523"
+      ],
+      "broader_labels": [
+        "ICT infrastructure"
+      ]
+    },
+    {
+      "uri": "custom:it:r",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "R",
+        "fr": "R"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Programming language for statistical computing. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.r-project.org/about.html",
+      "broader": [
+        "http://data.europa.eu/esco/skill/ad59afe4-6f8a-4bc4-acfd-0f228277508a",
+        "http://data.europa.eu/esco/skill/21d2f96d-35f7-4e3f-9745-c533d2dd6e97"
+      ],
+      "broader_labels": [
+        "statistical analysis system software",
+        "computer programming"
+      ]
+    },
+    {
+      "uri": "custom:it:power-bi",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Power BI",
+        "fr": "Power BI"
+      },
+      "aliases": {
+        "en": [
+          "PowerBI"
+        ]
+      },
+      "description": "Microsoft data analysis and business intelligence platform. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://learn.microsoft.com/en-us/power-bi/fundamentals/power-bi-overview",
+      "broader": [
+        "http://data.europa.eu/esco/skill/143769cb-b61e-47d8-a61e-eedfbec1016c",
+        "http://data.europa.eu/esco/skill/65e58886-bd1e-4c5b-8ca5-8d9b353c8aa1"
+      ],
+      "broader_labels": [
+        "business intelligence",
+        "data visualisation software"
+      ]
+    },
+    {
+      "uri": "custom:it:git",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Git",
+        "fr": "Git"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Distributed version control software. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://git-scm.com/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/9d2e926f-53d9-41f5-98f3-19dfaa687f3f"
+      ],
+      "broader_labels": [
+        "tools for software configuration management"
+      ]
+    },
+    {
+      "uri": "custom:it:gitlab-ci-cd",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "GitLab CI/CD",
+        "fr": "GitLab CI/CD"
+      },
+      "aliases": {
+        "en": [
+          "Gitlab CI/CD",
+          "GitLab CI"
+        ]
+      },
+      "description": "GitLab continuous integration and delivery tooling. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://docs.gitlab.com/ci/",
+      "broader": [
+        "http://data.europa.eu/esco/skill/f0de4973-0a70-4644-8fd4-3a97080476f4",
+        "http://data.europa.eu/esco/skill/9d2e926f-53d9-41f5-98f3-19dfaa687f3f"
+      ],
+      "broader_labels": [
+        "devops",
+        "tools for software configuration management"
+      ]
+    },
+    {
+      "uri": "custom:it:ssh",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "SSH",
+        "fr": "SSH"
+      },
+      "aliases": {
+        "en": [
+          "Secure Shell"
+        ]
+      },
+      "description": "Protocol for authenticated and encrypted remote access. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://man.openbsd.org/ssh",
+      "broader": [
+        "http://data.europa.eu/esco/skill/d0c6d77e-cb25-4770-bf77-2073fc5f7523"
+      ],
+      "broader_labels": [
+        "ICT infrastructure"
+      ]
+    },
+    {
+      "uri": "custom:it:adb",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Android Debug Bridge",
+        "fr": "Android Debug Bridge"
+      },
+      "aliases": {
+        "en": [
+          "ADB"
+        ]
+      },
+      "description": "Android command-line debugging and device communication tool. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://developer.android.com/tools/adb",
+      "broader": [
+        "http://data.europa.eu/esco/skill/6014921e-1d25-4039-adc2-04852d61880e"
+      ],
+      "broader_labels": [
+        "ICT debugging tools"
+      ]
+    },
+    {
+      "uri": "custom:it:generative-ai",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Generative AI",
+        "fr": "Generative AI"
+      },
+      "aliases": {
+        "en": [
+          "GenAI",
+          "GenIA",
+          "IA Generative",
+          "IA Générative"
+        ]
+      },
+      "description": "Artificial intelligence that generates new content. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://www.ibm.com/think/topics/generative-ai",
+      "broader": [
+        "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2",
+        "http://data.europa.eu/esco/skill/ecc4552a-92c5-4222-b18d-faf5ac841080"
+      ],
+      "broader_labels": [
+        "principles of artificial intelligence",
+        "deep learning"
+      ]
+    },
+    {
+      "uri": "custom:it:vuejs",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Vue.js",
+        "fr": "Vue.js"
+      },
+      "aliases": {
+        "en": [
+          "Vue JS",
+          "VueJS"
+        ]
+      },
+      "description": "JavaScript framework for building user interfaces. Local vocabulary; not an official ESCO assertion.",
+      "source_url": "https://vuejs.org/guide/introduction.html",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:scikit-image",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "scikit-image",
+        "fr": "scikit-image"
+      },
+      "aliases": {
+        "en": [
+          "scikit image",
+          "Scikit"
+        ]
+      },
+      "description": "Python library for image processing. The resume corpus uses the shortened name “Scikit” without enough detail to distinguish image processing from machine learning. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/7b0d5000-00da-4864-b776-6de49a87a669"
+      ],
+      "broader_labels": [
+        "computer vision"
+      ]
+    },
+    {
+      "uri": "custom:it:ethereum",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Ethereum",
+        "fr": "Ethereum"
+      },
+      "aliases": {
+        "en": [
+          "Etherum"
+        ]
+      },
+      "description": "Blockchain platform with support for smart contracts and decentralized applications. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/afa14e38-5973-4cce-a077-f796c1ced2cc"
+      ],
+      "broader_labels": [
+        "blockchain"
+      ]
+    },
+    {
+      "uri": "custom:it:solidity",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Solidity",
+        "fr": "Solidity"
+      },
+      "aliases": {
+        "en": [
+          "Soliditty"
+        ]
+      },
+      "description": "Programming language used to write smart contracts for Ethereum-compatible virtual machines. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/afa14e38-5973-4cce-a077-f796c1ced2cc",
+        "http://data.europa.eu/esco/skill/670f8eea-f25b-4c3f-97ef-a4729d4c63d6"
+      ],
+      "broader_labels": [
+        "blockchain",
+        "smart contract"
+      ]
+    },
+    {
+      "uri": "custom:it:metamask",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "MetaMask",
+        "fr": "MetaMask"
+      },
+      "aliases": {
+        "en": [
+          "Metasmk"
+        ]
+      },
+      "description": "Crypto wallet used to interact with Ethereum and decentralized applications. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/afa14e38-5973-4cce-a077-f796c1ced2cc"
+      ],
+      "broader_labels": [
+        "blockchain"
+      ]
+    },
+    {
+      "uri": "custom:it:ganache",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Ganache",
+        "fr": "Ganache"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Local blockchain development environment used to develop and test smart contracts. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/afa14e38-5973-4cce-a077-f796c1ced2cc"
+      ],
+      "broader_labels": [
+        "blockchain"
+      ]
+    },
+    {
+      "uri": "custom:it:slither",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "Slither",
+        "fr": "Slither"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Static analysis framework for Solidity smart contracts. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/afa14e38-5973-4cce-a077-f796c1ced2cc",
+        "http://data.europa.eu/esco/skill/5898d99a-62a4-4e10-a2e3-0d815ce44248"
+      ],
+      "broader_labels": [
+        "blockchain",
+        "cyber attack counter-measures"
+      ]
+    },
+    {
+      "uri": "custom:it:emailjs",
+      "kind": "Knowledge",
+      "labels": {
+        "en": "EmailJS",
+        "fr": "EmailJS"
+      },
+      "aliases": {
+        "en": [
+          "Email js"
+        ]
+      },
+      "description": "JavaScript service and library for sending email from web applications. Observed in the supplied resume corpus. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "http://data.europa.eu/esco/skill/69bbd53f-fbb0-4476-b4b2-ef7844464e28"
+      ],
+      "broader_labels": [
+        "web programming"
+      ]
+    },
+    {
+      "uri": "custom:it:supabase",
+      "kind": "Skill",
+      "labels": {
+        "en": "Supabase",
+        "fr": "Supabase"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Open-source application backend platform built on PostgreSQL, with authentication, storage and server functions. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:backend-as-a-service"
+      ],
+      "broader_labels": [
+        "backend-as-a-service platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:appwrite",
+      "kind": "Skill",
+      "labels": {
+        "en": "Appwrite",
+        "fr": "Appwrite"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Open-source application backend platform with database, authentication, storage and server functions. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:backend-as-a-service"
+      ],
+      "broader_labels": [
+        "backend-as-a-service platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:aws-amplify",
+      "kind": "Skill",
+      "labels": {
+        "en": "AWS Amplify",
+        "fr": "AWS Amplify"
+      },
+      "aliases": {
+        "en": [
+          "Amplify"
+        ]
+      },
+      "description": "Amazon Web Services platform for building application backends and hosting web and mobile front ends. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:backend-as-a-service",
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "backend-as-a-service platforms",
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:pocketbase",
+      "kind": "Skill",
+      "labels": {
+        "en": "PocketBase",
+        "fr": "PocketBase"
+      },
+      "aliases": {
+        "en": [
+          "Pocket Base"
+        ]
+      },
+      "description": "Open-source backend in a single file, with an embedded database, authentication and file storage. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:backend-as-a-service"
+      ],
+      "broader_labels": [
+        "backend-as-a-service platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:vercel",
+      "kind": "Skill",
+      "labels": {
+        "en": "Vercel",
+        "fr": "Vercel"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Platform for deploying and hosting web front ends and serverless functions from a Git repository. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:netlify",
+      "kind": "Skill",
+      "labels": {
+        "en": "Netlify",
+        "fr": "Netlify"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Platform for deploying and hosting websites and web applications from a Git repository. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:cloudflare-pages",
+      "kind": "Skill",
+      "labels": {
+        "en": "Cloudflare Pages",
+        "fr": "Cloudflare Pages"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Cloudflare's platform for deploying and hosting websites from a Git repository. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:render",
+      "kind": "Skill",
+      "labels": {
+        "en": "Render",
+        "fr": "Render"
+      },
+      "aliases": {
+        "en": [
+          "Render.com"
+        ]
+      },
+      "description": "Cloud platform for deploying and hosting web services, sites and databases. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:heroku",
+      "kind": "Skill",
+      "labels": {
+        "en": "Heroku",
+        "fr": "Heroku"
+      },
+      "aliases": {
+        "en": []
+      },
+      "description": "Platform as a service for deploying and running web applications. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:github-pages",
+      "kind": "Skill",
+      "labels": {
+        "en": "GitHub Pages",
+        "fr": "GitHub Pages"
+      },
+      "aliases": {
+        "en": [
+          "GH Pages"
+        ]
+      },
+      "description": "GitHub's service for hosting static websites from a repository. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    },
+    {
+      "uri": "custom:it:railway",
+      "kind": "Skill",
+      "labels": {
+        "en": "Railway",
+        "fr": "Railway"
+      },
+      "aliases": {
+        "en": [
+          "Railway.app"
+        ]
+      },
+      "description": "Cloud platform for deploying and hosting applications and databases. Local vocabulary; not an official ESCO assertion.",
+      "broader": [
+        "custom:group:web-hosting-deployment"
+      ],
+      "broader_labels": [
+        "web hosting and deployment platforms"
+      ]
+    }
+  ],
+  "aliases": [
+    {
+      "label": "SpringBoot",
+      "concept_uri": "custom:it:spring-boot"
+    },
+    {
+      "label": "ML",
+      "concept_uri": "http://data.europa.eu/esco/skill/3a2d5b45-56e4-4f5a-a55a-4a4a65afdc43"
+    },
+    {
+      "label": "DL",
+      "concept_uri": "http://data.europa.eu/esco/skill/ecc4552a-92c5-4222-b18d-faf5ac841080"
+    },
+    {
+      "label": "AI",
+      "concept_uri": "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2"
+    },
+    {
+      "label": "IA",
+      "concept_uri": "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2"
+    },
+    {
+      "label": "artificial intelligence",
+      "concept_uri": "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2"
+    },
+    {
+      "label": "intelligence artificielle",
+      "concept_uri": "http://data.europa.eu/esco/skill/e465a154-93f7-4973-9ce1-31659fe16dd2"
+    }
+  ]
+}

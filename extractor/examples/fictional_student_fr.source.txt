@@ -1,0 +1,32 @@
+L001: Amine Ben Salah
+L002: Élève ingénieur en génie logiciel · Sfax
+L003: amine.bensalah@example.com · +216 55 000 000 · linkedin.com/in/amine-example
+L004: PROFIL
+L005: Élève ingénieur en troisième année en génie logiciel, à la recherche d'un stage de fin d'études (PFE) de 6 mois à partir de
+L006: février 2025.
+L007: INFORMATIONS PERSONNELLES
+L008: Date de naissance : 14/03/2003 · Nationalité : tunisienne · Permis B
+L009: FORMATION
+L010: Cycle ingénieur en génie logiciel — École Exemple d'Ingénieurs de Sfax 2022 – 2025
+L011: Classes préparatoires MP — Institut Préparatoire Exemple de Sfax 2020 – 2022
+L012: STAGES
+L013: Stagiaire développeur web — Medina Web, Sfax juil. 2024 – août 2024
+L014: • Développement d'une API REST avec Django et PostgreSQL pour la gestion des réservations.
+L015: VIE ASSOCIATIVE
+L016: Vice-président — IEEE Student Branch Exemple 2023 – 2024
+L017: • Organisation de 6 ateliers Git et Linux pour 120 étudiants.
+L018: Membre — Enactus Exemple 2022 – 2023
+L019: • Participation à un projet de recyclage des déchets plastiques.
+L020: COMPÉTITIONS
+L021: Hackathon Smart City Sfax — 2e place 2024
+L022: • Prototype d'application mobile en Flutter pour signaler les nids-de-poule.
+L023: FORMATIONS COMPLÉMENTAIRES
+L024: Deep Learning Specialization — Coursera 2023
+L025: CERTIFICATIONS
+L026: Cisco CCNA: Introduction to Networks — Cisco Networking Academy, 2023
+L027: COMPÉTENCES
+L028: Python, Django, Flutter, Git, Linux, PostgreSQL
+L029: LANGUES
+L030: Arabe (langue maternelle), Français (courant), Anglais (B2)
+L031: RÉFÉRENCES
+L032: Dr. Karim Exemple — Enseignant, École Exemple d'Ingénieurs de Sfax — +216 74 000 000

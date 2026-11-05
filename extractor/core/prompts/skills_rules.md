@@ -1,0 +1,12 @@
+<!-- Appended to every prompt that emits skill_mentions. Adapted from talent-matcher modules/phase2/extractor.py,
+     whose rules were tuned on 255 real CVs from the PYFAC collection (see talent-matcher docs/resume_validation.md). -->
+Skill mentions:
+
+- Report **individual** technologies and competencies, each **once**: no duplicates, no variants of the same skill. A heading such as "Programming languages", "Frameworks & Libraries", "Web frontend", "Databases", "Outils DevOps", "Bases de données", "Plateformes", "Compétences", "Langages de programmation" or "Technologies" is a category, **not** a skill. Report each item listed under it: "Web frontend: HTML, CSS, JavaScript, Bootstrap" gives four skills.
+- Split compound phrases: "3D modeling with SolidWorks" gives the competency "3D modeling" and the technology "SolidWorks", both verbatim.
+- `kind = technology` for one named programming language, tool, library, framework, platform or product (Python, C, PyQt, spaCy, SQL, HTML, Docker, Illustrator). `kind = competency` for a demonstrated activity, method or knowledge area (machine learning, microservices, fog computing, CI/CD, graphic design).
+- Not skills at all: job titles and roles (Project Manager, webmaster, organizer), the candidate's own status or year of study ("Étudiante en troisième année en Génie Logiciel", "élève ingénieur"), what they are looking for (an internship, "stage de fin d'études", "PFE", a job), degrees, certificates, awards, event names, the titles of the candidate's own projects or apps, spoken languages, hobbies, people's names (the candidate's own included), places (cities, countries, schools), and a single generic word such as "team", "management", "office" or "research". A tool used inside a titled project **is** a technology.
+- Never infer a skill from a role title. "Project Manager" doesn't prove project management.
+- `evidence`: leave it **empty** when the skill simply appears in a list (the name is the evidence). Otherwise a **short** (at most 12 words) **verbatim** substring of the input that shows the skill (original spelling, accents and punctuation). Never translate, paraphrase or invent. A mention whose evidence can't be found in the input is discarded.
+- `explicit = true` only if the skill is named in the text. Summaries may add `explicit = false` mentions inferred from described work, with lower confidence.
+- "C" counts as the language only when the context shows a programming language. "C" is never evidence for C++ or C#.

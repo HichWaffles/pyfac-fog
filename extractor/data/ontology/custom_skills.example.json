@@ -1,0 +1,14 @@
+{
+  "concepts": [
+    {
+      "uri": "custom:fastapi",
+      "kind": "Skill",
+      "labels": {"en": "FastAPI", "fr": "FastAPI"},
+      "aliases": {"en": ["Fast API"]},
+      "description": "Local IT vocabulary entry for FastAPI. This is not an ESCO assertion."
+    }
+  ],
+  "aliases": [
+    {"label": "JS", "concept_label": "JavaScript"}
+  ]
+}

@@ -1,0 +1,183 @@
+// Orchestrator <-> node protocol (spec 01 §12). Source of truth for both sides; Python stubs are
+// generated with grpcio-tools and never edited by hand.
+//
+// Task inputs and outputs travel as JSON bytes, not protobuf messages: their schemas are the Pydantic
+// models in core/schemas, versioned by pipeline_version, so adding a task type never changes this file.
+
+syntax = "proto3";
+
+package resume_extractor.node.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Port 8444, server-authenticated TLS only: a new node has no client certificate yet.
+service Enrollment {
+  rpc Enroll(EnrollRequest) returns (EnrollResponse);
+}
+
+// Port 8443, mutual TLS: every call carries the node's CA-issued client certificate.
+service NodeGateway {
+  rpc Renew(RenewRequest) returns (RenewResponse);
+  // One long-lived session per node. Node events go up, work comes down.
+  rpc Session(stream NodeMessage) returns (stream OrchestratorMessage);
+  // extract_text only: streams the scanned source file of an attempt the node holds.
+  rpc FetchSource(FetchSourceRequest) returns (stream SourceChunk);
+}
+
+// ── Enrollment and renewal ─────────────────────────────────────────────
+
+message EnrollRequest {
+  string token = 1;              // single-use enrollment token
+  string csr_pem = 2;            // P-256 CSR; its subject is ignored
+  bytes capabilities_json = 3;   // README §8.1
+  string agent_version = 4;
+}
+
+message EnrollResponse {
+  string node_id = 1;
+  string cert_pem = 2;
+  string ca_pem = 3;
+  repeated string orchestrator_signing_keys = 4;  // PEM public keys that sign Assign messages
+  uint32 heartbeat_interval_s = 5;
+}
+
+message RenewRequest {
+  string csr_pem = 1;            // a fresh key at every renewal
+}
+
+message RenewResponse {
+  string cert_pem = 1;
+  google.protobuf.Timestamp not_after = 2;
+}
+
+// ── Session: node → orchestrator ───────────────────────────────────────
+
+message NodeMessage {
+  string id = 1;                 // uuid, for logs and dedup
+  oneof body {
+    Hello hello = 10;            // must be the first message
+    Heartbeat heartbeat = 11;
+    Ack ack = 12;
+    Result result = 13;
+    Fail fail = 14;
+    Pong pong = 15;
+  }
+}
+
+message Hello {
+  string agent_version = 1;
+  bytes capabilities_json = 2;   // may change between sessions
+  repeated string in_flight = 3; // attempt ids still running on the node (reconciliation, §12.4)
+}
+
+message Heartbeat {
+  uint64 seq = 1;
+  uint32 free_slots = 2;
+  repeated string in_flight = 3; // extends the lease of each listed attempt
+  Utilisation util = 4;
+  Battery battery = 5;           // unset on machines without a battery
+  bool paused = 6;               // the owner ran `node pause`
+  uint32 model_queue = 7;        // requests waiting in the local model server
+}
+
+message Utilisation {
+  float cpu = 1;                 // 0..1
+  float gpu = 2;
+  float ram = 3;
+}
+
+message Battery {
+  float level = 1;               // 0..100
+  bool charging = 2;
+}
+
+message Ack {
+  string attempt_id = 1;
+}
+
+message Result {
+  string attempt_id = 1;
+  string task_id = 2;
+  bytes output_json = 3;
+  Usage usage = 4;
+  bytes output_sha256 = 5;       // sha256(JCS(output))
+  bytes signature = 6;           // node key over JCS({attempt_id, task_id, output_sha256 hex}) (§13.3)
+}
+
+message Usage {
+  uint32 input_tokens = 1;
+  uint32 output_tokens = 2;
+  string model = 3;
+  uint32 duration_ms = 4;
+  uint32 llm_calls = 5;
+}
+
+message Fail {
+  string attempt_id = 1;
+  string code = 2;               // executor or document error code (§12.3)
+  string detail = 3;             // never CV content
+}
+
+message Pong {
+  string nonce = 1;
+}
+
+// ── Session: orchestrator → node ───────────────────────────────────────
+
+message OrchestratorMessage {
+  string id = 1;
+  oneof body {
+    Welcome welcome = 10;        // reply to Hello
+    Assign assign = 11;
+    Cancel cancel = 12;
+    Ping ping = 13;
+    Drain drain = 14;
+    RenewNeeded renew = 15;
+  }
+}
+
+message Welcome {
+  string node_id = 1;
+  uint32 heartbeat_interval_s = 2;
+  google.protobuf.Timestamp cert_renew_after = 3;
+  repeated string cancel = 4;    // in-flight attempts the node must drop
+}
+
+message Assign {
+  string attempt_id = 1;
+  string task_id = 2;
+  string type = 3;               // e.g. "extract.experience"
+  string pipeline_version = 4;
+  bytes input_json = 5;          // already redacted for non-trusted nodes
+  google.protobuf.Timestamp exec_deadline = 6;
+  bytes signature = 7;           // orchestrator key over JCS of fields 1-6 (§13.3)
+  string traceparent = 8;        // W3C trace context
+}
+
+message Cancel {
+  string attempt_id = 1;
+  string reason = 2;             // superseded | job_cancelled | exec_deadline
+}
+
+message Ping {
+  string nonce = 1;              // RTT is measured from Ping to Pong
+}
+
+message Drain {}
+
+message RenewNeeded {}
+
+// ── Source file transfer ───────────────────────────────────────────────
+
+message FetchSourceRequest {
+  string attempt_id = 1;
+  uint64 offset = 2;             // resume an interrupted download
+}
+
+message SourceChunk {
+  bytes data = 1;                // up to 64 KiB
+  // Set on the first chunk only:
+  uint64 total_size = 2;
+  string content_type = 3;
+  string sha256_hex = 4;         // the node MUST verify the whole file before parsing
+}

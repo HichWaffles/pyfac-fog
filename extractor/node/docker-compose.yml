@@ -1,0 +1,110 @@
+# A laptop in the fog (README §8.4). Two workers, each optional, each its own node with its own identity:
+#   worker-llm    reads documents, splits, extracts, summarises, reviews, judges skill links (needs a GPU to be useful)
+#   worker-embed  embedding tasks only, on the CPU by default (a laptop without a usable GPU can still help here)
+# The orchestrator hands each worker only the task types it advertises; laptops never talk to each other.
+#
+# From resume_extractor/node/:
+#   1. cp .env.example .env    fill in ORCHESTRATOR_HOST, NODE_NAME, one enrollment token per worker you run,
+#                              and COMPOSE_PROFILES (which workers, and where the LLM runs)
+#   2. put the orchestrator's ca.crt in ./config/
+#   3. docker compose pull && docker compose up -d      (images from GitHub Container Registry; `--build` builds locally)
+# The first start pulls the models (qwen3:4b ~2.5 GB, qwen3-embedding ~0.6 GB) and enrolls; later starts reconnect.
+#
+# COMPOSE_PROFILES picks the workers and the LLM's model server:
+#   llm     the LLM worker            embed   the embedding worker (with its own CPU Ollama)
+#   nvidia  LLM on the NVIDIA GPU (Windows/WSL2 or Linux with the NVIDIA container toolkit)
+#   cpu     LLM on the CPU (works anywhere, slow)
+#   neither nvidia nor cpu: Ollama already installed on the laptop, OLLAMA_URL=http://host.docker.internal:11434
+#           (macOS, where containers cannot reach Apple GPUs, and AMD GPUs under Windows).
+# e.g. COMPOSE_PROFILES=llm,nvidia,embed (both workers) or COMPOSE_PROFILES=embed (embeddings only).
+name: resume-extractor-node
+
+x-worker: &worker
+  restart: unless-stopped
+  env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  # Battery: Linux and Windows (WSL2 mirrors the host battery) show it inside the container, so the QoS power
+  # filter works; Docker Desktop on macOS does not, and those nodes report mains power.
+  stop_grace_period: 20s                # running attempts are handed back, not finished
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  worker-llm:
+    <<: *worker
+    profiles: [llm]
+    build:
+      context: ..
+      dockerfile: node/Dockerfile
+    image: ${NODE_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/resume-node-llm:${NODE_IMAGE_TAG:-latest}
+    environment:
+      NODE_NAME: ${NODE_NAME:-laptop}-llm
+      ENROLLMENT_TOKEN: ${LLM_ENROLLMENT_TOKEN:-}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+    volumes:
+      - identity-llm:/data              # this worker's key + certificate
+      - ./config:/config:ro             # ca.crt from the orchestrator (first enrollment only)
+
+  worker-embed:
+    <<: *worker
+    profiles: [embed]
+    build:
+      context: ..
+      dockerfile: node/Dockerfile.embed
+    image: ${NODE_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/resume-node-embed:${NODE_IMAGE_TAG:-latest}
+    environment:
+      NODE_NAME: ${NODE_NAME:-laptop}-embed
+      ENROLLMENT_TOKEN: ${EMBED_ENROLLMENT_TOKEN:-}
+      OLLAMA_URL: ${EMBED_OLLAMA_URL:-http://ollama-embed:11434}
+    volumes:
+      - identity-embed:/data
+      - ./config:/config:ro
+    depends_on: [ollama-embed]
+
+  # The LLM's model server: on the GPU (nvidia) or the CPU (cpu).
+  ollama:
+    image: ollama/ollama:0.40.3
+    profiles: [nvidia]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  ollama-cpu:
+    image: ollama/ollama:0.40.3
+    profiles: [cpu]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - models:/root/.ollama
+    networks:
+      default:
+        aliases: [ollama]
+
+  # The embedding model's own server, always on the CPU, so it never takes GPU memory from the LLM.
+  ollama-embed:
+    image: ollama/ollama:0.40.3
+    profiles: [embed]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      - models-embed:/root/.ollama
+
+volumes:
+  identity-llm:
+  identity-embed:
+  models:
+  models-embed:

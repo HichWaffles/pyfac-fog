@@ -1,0 +1,76 @@
+# The server side (README §15): orchestrator + Postgres/pgvector + ClamAV. Laptops join with node/docker-compose.yml.
+# From resume_extractor/:
+#   1. cp .env.example .env                     and set MODE, PUBLIC_HOST, API_KEY, DATA_ENCRYPTION_KEY, …
+#   2. docker compose up -d postgres clamav     (ClamAV needs a few minutes to load its signatures the first time)
+#   3. the ontology, once (ESCO zips in ./data/ontology/esco, embeddings through Ollama at OLLAMA_URL):
+#        docker compose run --rm orchestrator -m orchestrator.cli ontology import \
+#          --esco "/app/data/ontology/esco/ESCO dataset - v1.2.1 - classification - en - csv.zip" \
+#                 "/app/data/ontology/esco/ESCO dataset - v1.2.1 - classification - fr - csv.zip" \
+#          --custom /app/data/ontology/it_skills.json
+#        docker compose run --rm orchestrator -m orchestrator.cli ontology index
+#   4. docker compose up -d orchestrator
+# MODE=single: the orchestrator runs every task itself (LLM via OLLAMA_URL, or LLM_BACKEND=openai + LLM_BASE_URL).
+# MODE=fog:    nodes run the tasks; open 8443 (nodes) and 8444 (enrollment) to the laptops.
+name: resume-extractor
+
+services:
+  orchestrator:
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    image: resume-extractor-orchestrator:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://resume:${POSTGRES_PASSWORD:-resume}@postgres:5432/resume_extractor
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    volumes:
+      - orchestrator:/data                       # PKI + local blobs: back it up
+      - ./data/ontology/esco:/app/data/ontology/esco:ro
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"       # the API: put Caddy (HTTPS) in front of it in production
+      - "8443:8443"                              # node sessions (mutual TLS)
+      - "8444:8444"                              # enrollment (TLS)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: resume
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resume}
+      POSTGRES_DB: resume_extractor
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resume -d resume_extractor"]
+      interval: 5s
+      retries: 20
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      - clamdb:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      retries: 20
+      start_period: 300s
+
+volumes:
+  orchestrator:
+  pgdata:
+  clamdb:

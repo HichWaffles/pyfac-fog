@@ -1,11 +1,23 @@
 # pyfac-fog
 
-The laptop side of the PYFAC fog: joining a teammate's laptop to the fleet in one command, controlling it from the
-laptop, seeing what it's doing, and testing the fog's behaviour without real laptops.
+The PYFAC fog in one repo: the orchestrator that reads CVs by handing their steps to laptops, the laptop worker, a
+one-command join, controls and a status page on the laptop, a host and dashboard for a class run, and a harness that
+tests the fog with simulated laptops.
 
-The fog itself lives in [`pyfac-12/resume_extractor`](../pyfac-12/resume_extractor): the orchestrator hands CV tasks
-to laptops over mutual TLS, and its node agent (`resume_extractor/node/`) does the work. This repo doesn't change
-either. It builds on the agent:
+## What's where
+
+| | What | Where |
+|---|---|---|
+| **The extractor** | The orchestrator (the pipeline, the scheduler and its laptop scores, the gRPC gateway with mutual TLS, the API, migrations), the task handlers laptops run, the node agent, the protocol, specs and tests | `extractor/` |
+| **The pipeline** | What runs after what for a CV, and where: scan, read, split, extract per section, merge, link skills to ESCO, summaries, vectors, cleanup, save | `extractor/orchestrator/pipeline.py`; how a laptop is chosen: `extractor/orchestrator/qos.py` |
+| **Host** | A class run on one laptop: the orchestrator in fog mode, Postgres, ClamAV, a dashboard, a join desk | `host/`, [`CLASS.md`](CLASS.md) |
+
+`extractor/` is a snapshot of `resume_extractor` from the pyfac-12 repo, where it's developed: the same code runs the
+site's extraction on Azure. Don't edit it here. Change pyfac-12, then `python tools/sync_extractor.py` (it records the
+commit in `extractor/SNAPSHOT.md`). The snapshot leaves out what isn't the fog's: the recruiting services, the
+benchmarks, the evaluation CVs (real people), keys and `.env` files.
+
+The laptop side builds on the extractor's node agent without changing it:
 
 | | What | Where |
 |---|---|---|
@@ -87,22 +99,28 @@ sites' pages).
 
 ## Images
 
-`.github/workflows/images.yml` builds `ghcr.io/<owner>/pyfac-fog-llm` and `pyfac-fog-embed` on every push to main: each
-is resume_extractor's node image (`resume-node-llm`, `resume-node-embed`) plus `pyfac_fog`. When pyfac-12 ships a new
-node image, run the workflow by hand so laptops get it with `fog update`. `docker compose build` builds them locally
-instead (`join` falls back to that when it can't download them).
+`.github/workflows/images.yml` builds `ghcr.io/<owner>/pyfac-fog-llm` and `pyfac-fog-embed` on every push to main, from
+this repo alone: the node image from `extractor/node/`, plus `pyfac_fog`. The packages start private; make them public
+for laptops to download them. Until then, `join` builds them on the laptop from `extractor/` (about 5 minutes, once).
+
+## Setting up (host, harness, tests)
+
+Python 3.12, then once:
+
+```powershell
+.\host\host.ps1 setup        # .venv with extractor/ and pyfac_fog (or: pip install -e "./extractor[orchestrator,dev]" -e ".[dev]")
+```
 
 ## The harness
 
 The real orchestrator in fog mode (gRPC, mutual TLS, Postgres), with simulated laptops that each have their own
-identity, status page and behaviour. Models are resume_extractor's test fakes, so no Ollama is needed.
+identity, status page and behaviour. Models are the extractor's test fakes, so no Ollama is needed.
 
 ```bash
-# once: resume_extractor's venv and its dev Postgres
-cd ../pyfac-12/resume_extractor && docker compose -f docker-compose.dev.yml up -d postgres && cd -
+docker compose -f extractor/docker-compose.dev.yml up -d postgres     # once
 
-../pyfac-12/resume_extractor/.venv/Scripts/python -m harness.run              # every scenario
-../pyfac-12/resume_extractor/.venv/Scripts/python -m harness.run pause drop   # some
+.venv/Scripts/python -m harness.run              # every scenario
+.venv/Scripts/python -m harness.run pause drop   # some
 ```
 
 | Scenario | Laptops | Checks |
@@ -115,15 +133,18 @@ cd ../pyfac-12/resume_extractor && docker compose -f docker-compose.dev.yml up -
 | `stop` | two; one gets `docker stop` mid-task | its running tasks are handed back and finished elsewhere |
 
 Each prints a timeline, a who-did-what table and PASS/FAIL, and writes `harness/out/<scenario>.md`.
-`PYFAC_EXTRACTOR=path` points at resume_extractor elsewhere; `HARNESS_DB` names the scratch database (it is dropped
+`PYFAC_EXTRACTOR=path` uses another copy of the extractor (pyfac-12's, to try a change before syncing); `HARNESS_DB` names the scratch database (it is dropped
 and recreated on each scenario).
 
 ## Tests
 
 ```bash
-../pyfac-12/resume_extractor/.venv/Scripts/python -m pytest              # control surface + every scenario
-../pyfac-12/resume_extractor/.venv/Scripts/python -m pytest -m "not postgres"   # without Postgres
+.venv/Scripts/python -m pytest                                  # laptop side, join desk, every fog scenario
+.venv/Scripts/python -m pytest -m "not postgres"                # without Postgres
+cd extractor && ../.venv/Scripts/python -m pytest -m "not ollama"   # the extractor's own tests
 ```
+
+`.github/workflows/tests.yml` runs all of them on every push, with Postgres.
 
 ## Open points
 
@@ -132,6 +153,5 @@ and recreated on each scenario).
   `qwen3-embedding:0.6b` the embedding worker would sit idle.
 - **Where laptops connect.** The orchestrator's gRPC ports (8443, 8444) must be reachable from the laptops; the
   current Azure deployment runs single mode with an internal-only extractor, so fog mode needs its own endpoint first.
-- The admin app's Laptops page still tells people to use `resume_extractor/node/.env`; it should point here.
-- **Which `qwen3:4b`.** Pin `MODEL` to one build (`qwen3:4b-q4_K_M`, or the 2507 thinking build the bare tag now
-  points to) once the test CVs say which reads better; the orchestrator's own `LLM_MODEL` should match.
+- **Models.** Laptops run `qwen3:4b-thinking-2507-q4_K_M`, the build the pipeline was tuned on, pinned. The
+  orchestrator's own `LLM_MODEL` (single mode) still says `qwen3:4b`, which resolves to the same build today.

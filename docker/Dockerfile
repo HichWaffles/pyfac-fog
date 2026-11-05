@@ -1,4 +1,4 @@
-# A laptop worker: resume_extractor's node image (unchanged agent, pipeline core, Tesseract) plus pyfac_fog, the local
+# A laptop worker: the node image built from extractor/ (unchanged agent, pipeline core, Tesseract) plus pyfac_fog, the local
 # status page and pause/resume. One Dockerfile for both workers; NODE_IMAGE picks which:
 #   docker build -f docker/Dockerfile --build-arg NODE_IMAGE=ghcr.io/hichwaffles/resume-node-llm:latest   -t pyfac-fog-llm .
 #   docker build -f docker/Dockerfile --build-arg NODE_IMAGE=ghcr.io/hichwaffles/resume-node-embed:latest -t pyfac-fog-embed .

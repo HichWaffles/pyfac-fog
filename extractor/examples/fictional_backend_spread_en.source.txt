@@ -1,0 +1,24 @@
+L001: Yassine Trabelsi — Curriculum Vitae — 1/2
+L002: Yassine Trabelsi
+L003: Backend engineer · Sfax, Tunisia
+L004: yassine.trabelsi@example.com · +216 98 000 000
+L005: SKILLS
+L006: Java, Spring Boot, PostgreSQL, Kafka
+L007: PROFESSIONAL EXPERIENCE
+L008: Backend Engineer — Logistix SA, Sfax Mar 2021 – Present
+L009: • Built an order-tracking service in Java and Spring Boot that handles 2 million events per day.
+L010: • Moved nightly batch jobs to Kafka streams; end-of-day processing went from 4 hours to 20 minutes.
+L011: Page 1
+L012: Yassine Trabelsi — Curriculum Vitae — 2/2
+L013: • Introduced contract tests with Pact across the order services.
+L014: • Led the on-call rotation for the payments team.
+L015: INTERNSHIPS
+L016: Software Engineering Intern — Olive Labs, Tunis Jun 2020 – Sep 2020
+L017: • Wrote a Python ETL for sensor data with pandas.
+L018: EDUCATION
+L019: MSc in Software Engineering — Université Exemple de Sfax 2016 – 2021
+L020: TOOLS
+L021: Docker, Kubernetes, Grafana, Pact
+L022: LANGUAGES
+L023: Arabic (native), French (C1), English (C1)
+L024: Page 2

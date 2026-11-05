@@ -193,19 +193,19 @@ function Get-Images {
   $workers = @(); if ($runLlm) { $workers += "worker-llm" }; if ($runEmbed) { $workers += "worker-embed" }
   $null = Native { docker compose pull --quiet @workers }
   if ($LASTEXITCODE -eq 0) { return }
-  # The worker images aren't public: build them here, from the extractor's source bundled with the class kit.
-  if (-not (Test-Path vendor\resume_extractor\node\Dockerfile)) {
-    Fail "Couldn't download the worker images, and this folder has no vendor\resume_extractor to build them from. Use the class kit."
+  # The worker images aren't public: build them here, from extractor\ (this repo's copy of the extractor).
+  if (-not (Test-Path extractor\node\Dockerfile)) {
+    Fail "Couldn't download the worker images, and this folder has no extractor\ to build them from. Use the class kit."
   }
-  Write-Host "    Building them here from vendor\resume_extractor (once; about 5 minutes)"
+  Write-Host "    Building them here from extractor\ (once; about 5 minutes)"
   $lines = @()
   if ($runLlm) {
-    docker build -t resume-node-llm:local -f vendor\resume_extractor\node\Dockerfile vendor\resume_extractor
+    docker build -t resume-node-llm:local -f extractor\node\Dockerfile extractor
     if ($LASTEXITCODE -ne 0) { Fail "Building the LLM worker's base image failed. See the errors above." }
     $lines += "NODE_IMAGE_LLM=resume-node-llm:local"
   }
   if ($runEmbed) {
-    docker build -t resume-node-embed:local -f vendor\resume_extractor\node\Dockerfile.embed vendor\resume_extractor
+    docker build -t resume-node-embed:local -f extractor\node\Dockerfile.embed extractor
     if ($LASTEXITCODE -ne 0) { Fail "Building the embedding worker's base image failed. See the errors above." }
     $lines += "NODE_IMAGE_EMBED=resume-node-embed:local"
   }

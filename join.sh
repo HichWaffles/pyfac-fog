@@ -174,18 +174,18 @@ get_images() {
   step "Getting the images (first time: a few minutes)"
   docker compose pull --ignore-buildable --quiet || fail "Couldn't download the model server image. Check the internet connection and rerun."
   docker compose pull --quiet "${WORKER_SERVICES[@]}" 2>/dev/null && return 0
-  # The worker images aren't public: build them here, from the extractor's source bundled with the class kit.
-  [ -f vendor/resume_extractor/node/Dockerfile ] || \
-    fail "Couldn't download the worker images, and this folder has no vendor/resume_extractor to build them from. Use the class kit."
-  echo "    Building them here from vendor/resume_extractor (once; about 5 minutes)"
+  # The worker images aren't public: build them here, from extractor/ (this repo's copy of the extractor).
+  [ -f extractor/node/Dockerfile ] || \
+    fail "Couldn't download the worker images, and this folder has no extractor/ to build them from. Use the class kit."
+  echo "    Building them here from extractor/ (once; about 5 minutes)"
   NODE_IMAGES=""
   if $RUN_LLM; then
-    docker build -t resume-node-llm:local -f vendor/resume_extractor/node/Dockerfile vendor/resume_extractor \
+    docker build -t resume-node-llm:local -f extractor/node/Dockerfile extractor \
       || fail "Building the LLM worker's base image failed. See the errors above."
     NODE_IMAGES="NODE_IMAGE_LLM=resume-node-llm:local"
   fi
   if $RUN_EMBED; then
-    docker build -t resume-node-embed:local -f vendor/resume_extractor/node/Dockerfile.embed vendor/resume_extractor \
+    docker build -t resume-node-embed:local -f extractor/node/Dockerfile.embed extractor \
       || fail "Building the embedding worker's base image failed. See the errors above."
     NODE_IMAGES="$NODE_IMAGES
 NODE_IMAGE_EMBED=resume-node-embed:local"

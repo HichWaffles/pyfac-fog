@@ -7,4 +7,3 @@ __pycache__/
 harness/out/
 .env.bak
 host/run/
-vendor/

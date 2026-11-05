@@ -62,7 +62,7 @@ sample), and each step shows which laptop did it.
 .\host\host.ps1 stop -All
 ```
 
-The class database stays; `docker compose -f ..\pyfac-12\resume_extractor\docker-compose.dev.yml exec postgres
+The class database stays; `docker compose -f extractor\docker-compose.dev.yml exec postgres
 dropdb -U resume pyfac_class` removes it. Laptops leave with `.\fog.ps1 leave`.
 
 ## What's settled for the run

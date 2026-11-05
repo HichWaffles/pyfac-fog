@@ -1,0 +1,822 @@
+{
+ "gate": {
+  "reason": "Clear personal name, contact details, professional experience, education, and structured sections typical of a CV",
+  "signals": [],
+  "confidence": 0.95,
+  "document_type": "resume"
+ },
+ "other": [],
+ "job_id": "bb547909-9d95-46c4-8396-fc3de571cd09",
+ "review": {
+  "issues": [],
+  "verdict": "ok"
+ },
+ "skills": [
+  {
+   "kind": "technology",
+   "name": "Java (computer programming)",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Java and Spring Boot that handles 2 million events per day",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       15
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Java",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Java",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Java",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.867,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": "http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389",
+   "link_method": "exact_alias_validated",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.95,
+   "years_estimated": 5.7
+  },
+  {
+   "kind": "technology",
+   "name": "Kafka",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Moved nightly batch jobs to Kafka streams",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       15
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Kafka",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Kafka",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Kafka",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.867,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 5.7
+  },
+  {
+   "kind": "technology",
+   "name": "Pact",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "contract tests with Pact across the order services",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       15
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Pact",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Pact",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Pact",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.867,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 5.7
+  },
+  {
+   "kind": "technology",
+   "name": "Spring Boot",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Java and Spring Boot that handles 2 million events per day",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       15
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Spring Boot",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Spring Boot",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Spring Boot",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.867,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": "custom:it:spring-boot",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 5.7
+  },
+  {
+   "kind": "competency",
+   "name": "ETL",
+   "aliases": [],
+   "recency": 0.132,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "Wrote a Python ETL for sensor data with pandas.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "ETL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.187,
+   "last_used": "2020-09",
+   "confidence": 0.9,
+   "first_used": "2020-06",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 0.3
+  },
+  {
+   "kind": "technology",
+   "name": "pandas",
+   "aliases": [],
+   "recency": 0.132,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Wrote a Python ETL for sensor data with pandas.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "pandas",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.187,
+   "last_used": "2020-09",
+   "confidence": 0.9,
+   "first_used": "2020-06",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 0.3
+  },
+  {
+   "kind": "technology",
+   "name": "Python (computer programming)",
+   "aliases": [],
+   "recency": 0.132,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Wrote a Python ETL for sensor data with pandas.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.187,
+   "last_used": "2020-09",
+   "confidence": 0.9,
+   "first_used": "2020-06",
+   "concept_uri": "http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d",
+   "link_method": "exact_alias_validated",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.95,
+   "years_estimated": 0.3
+  },
+  {
+   "kind": "competency",
+   "name": "sensor data",
+   "aliases": [],
+   "recency": 0.132,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "Wrote a Python ETL for sensor data with pandas.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "sensor data",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.187,
+   "last_used": "2020-09",
+   "confidence": 0.9,
+   "first_used": "2020-06",
+   "concept_uri": null,
+   "link_method": "semantic_review",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/f399a9c1-be41-4117-bf86-a64b503c4cfd"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/9d0d89be-bffa-4393-b6f6-8d05bea49051"
+    },
+    {
+     "judgement": "equivalent",
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/f9670490-8aa4-4540-b121-d440a8294aab"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/d5bcc417-a004-4165-b7f1-ab739eadd2f4"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/3606bf22-1987-4356-b8c4-13e89d8f6c69"
+    }
+   ],
+   "link_confidence": 0.0,
+   "years_estimated": 0.3
+  },
+  {
+   "kind": "technology",
+   "name": "Docker",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Docker",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Docker",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "custom:it:docker",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "Grafana",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Grafana",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Grafana",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "Kubernetes",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Kubernetes",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Kubernetes",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "custom:it:kubernetes",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "PostgreSQL",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       5,
+       22
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/a8d07b5a-c1a1-42c6-9d53-db9c7a2ca996",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  }
+ ],
+ "metadata": {
+  "contact": {
+   "email": "yassine.trabelsi@example.com",
+   "phone": "+21698000000",
+   "location": {
+    "raw": "Sfax, Tunisia",
+    "city": "Sfax",
+    "country": "Tunisia",
+    "country_code": "TN",
+    "state_or_region": "Tunisia"
+   },
+   "full_name": "Yassine Trabelsi",
+   "last_name": "Trabelsi",
+   "first_name": "Yassine",
+   "github_url": null,
+   "other_links": [
+    "https://example.com"
+   ],
+   "linkedin_url": null,
+   "portfolio_url": null
+  },
+  "summary": null,
+  "headline": "Backend engineer",
+  "cv_language": "en",
+  "institution": "Université Exemple de Sfax",
+  "establishment": null,
+  "academic_status": "master",
+  "seniority_estimate": "mid",
+  "total_years_estimate": 6.0
+ },
+ "projects": [],
+ "warnings": [],
+ "education": [
+  {
+   "grade": null,
+   "degree": "MSc in Software Engineering",
+   "end_date": null,
+   "highlights": [],
+   "start_date": "2016",
+   "institution": "Université Exemple de Sfax",
+   "degree_level": "master",
+   "field_of_study": null
+  }
+ ],
+ "interests": [],
+ "languages": [
+  {
+   "raw": "native",
+   "cefr": null,
+   "code": "ar",
+   "language": "Arabic",
+   "proficiency": null
+  },
+  {
+   "raw": "C1",
+   "cefr": "C1",
+   "code": "fr",
+   "language": "French",
+   "proficiency": null
+  },
+  {
+   "raw": "C1",
+   "cefr": "C1",
+   "code": "en",
+   "language": "English",
+   "proficiency": null
+  }
+ ],
+ "summaries": {
+  "profile": "A backend engineer with 6 years of experience specializes in scalable Java applications, event-driven architectures, and test-driven development. Strong in optimizing batch processing and ensuring system reliability.",
+  "activity": "",
+  "experience": "The candidate has worked as a Backend Engineer at Logistix SA since March 2021, where they built an order-tracking service in Java and Spring Boot handling 2 million events daily, optimized nightly batch jobs to reduce processing time from 4 hours to 20 minutes using Kafka streams, implemented contract tests with Pact across order services, and led the on-call rotation for the payments team. Prior to this, they served as a Software Engineering Intern at Olive Labs from June 2020 to September 2020, developing a Python ETL for sensor data with pandas. Their professional experience spans approximately six years, with responsibilities ranging from system architecture to operational reliability and team coordination."
+ },
+ "activities": [],
+ "provenance": {
+  "seg_1": {
+   "lines": [
+    1,
+    12
+   ],
+   "matter": "header",
+   "ranges": [
+    [
+     1,
+     4
+    ],
+    [
+     12,
+     12
+    ]
+   ]
+  },
+  "seg_2": {
+   "lines": [
+    5,
+    22
+   ],
+   "matter": "skills",
+   "ranges": [
+    [
+     5,
+     6
+    ],
+    [
+     20,
+     22
+    ]
+   ]
+  },
+  "seg_3": {
+   "lines": [
+    7,
+    15
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     7,
+     10
+    ],
+    [
+     13,
+     15
+    ]
+   ]
+  },
+  "seg_4": {
+   "lines": [
+    16,
+    17
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     16,
+     17
+    ]
+   ]
+  },
+  "seg_5": {
+   "lines": [
+    18,
+    19
+   ],
+   "matter": "education",
+   "ranges": [
+    [
+     18,
+     19
+    ]
+   ]
+  },
+  "seg_6": {
+   "lines": [
+    23,
+    23
+   ],
+   "matter": "languages",
+   "ranges": [
+    [
+     23,
+     23
+    ]
+   ]
+  }
+ },
+ "experiences": [
+  {
+   "title": "Backend Engineer",
+   "company": "Logistix SA",
+   "end_date": null,
+   "location": {
+    "raw": "Sfax",
+    "city": "Sfax",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": true,
+   "start_date": "2021-03",
+   "achievements": [
+    "Built an order-tracking service in Java and Spring Boot that handles 2 million events per day.",
+    "Moved nightly batch jobs to Kafka streams; end-of-day processing went from 4 hours to 20 minutes."
+   ],
+   "technologies": [
+    "Java",
+    "Spring Boot",
+    "Kafka",
+    "Pact"
+   ],
+   "employment_type": "full_time",
+   "responsibilities": [
+    "Introduced contract tests with Pact across the order services.",
+    "Led the on-call rotation for the payments team."
+   ]
+  },
+  {
+   "title": "Software Engineering Intern",
+   "company": "Olive Labs",
+   "end_date": "2020-09",
+   "location": {
+    "raw": "Tunis",
+    "city": "Tunis",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": false,
+   "start_date": "2020-06",
+   "achievements": [
+    "Wrote a Python ETL for sensor data with pandas."
+   ],
+   "technologies": [
+    "Python",
+    "pandas"
+   ],
+   "employment_type": "internship",
+   "responsibilities": []
+  }
+ ],
+ "source_sha256": "1623a2744b06859bf51b4fc90bce845a6ad2ce59d266bb37f11c09f5c875d49b",
+ "certifications": [],
+ "schema_version": "2",
+ "failed_segments": [],
+ "review_required": false,
+ "pipeline_version": "p2026.10.17",
+ "ontology_revision": 5,
+ "linking_incomplete": false
+}

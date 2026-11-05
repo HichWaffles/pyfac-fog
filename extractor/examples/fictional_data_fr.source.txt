@@ -1,0 +1,19 @@
+L001: Inès Gharbi
+L002: Data analyst · Sousse
+L003: ines.gharbi@example.com · +216 50 000 000
+L004: EXPÉRIENCES PROFESSIONNELLES
+L005: Data Analyst — Banque Exemple, Tunis (janv. 2023 – aujourd'hui)
+L006: • Tableaux de bord Power BI pour le suivi du risque de crédit, utilisés par 12 agences.
+L007: • Automatisation des rapports mensuels en Python (pandas), 2 jours gagnés par mois.
+L008: Analyste BI — Telecom Exemple, Sousse (mars 2021 – déc. 2022)
+L009: • Modélisation d'un entrepôt de données sous SQL Server et SSIS.
+L010: • Requêtes SQL d'analyse du churn pour l'équipe marketing.
+L011: Stagiaire data — Startup Exemple, Monastir (févr. 2020 – juil. 2020)
+L012: • Nettoyage de données clients avec Python et scikit-learn.
+L013: FORMATION
+L014: Master en science des données — Université Exemple de Sousse (2018 – 2020)
+L015: Licence en informatique de gestion — Institut Exemple de Monastir (2015 – 2018)
+L016: COMPÉTENCES
+L017: Python, pandas, scikit-learn, SQL, Power BI, SQL Server, SSIS, Excel
+L018: LANGUES
+L019: Arabe (langue maternelle), Français (courant), Anglais (B2)

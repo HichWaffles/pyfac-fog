@@ -1,0 +1,723 @@
+{
+ "gate": {
+  "reason": "Clear personal name, contact details, education, work experience, and structured sections typical of a CV",
+  "signals": [],
+  "confidence": 0.95,
+  "document_type": "resume"
+ },
+ "other": [],
+ "job_id": "4ccbe256-f683-4937-bf24-991729cdaa05",
+ "review": {
+  "issues": [],
+  "verdict": "ok"
+ },
+ "skills": [
+  {
+   "kind": "technology",
+   "name": "Git",
+   "aliases": [],
+   "recency": 0.543,
+   "sources": [
+    "extract.associations",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Git",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       28,
+       28
+      ],
+      "segment_id": "seg_9",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Git",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Organisation de 6 ateliers Git et Linux pour 120 étudiants.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_5",
+      "entry_index": null
+     },
+     "source_stage": "extract.associations",
+     "surface_form": "Git",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.542,
+   "last_used": "2024-12",
+   "confidence": 0.9,
+   "first_used": "2023-01",
+   "concept_uri": "custom:it:git",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 2.0
+  },
+  {
+   "kind": "technology",
+   "name": "Linux",
+   "aliases": [],
+   "recency": 0.543,
+   "sources": [
+    "extract.associations",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Linux",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       28,
+       28
+      ],
+      "segment_id": "seg_9",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Linux",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Organisation de 6 ateliers Git et Linux pour 120 étudiants.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_5",
+      "entry_index": null
+     },
+     "source_stage": "extract.associations",
+     "surface_form": "Linux",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.542,
+   "last_used": "2024-12",
+   "confidence": 0.9,
+   "first_used": "2023-01",
+   "concept_uri": "custom:it:linux",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 2.0
+  },
+  {
+   "kind": "technology",
+   "name": "Django",
+   "aliases": [],
+   "recency": 0.486,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Développement d'une API REST avec Django et PostgreSQL pour la gestion des réservations.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       13,
+       14
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Django",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Django",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       28,
+       28
+      ],
+      "segment_id": "seg_9",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Django",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.402,
+   "last_used": "2024-08",
+   "confidence": 0.9,
+   "first_used": "2024-07",
+   "concept_uri": "custom:it:django",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.2
+  },
+  {
+   "kind": "technology",
+   "name": "PostgreSQL",
+   "aliases": [],
+   "recency": 0.486,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Développement d'une API REST avec Django et PostgreSQL pour la gestion des réservations.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       13,
+       14
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       28,
+       28
+      ],
+      "segment_id": "seg_9",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.402,
+   "last_used": "2024-08",
+   "confidence": 0.9,
+   "first_used": "2024-07",
+   "concept_uri": "http://data.europa.eu/esco/skill/a8d07b5a-c1a1-42c6-9d53-db9c7a2ca996",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.2
+  },
+  {
+   "kind": "technology",
+   "name": "Flutter",
+   "aliases": [],
+   "recency": 0.4,
+   "sources": [
+    "extract.competitions",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Flutter",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       28,
+       28
+      ],
+      "segment_id": "seg_9",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Flutter",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Prototype d'application mobile en Flutter pour signaler les nids-de-poule.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       22
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.competitions",
+     "surface_form": "Flutter",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.374,
+   "last_used": "2024-01",
+   "confidence": 0.9,
+   "first_used": "2024-01",
+   "concept_uri": "custom:it:flutter",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.1
+  },
+  {
+   "kind": "technology",
+   "name": "deep learning",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.training"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Deep Learning Specialization — Coursera 2023",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       24,
+       24
+      ],
+      "segment_id": "seg_7",
+      "entry_index": null
+     },
+     "source_stage": "extract.training",
+     "surface_form": "Deep Learning",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/ecc4552a-92c5-4222-b18d-faf5ac841080",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "Python (computer programming)",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Python",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       28,
+       28
+      ],
+      "segment_id": "seg_9",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d",
+   "link_method": "exact_alias_validated",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.95,
+   "years_estimated": null
+  }
+ ],
+ "metadata": {
+  "contact": {
+   "email": "amine.bensalah@example.com",
+   "phone": "+21655000000",
+   "location": null,
+   "full_name": "Amine Ben Salah",
+   "last_name": "Ben Salah",
+   "first_name": "Amine",
+   "github_url": null,
+   "other_links": [],
+   "linkedin_url": "linkedin.com/in/amine-example",
+   "portfolio_url": null
+  },
+  "summary": null,
+  "headline": "Élève ingénieur en génie logiciel · Sfax",
+  "cv_language": "fr",
+  "institution": "École Exemple d'Ingénieurs de Sfax",
+  "establishment": null,
+  "academic_status": "graduate",
+  "seniority_estimate": "junior",
+  "total_years_estimate": 0.2
+ },
+ "projects": [],
+ "warnings": [],
+ "education": [
+  {
+   "grade": null,
+   "degree": "Cycle ingénieur en génie logiciel",
+   "end_date": "2025",
+   "highlights": [],
+   "start_date": "2022",
+   "institution": "École Exemple d'Ingénieurs de Sfax",
+   "degree_level": "engineering",
+   "field_of_study": null
+  },
+  {
+   "grade": null,
+   "degree": "Classes préparatoires MP",
+   "end_date": "2022",
+   "highlights": [],
+   "start_date": "2020",
+   "institution": "Institut Préparatoire Exemple de Sfax",
+   "degree_level": "secondary",
+   "field_of_study": null
+  }
+ ],
+ "interests": [],
+ "languages": [
+  {
+   "raw": "langue maternelle",
+   "cefr": null,
+   "code": "ar",
+   "language": "Arabic",
+   "proficiency": null
+  },
+  {
+   "raw": "courant",
+   "cefr": null,
+   "code": "fr",
+   "language": "French",
+   "proficiency": null
+  },
+  {
+   "raw": "B2",
+   "cefr": "B2",
+   "code": "en",
+   "language": "English",
+   "proficiency": null
+  }
+ ],
+ "summaries": {
+  "profile": "A software engineering student with 0.2 years of professional experience, specializing in web development using Django and PostgreSQL for reservation systems. Strong skills in Git, Linux, and Python-based API development.",
+  "activity": "Organized 6 Git and Linux workshops for 120 students as Vice-president of the IEEE Student Branch Exemple. Participated in a plastic waste recycling project with Enactus Exemple. Finished second in the Smart City Sfax Hackathon with a mobile app prototype in Flutter for pothole reporting. Completed the Deep Learning Specialization on Coursera in 2023.",
+  "experience": "The candidate served as a web developer intern at Medina Web from July to August 2024, working on developing a REST API using Django and PostgreSQL for reservation management. This role represents their only professional experience, which totals approximately 0.2 years. The candidate is currently enrolled in a software engineering program at École Exemple d'Ingénieurs de Sfax and has completed preparatory classes at Institut Préparatoire Exemple de Sfax."
+ },
+ "activities": [
+  {
+   "kind": "association",
+   "name": "IEEE Student Branch Exemple",
+   "role": "Vice-président",
+   "end_date": "2024",
+   "highlights": [
+    "Organisation de 6 ateliers Git et Linux pour 120 étudiants."
+   ],
+   "is_current": false,
+   "start_date": "2023",
+   "description": null,
+   "organization": "IEEE"
+  },
+  {
+   "kind": "association",
+   "name": "Enactus Exemple",
+   "role": "Membre",
+   "end_date": "2023",
+   "highlights": [
+    "Participation à un projet de recyclage des déchets plastiques."
+   ],
+   "is_current": false,
+   "start_date": "2022",
+   "description": null,
+   "organization": null
+  },
+  {
+   "kind": "competition",
+   "name": "Hackathon Smart City Sfax",
+   "role": "2e place",
+   "end_date": null,
+   "highlights": [
+    "• Prototype d'application mobile en Flutter pour signaler les nids-de-poule."
+   ],
+   "is_current": false,
+   "start_date": "2024",
+   "description": null,
+   "organization": null
+  },
+  {
+   "kind": "training",
+   "name": "Deep Learning Specialization",
+   "role": null,
+   "end_date": null,
+   "highlights": [
+    "Deep Learning Specialization — Coursera 2023"
+   ],
+   "is_current": false,
+   "start_date": null,
+   "description": null,
+   "organization": "Coursera"
+  }
+ ],
+ "provenance": {
+  "seg_1": {
+   "lines": [
+    1,
+    3
+   ],
+   "matter": "header",
+   "ranges": [
+    [
+     1,
+     1
+    ],
+    [
+     3,
+     3
+    ]
+   ]
+  },
+  "seg_2": {
+   "lines": [
+    2,
+    6
+   ],
+   "matter": "summary",
+   "ranges": [
+    [
+     2,
+     2
+    ],
+    [
+     5,
+     6
+    ]
+   ]
+  },
+  "seg_3": {
+   "lines": [
+    10,
+    10
+   ],
+   "matter": "education",
+   "ranges": [
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  "seg_4": {
+   "lines": [
+    13,
+    14
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     13,
+     14
+    ]
+   ]
+  },
+  "seg_5": {
+   "lines": [
+    16,
+    17
+   ],
+   "matter": "associations",
+   "ranges": [
+    [
+     16,
+     17
+    ]
+   ]
+  },
+  "seg_6": {
+   "lines": [
+    21,
+    22
+   ],
+   "matter": "competitions",
+   "ranges": [
+    [
+     21,
+     22
+    ]
+   ]
+  },
+  "seg_7": {
+   "lines": [
+    24,
+    24
+   ],
+   "matter": "training",
+   "ranges": [
+    [
+     24,
+     24
+    ]
+   ]
+  },
+  "seg_8": {
+   "lines": [
+    26,
+    26
+   ],
+   "matter": "certifications",
+   "ranges": [
+    [
+     26,
+     26
+    ]
+   ]
+  },
+  "seg_9": {
+   "lines": [
+    28,
+    28
+   ],
+   "matter": "skills",
+   "ranges": [
+    [
+     28,
+     28
+    ]
+   ]
+  },
+  "seg_10": {
+   "lines": [
+    30,
+    30
+   ],
+   "matter": "languages",
+   "ranges": [
+    [
+     30,
+     30
+    ]
+   ]
+  },
+  "seg_3.2": {
+   "lines": [
+    11,
+    11
+   ],
+   "matter": "education",
+   "ranges": [
+    [
+     11,
+     11
+    ]
+   ]
+  },
+  "seg_5.2": {
+   "lines": [
+    18,
+    19
+   ],
+   "matter": "associations",
+   "ranges": [
+    [
+     18,
+     19
+    ]
+   ]
+  }
+ },
+ "experiences": [
+  {
+   "title": "Stagiaire développeur web",
+   "company": "Medina Web",
+   "end_date": "2024-08",
+   "location": {
+    "raw": "Sfax",
+    "city": "Sfax",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": false,
+   "start_date": "2024-07",
+   "achievements": [],
+   "technologies": [
+    "Django",
+    "PostgreSQL"
+   ],
+   "employment_type": "internship",
+   "responsibilities": [
+    "Développement d'une API REST avec Django et PostgreSQL pour la gestion des réservations."
+   ]
+  }
+ ],
+ "source_sha256": "6525c786034d49c6bc61ff26b1f352610c38287d30c378d9cb879e4891c29e60",
+ "certifications": [
+  {
+   "name": "Cisco CCNA: Introduction to Networks",
+   "issuer": "Cisco Networking Academy",
+   "issue_date": "2023",
+   "credential_id": null,
+   "credential_url": null,
+   "expiration_date": null
+  }
+ ],
+ "schema_version": "2",
+ "failed_segments": [],
+ "review_required": false,
+ "pipeline_version": "p2026.10.17",
+ "ontology_revision": 5,
+ "linking_incomplete": false
+}

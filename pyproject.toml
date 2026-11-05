@@ -3,8 +3,8 @@ name = "pyfac-fog"
 version = "0.1.0"
 description = "The laptop side of the PYFAC fog: join, control and watch a laptop worker"
 requires-python = ">=3.12"
-# The worker itself runs in the container, on top of resume_extractor's node image. Locally (tests, harness) it
-# needs resume_extractor installed next to it: pip install -e ../pyfac-12/resume_extractor[orchestrator,dev]
+# The worker itself runs in the container, on top of the node image built from extractor/. Locally (the host, the
+# tests, the harness): pip install -e "./extractor[orchestrator,dev]" -e ".[dev]"  (host\host.ps1 setup does it)
 dependencies = []
 
 [project.optional-dependencies]
@@ -20,4 +20,4 @@ pyfac_fog = ["status.html"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-markers = ["postgres: needs resume_extractor's dev Postgres on 127.0.0.1:55432"]
+markers = ["postgres: needs the dev Postgres on 127.0.0.1:55432 (extractor/docker-compose.dev.yml)"]

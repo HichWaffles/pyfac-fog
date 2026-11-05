@@ -1,0 +1,29 @@
+L001: Nour Haddad
+L002: Full-stack developer · Tunis, Tunisia
+L003: nour.haddad@example.com · +216 20 000 000 · github.com/nour-example
+L004: PROFILE
+L005: Full-stack developer with 3 years of experience building web platforms with React, Node.js and PostgreSQL.
+L006: Interested in cloud infrastructure and machine learning.
+L007: EXPERIENCE
+L008: Full-stack Developer — Datalyse SARL, Tunis Sep 2022 – Present
+L009: • Built a B2B analytics dashboard in React and TypeScript used by 40 client companies.
+L010: • Designed REST APIs with Node.js (Express) and PostgreSQL; cut average response time by 35%.
+L011: • Set up CI/CD with GitHub Actions and Docker; deployments went from weekly to daily.
+L012: • Mentored two interns on code review and testing with Jest.
+L013: Software Engineering Intern — Medina Soft, Sfax Feb 2022 – Jul 2022
+L014: • Developed a Flutter mobile app for appointment booking (5,000+ downloads).
+L015: • Wrote Python scripts to migrate legacy MySQL data to PostgreSQL.
+L016: EDUCATION
+L017: Engineering degree in Computer Science — École Nationale d'Ingénieurs de Tunis 2019 – 2022
+L018: Final-year project: real-time traffic prediction with TensorFlow (grade: Très bien).
+L019: PROJECTS
+L020: SmartRecycle — IoT bin monitoring with Raspberry Pi, MQTT and a Vue.js dashboard (2021).
+L021: SKILLS
+L022: Languages: JavaScript, TypeScript, Python, Dart, SQL
+L023: Frameworks: React, Node.js, Express, Flutter, TensorFlow
+L024: Tools: Docker, Git, GitHub Actions, PostgreSQL, Linux
+L025: Soft skills: teamwork, mentoring, agile methods (Scrum)
+L026: LANGUAGES
+L027: Arabic (native), French (C1), English (B2 — TOEIC 850)
+L028: CERTIFICATIONS
+L029: AWS Certified Cloud Practitioner — Amazon Web Services, 2023

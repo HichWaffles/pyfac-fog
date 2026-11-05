@@ -1,0 +1,769 @@
+{
+ "gate": {
+  "reason": "Clear personal name, contact details, work history, education, and skills section with consistent formatting",
+  "signals": [],
+  "confidence": 0.95,
+  "document_type": "resume"
+ },
+ "other": [],
+ "job_id": "a06ecf0c-ed56-41b9-b49f-1103ecf12011",
+ "review": {
+  "issues": [
+   {
+    "kind": "wrong_value",
+    "line": 5,
+    "where": "experiences[0].location.city",
+    "detail": "CV lists Tunis for Banque Exemple job, profile says Sousse",
+    "cv_text": "Tunis",
+    "profile_value": "Sousse"
+   },
+   {
+    "kind": "wrong_value",
+    "line": 5,
+    "where": "experiences[0].is_current",
+    "detail": "CV says 'aujourd'hui' (today), profile marks as current",
+    "cv_text": "janv. 2023 – aujourd'hui",
+    "profile_value": "true"
+   }
+  ],
+  "verdict": "minor"
+ },
+ "skills": [
+  {
+   "kind": "technology",
+   "name": "Python (computer programming)",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Automatisation des rapports mensuels en Python (pandas), 2 jours gagnés par mois.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       4,
+       7
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Nettoyage de données clients avec Python et scikit-learn.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       11,
+       12
+      ],
+      "segment_id": "seg_2.3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Python",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.951,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2020-02",
+   "concept_uri": "http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d",
+   "link_method": "exact_alias_validated",
+   "link_status": "resolved",
+   "evidence_count": 3,
+   "link_candidates": [],
+   "link_confidence": 0.95,
+   "years_estimated": 4.3
+  },
+  {
+   "kind": "technology",
+   "name": "pandas",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Automatisation des rapports mensuels en Python (pandas), 2 jours gagnés par mois.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       4,
+       7
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "pandas",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "pandas",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "pandas",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.783,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2023-01",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 3.8
+  },
+  {
+   "kind": "technology",
+   "name": "Power BI",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Tableaux de bord Power BI pour le suivi du risque de crédit, utilisés par 12 agences.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       4,
+       7
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Power BI",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Power BI",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Power BI",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.783,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2023-01",
+   "concept_uri": "custom:it:power-bi",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 3.8
+  },
+  {
+   "kind": "technology",
+   "name": "SQL",
+   "aliases": [],
+   "recency": 0.279,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Requêtes SQL d'analyse du churn pour l'équipe marketing.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       8,
+       10
+      ],
+      "segment_id": "seg_2.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "SQL",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "SQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "SQL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.462,
+   "last_used": "2022-12",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": "http://data.europa.eu/esco/skill/598de5b0-5b58-4ea7-8058-a4bc4d18c742",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 1.8
+  },
+  {
+   "kind": "technology",
+   "name": "SQL Server",
+   "aliases": [],
+   "recency": 0.279,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Modélisation d'un entrepôt de données sous SQL Server et SSIS.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       8,
+       10
+      ],
+      "segment_id": "seg_2.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "SQL Server",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "SQL Server",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "SQL Server",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.462,
+   "last_used": "2022-12",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": "http://data.europa.eu/esco/skill/c062bab3-3ea0-4291-9220-a2d8fef4bead",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 1.8
+  },
+  {
+   "kind": "technology",
+   "name": "SSIS",
+   "aliases": [],
+   "recency": 0.279,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Modélisation d'un entrepôt de données sous SQL Server et SSIS.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       8,
+       10
+      ],
+      "segment_id": "seg_2.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "SSIS",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "SSIS",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "SSIS",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.462,
+   "last_used": "2022-12",
+   "confidence": 0.9,
+   "first_used": "2021-03",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 1.8
+  },
+  {
+   "kind": "technology",
+   "name": "Scikit-learn",
+   "aliases": [],
+   "recency": 0.125,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Nettoyage de données clients avec Python et scikit-learn.",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       11,
+       12
+      ],
+      "segment_id": "seg_2.3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "scikit-learn",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "scikit-learn",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "scikit-learn",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.333,
+   "last_used": "2020-07",
+   "confidence": 0.9,
+   "first_used": "2020-02",
+   "concept_uri": "custom:it:scikit-learn",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.5
+  },
+  {
+   "kind": "technology",
+   "name": "Excel",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Excel",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       17
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Excel",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": null
+  }
+ ],
+ "metadata": {
+  "contact": {
+   "email": "ines.gharbi@example.com",
+   "phone": "+21650000000",
+   "location": {
+    "raw": "Sousse",
+    "city": "Sousse",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "full_name": "Inès Gharbi",
+   "last_name": "Gharbi",
+   "first_name": "Inès",
+   "github_url": null,
+   "other_links": [
+    "https://example.com"
+   ],
+   "linkedin_url": null,
+   "portfolio_url": null
+  },
+  "summary": null,
+  "headline": "Data analyst",
+  "cv_language": "fr",
+  "institution": "Université Exemple de Sousse",
+  "establishment": null,
+  "academic_status": "graduate",
+  "seniority_estimate": "mid",
+  "total_years_estimate": 6.2
+ },
+ "projects": [],
+ "warnings": [],
+ "education": [
+  {
+   "grade": null,
+   "degree": "Master en science des données",
+   "end_date": "2020",
+   "highlights": [],
+   "start_date": "2018",
+   "institution": "Université Exemple de Sousse",
+   "degree_level": "master",
+   "field_of_study": null
+  },
+  {
+   "grade": null,
+   "degree": "Licence en informatique de gestion",
+   "end_date": "2018",
+   "highlights": [],
+   "start_date": "2015",
+   "institution": "Institut Exemple de Monastir",
+   "degree_level": "bachelor",
+   "field_of_study": null
+  }
+ ],
+ "interests": [],
+ "languages": [
+  {
+   "raw": "langue maternelle",
+   "cefr": null,
+   "code": "ar",
+   "language": "Arabic",
+   "proficiency": null
+  },
+  {
+   "raw": "courant",
+   "cefr": null,
+   "code": "fr",
+   "language": "French",
+   "proficiency": null
+  },
+  {
+   "raw": "B2",
+   "cefr": "B2",
+   "code": "en",
+   "language": "English",
+   "proficiency": null
+  }
+ ],
+ "summaries": {
+  "profile": "A data analyst with 6.2 years of experience specializing in financial risk monitoring, automation, and BI modeling. Strongest skills: Power BI dashboard development for credit risk tracking across 12 agencies, Python automation saving 2 days monthly, and SQL data warehouse modeling.",
+  "activity": "",
+  "experience": "The candidate has worked as a Data Analyst at Banque Exemple since January 2023, developing Power BI dashboards for credit risk monitoring used by 12 agencies and automating monthly reports with Python to save two days per month. Prior to this, they served as a BI Analyst at Telecom Exemple from March 2021 to December 2022, building a data warehouse using SQL Server and SSIS and creating SQL queries to analyze customer churn for marketing teams. They began their career as a data intern at Startup Exemple in February 2020, focusing on customer data cleaning with Python and scikit-learn. Their professional trajectory spans six years across financial services, telecommunications, and startups, with increasing responsibility in data analysis and automation. The candidate holds a Master's in Data Science from Université Exemple de Sousse and a Bachelor's in Management Informatics from Institut Exemple de Monastir."
+ },
+ "activities": [],
+ "provenance": {
+  "seg_1": {
+   "lines": [
+    1,
+    3
+   ],
+   "matter": "header",
+   "ranges": [
+    [
+     1,
+     3
+    ]
+   ]
+  },
+  "seg_2": {
+   "lines": [
+    4,
+    7
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     4,
+     7
+    ]
+   ]
+  },
+  "seg_3": {
+   "lines": [
+    13,
+    14
+   ],
+   "matter": "education",
+   "ranges": [
+    [
+     13,
+     14
+    ]
+   ]
+  },
+  "seg_4": {
+   "lines": [
+    16,
+    17
+   ],
+   "matter": "skills",
+   "ranges": [
+    [
+     16,
+     17
+    ]
+   ]
+  },
+  "seg_5": {
+   "lines": [
+    18,
+    19
+   ],
+   "matter": "languages",
+   "ranges": [
+    [
+     18,
+     19
+    ]
+   ]
+  },
+  "seg_2.2": {
+   "lines": [
+    8,
+    10
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     8,
+     10
+    ]
+   ]
+  },
+  "seg_2.3": {
+   "lines": [
+    11,
+    12
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     11,
+     12
+    ]
+   ]
+  },
+  "seg_3.2": {
+   "lines": [
+    15,
+    15
+   ],
+   "matter": "education",
+   "ranges": [
+    [
+     15,
+     15
+    ]
+   ]
+  }
+ },
+ "experiences": [
+  {
+   "title": "Data Analyst",
+   "company": "Banque Exemple",
+   "end_date": null,
+   "location": {
+    "raw": "Tunis",
+    "city": "Tunis",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": true,
+   "start_date": "2023-01",
+   "achievements": [
+    "Tableaux de bord Power BI pour le suivi du risque de crédit, utilisés par 12 agences.",
+    "Automatisation des rapports mensuels en Python (pandas), 2 jours gagnés par mois."
+   ],
+   "technologies": [
+    "Power BI",
+    "Python",
+    "pandas"
+   ],
+   "employment_type": "full_time",
+   "responsibilities": []
+  },
+  {
+   "title": "Analyste BI",
+   "company": "Telecom Exemple",
+   "end_date": "2022-12",
+   "location": {
+    "raw": "Sousse",
+    "city": "Sousse",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": false,
+   "start_date": "2021-03",
+   "achievements": [],
+   "technologies": [
+    "SQL Server",
+    "SSIS",
+    "SQL"
+   ],
+   "employment_type": "full_time",
+   "responsibilities": [
+    "Modélisation d'un entrepôt de données sous SQL Server et SSIS.",
+    "Requêtes SQL d'analyse du churn pour l'équipe marketing."
+   ]
+  },
+  {
+   "title": "Stagiaire data",
+   "company": "Startup Exemple",
+   "end_date": "2020-07",
+   "location": {
+    "raw": "Monastir",
+    "city": "Monastir",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": false,
+   "start_date": "2020-02",
+   "achievements": [],
+   "technologies": [
+    "Python",
+    "scikit-learn"
+   ],
+   "employment_type": "internship",
+   "responsibilities": [
+    "Nettoyage de données clients avec Python et scikit-learn."
+   ]
+  }
+ ],
+ "source_sha256": "7189e8bcd811098c8cb834003afeb87e68289bc336e72542b93a9ae0c048c95a",
+ "certifications": [],
+ "schema_version": "2",
+ "failed_segments": [],
+ "review_required": false,
+ "pipeline_version": "p2026.10.17",
+ "ontology_revision": 5,
+ "linking_incomplete": false
+}

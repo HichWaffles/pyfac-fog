@@ -1,0 +1,1697 @@
+{
+ "gate": {
+  "reason": "Clear personal name, contact details, work history, education, and structured sections typical of a modern CV",
+  "signals": [],
+  "confidence": 0.95,
+  "document_type": "resume"
+ },
+ "other": [],
+ "job_id": "b42f7336-210e-4460-bfe6-4b718464ce79",
+ "review": {
+  "issues": [],
+  "verdict": "ok"
+ },
+ "skills": [
+  {
+   "kind": "technology",
+   "name": "PostgreSQL",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills",
+    "extract.summary"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "migrate legacy MySQL data to PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       13,
+       15
+      ],
+      "segment_id": "seg_3.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "React, Node.js and PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       4,
+       6
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.summary",
+     "surface_form": "PostgreSQL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.979,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-02",
+   "concept_uri": "http://data.europa.eu/esco/skill/a8d07b5a-c1a1-42c6-9d53-db9c7a2ca996",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 4,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 4.7
+  },
+  {
+   "kind": "technology",
+   "name": "Node.js",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills",
+    "extract.summary"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Node.js (Express)",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Node.js",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Node.js",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Node.js",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "React, Node.js and PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       4,
+       6
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.summary",
+     "surface_form": "Node.js",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.944,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": "custom:it:node-js",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 3,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "React",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills",
+    "extract.summary"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "React and TypeScript used by 40 client companies",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "React",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "React",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "React",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "React, Node.js and PostgreSQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       4,
+       6
+      ],
+      "segment_id": "seg_2",
+      "entry_index": null
+     },
+     "source_stage": "extract.summary",
+     "surface_form": "React",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.944,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": "custom:it:react",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 3,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "Docker",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Docker",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Docker",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Docker",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Docker",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.811,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": "custom:it:docker",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "Express",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Node.js (Express)",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Express",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Express",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Express",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.811,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "GitHub Actions",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "GitHub Actions",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "GitHub Actions",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "GitHub Actions",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "GitHub Actions",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.811,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "TypeScript",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "React and TypeScript used by 40 client companies",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "TypeScript",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "TypeScript",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "TypeScript",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.811,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": "http://data.europa.eu/esco/skill/867137fb-ff1b-4ca3-99f3-cb6969aa2c68",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "competency",
+   "name": "CI/CD",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "Set up CI/CD with GitHub Actions and Docker",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "CI/CD",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.677,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": null,
+   "link_method": "semantic_review",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "custom:it:gitlab-ci-cd"
+    },
+    {
+     "judgement": "equivalent",
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/6b643893-0a1f-4f6c-83a1-e7eef75849b9"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/55c16653-343c-4d02-a9de-7d8e864a4592"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/38716afc-a93b-44ab-96cc-2ecf67edcf32"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/ce8ae6ca-61d8-4174-b457-641de96cbff4"
+    }
+   ],
+   "link_confidence": 0.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "Jest",
+   "aliases": [],
+   "recency": 1.0,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "testing with Jest",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       7,
+       12
+      ],
+      "segment_id": "seg_3",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Jest",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.677,
+   "last_used": "2026-10",
+   "confidence": 0.9,
+   "first_used": "2022-09",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 4.2
+  },
+  {
+   "kind": "technology",
+   "name": "TensorFlow",
+   "aliases": [],
+   "recency": 0.279,
+   "sources": [
+    "extract.education",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "TensorFlow",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "TensorFlow",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "TensorFlow",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       18
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.education",
+     "surface_form": "TensorFlow",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.616,
+   "last_used": "2022-12",
+   "confidence": 0.9,
+   "first_used": "2019-01",
+   "concept_uri": "custom:it:tensorflow",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 4.0
+  },
+  {
+   "kind": "competency",
+   "name": "real-time traffic prediction",
+   "aliases": [],
+   "recency": 0.279,
+   "sources": [
+    "extract.education"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "real-time traffic prediction with TensorFlow",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       16,
+       18
+      ],
+      "segment_id": "seg_4",
+      "entry_index": null
+     },
+     "source_stage": "extract.education",
+     "surface_form": "real-time traffic prediction",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.483,
+   "last_used": "2022-12",
+   "confidence": 0.9,
+   "first_used": "2019-01",
+   "concept_uri": null,
+   "link_method": "semantic_review",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/d5bcc417-a004-4165-b7f1-ab739eadd2f4"
+    },
+    {
+     "judgement": "broader",
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/969caeb0-cfc5-42aa-9c44-0ca3c09305fe"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/8fa840f7-e66a-4370-8e6d-7d554260c31c"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/95f4631e-fcde-467f-8277-01e824b40a06"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/4f6b656a-54d0-48ce-9b55-ebcac5904a14"
+    }
+   ],
+   "link_confidence": 0.0,
+   "years_estimated": 4.0
+  },
+  {
+   "kind": "technology",
+   "name": "Flutter",
+   "aliases": [],
+   "recency": 0.243,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Flutter mobile app",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       13,
+       15
+      ],
+      "segment_id": "seg_3.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Flutter",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Flutter",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Flutter",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.362,
+   "last_used": "2022-07",
+   "confidence": 0.9,
+   "first_used": "2022-02",
+   "concept_uri": "custom:it:flutter",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.5
+  },
+  {
+   "kind": "technology",
+   "name": "Python (computer programming)",
+   "aliases": [],
+   "recency": 0.243,
+   "sources": [
+    "extract.experience",
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Python scripts",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       13,
+       15
+      ],
+      "segment_id": "seg_3.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    },
+    {
+     "kind": "technology",
+     "evidence": "Python",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Python",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.362,
+   "last_used": "2022-07",
+   "confidence": 0.9,
+   "first_used": "2022-02",
+   "concept_uri": "http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d",
+   "link_method": "exact_alias_validated",
+   "link_status": "resolved",
+   "evidence_count": 2,
+   "link_candidates": [],
+   "link_confidence": 0.9,
+   "years_estimated": 0.5
+  },
+  {
+   "kind": "technology",
+   "name": "MySQL",
+   "aliases": [],
+   "recency": 0.243,
+   "sources": [
+    "extract.experience"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "legacy MySQL data",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       13,
+       15
+      ],
+      "segment_id": "seg_3.2",
+      "entry_index": null
+     },
+     "source_stage": "extract.experience",
+     "surface_form": "MySQL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.229,
+   "last_used": "2022-07",
+   "confidence": 0.9,
+   "first_used": "2022-02",
+   "concept_uri": "http://data.europa.eu/esco/skill/4da171e5-779c-4983-a76f-91c16751e99f",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.5
+  },
+  {
+   "kind": "competency",
+   "name": "IoT bin monitoring",
+   "aliases": [],
+   "recency": 0.147,
+   "sources": [
+    "extract.projects"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "IoT bin monitoring with Raspberry Pi, MQTT and a Vue.js dashboard (2021)",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       19,
+       20
+      ],
+      "segment_id": "seg_5",
+      "entry_index": null
+     },
+     "source_stage": "extract.projects",
+     "surface_form": "IoT bin monitoring",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.177,
+   "last_used": "2021-01",
+   "confidence": 0.9,
+   "first_used": "2021-01",
+   "concept_uri": null,
+   "link_method": "semantic_review",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/44847349-e7ff-4bdb-82b9-6a18140efcaf"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/0d90f823-6f6a-44df-8ab0-1771300d9660"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/4f6b656a-54d0-48ce-9b55-ebcac5904a14"
+    },
+    {
+     "judgement": "equivalent",
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/42fcf80d-7b45-40f3-bd2f-5411c4c0dfa0"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/7a17d7ce-01a2-4746-bbcc-22ffe22fa16e"
+    }
+   ],
+   "link_confidence": 0.0,
+   "years_estimated": 0.1
+  },
+  {
+   "kind": "technology",
+   "name": "MQTT",
+   "aliases": [],
+   "recency": 0.147,
+   "sources": [
+    "extract.projects"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "MQTT",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       19,
+       20
+      ],
+      "segment_id": "seg_5",
+      "entry_index": null
+     },
+     "source_stage": "extract.projects",
+     "surface_form": "MQTT",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.177,
+   "last_used": "2021-01",
+   "confidence": 0.9,
+   "first_used": "2021-01",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 0.1
+  },
+  {
+   "kind": "technology",
+   "name": "Raspberry Pi",
+   "aliases": [],
+   "recency": 0.147,
+   "sources": [
+    "extract.projects"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Raspberry Pi",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       19,
+       20
+      ],
+      "segment_id": "seg_5",
+      "entry_index": null
+     },
+     "source_stage": "extract.projects",
+     "surface_form": "Raspberry Pi",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.177,
+   "last_used": "2021-01",
+   "confidence": 0.9,
+   "first_used": "2021-01",
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": 0.1
+  },
+  {
+   "kind": "technology",
+   "name": "Vue.js",
+   "aliases": [],
+   "recency": 0.147,
+   "sources": [
+    "extract.projects"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Vue.js",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       19,
+       20
+      ],
+      "segment_id": "seg_5",
+      "entry_index": null
+     },
+     "source_stage": "extract.projects",
+     "surface_form": "Vue.js",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.177,
+   "last_used": "2021-01",
+   "confidence": 0.9,
+   "first_used": "2021-01",
+   "concept_uri": "custom:it:vuejs",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": 0.1
+  },
+  {
+   "kind": "competency",
+   "name": "advise others",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "mentoring",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "mentoring",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/045f71e6-0699-4169-8a54-9c6b96f3174d",
+   "link_method": "exact_alias_validated",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.95,
+   "years_estimated": null
+  },
+  {
+   "kind": "competency",
+   "name": "agile methods (Scrum)",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "agile methods (Scrum)",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "agile methods (Scrum)",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": null,
+   "link_method": "semantic_review",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "custom:it:gitlab-ci-cd"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/3c134a08-521f-489d-9ff0-d84fcdc963eb"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/6a322874-e32f-4cd8-9683-badce67a7f73"
+    },
+    {
+     "judgement": null,
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/7d5ff73e-7bea-436d-974f-3a51ce24a138"
+    },
+    {
+     "judgement": "equivalent",
+     "similarity": null,
+     "concept_uri": "http://data.europa.eu/esco/skill/6b643893-0a1f-4f6c-83a1-e7eef75849b9"
+    }
+   ],
+   "link_confidence": 0.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "Dart",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Dart",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Dart",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": null,
+   "link_method": "no_match",
+   "link_status": "unresolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "Git",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Git",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Git",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "custom:it:git",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "JavaScript",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "JavaScript",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "JavaScript",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/3cd569a2-4f88-4c1e-9995-8dce8c5e51a7",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "Linux",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "Linux",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "Linux",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "custom:it:linux",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  },
+  {
+   "kind": "competency",
+   "name": "manage teamwork",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "competency",
+     "evidence": "teamwork",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "teamwork",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/75e48971-3242-4ea5-a1ba-4deec48ad41c",
+   "link_method": "semantic_validated",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 0.95,
+   "years_estimated": null
+  },
+  {
+   "kind": "technology",
+   "name": "SQL",
+   "aliases": [],
+   "recency": null,
+   "sources": [
+    "extract.skills"
+   ],
+   "explicit": true,
+   "mentions": [
+    {
+     "kind": "technology",
+     "evidence": "SQL",
+     "explicit": true,
+     "confidence": 0.9,
+     "source_ref": {
+      "lines": [
+       21,
+       25
+      ],
+      "segment_id": "seg_6",
+      "entry_index": null
+     },
+     "source_stage": "extract.skills",
+     "surface_form": "SQL",
+     "proficiency_hint": null
+    }
+   ],
+   "strength": 0.133,
+   "last_used": null,
+   "confidence": 0.9,
+   "first_used": null,
+   "concept_uri": "http://data.europa.eu/esco/skill/598de5b0-5b58-4ea7-8058-a4bc4d18c742",
+   "link_method": "preferred_label",
+   "link_status": "resolved",
+   "evidence_count": 1,
+   "link_candidates": [],
+   "link_confidence": 1.0,
+   "years_estimated": null
+  }
+ ],
+ "metadata": {
+  "contact": {
+   "email": "nour.haddad@example.com",
+   "phone": "+21620000000",
+   "location": {
+    "raw": "Tunis, Tunisia",
+    "city": "Tunis",
+    "country": "Tunisia",
+    "country_code": "TN",
+    "state_or_region": "Tunisia"
+   },
+   "full_name": "Nour Haddad",
+   "last_name": "Haddad",
+   "first_name": "Nour",
+   "github_url": "github.com/nour-example",
+   "other_links": [],
+   "linkedin_url": null,
+   "portfolio_url": null
+  },
+  "summary": null,
+  "headline": "Full-stack developer",
+  "cv_language": "en",
+  "institution": "École Nationale d'Ingénieurs de Tunis",
+  "establishment": "enit",
+  "academic_status": "graduate",
+  "seniority_estimate": "mid",
+  "total_years_estimate": 4.7
+ },
+ "projects": [
+  {
+   "url": null,
+   "name": "SmartRecycle",
+   "role": null,
+   "end_date": null,
+   "start_date": "2021",
+   "description": "IoT bin monitoring with Raspberry Pi, MQTT and a Vue.js dashboard (2021)",
+   "technologies": [
+    "Raspberry Pi",
+    "MQTT",
+    "Vue.js"
+   ]
+  }
+ ],
+ "warnings": [],
+ "education": [
+  {
+   "grade": "Très bien",
+   "degree": "Engineering degree in Computer Science",
+   "end_date": "2022",
+   "highlights": [
+    "Final-year project: real-time traffic prediction with TensorFlow"
+   ],
+   "start_date": "2019",
+   "institution": "École Nationale d'Ingénieurs de Tunis",
+   "degree_level": "engineering",
+   "field_of_study": null
+  }
+ ],
+ "interests": [],
+ "languages": [
+  {
+   "raw": "fluent",
+   "cefr": null,
+   "code": "en",
+   "language": "English",
+   "proficiency": null
+  },
+  {
+   "raw": "native",
+   "cefr": null,
+   "code": "ar",
+   "language": "Arabic",
+   "proficiency": null
+  },
+  {
+   "raw": "C1",
+   "cefr": "C1",
+   "code": "fr",
+   "language": "French",
+   "proficiency": null
+  }
+ ],
+ "summaries": {
+  "profile": "A full-stack developer with 4.7 years of experience specializes in building scalable web applications using React, TypeScript, Node.js, and PostgreSQL. Their strongest skills include optimizing API performance and implementing efficient CI/CD pipelines.",
+  "activity": "Built SmartRecycle, an IoT bin monitoring system using Raspberry Pi, MQTT, and a Vue.js dashboard.",
+  "experience": "The candidate has worked as a Full-stack Developer at Datalyse SARL since September 2022, where they built a B2B analytics dashboard in React and TypeScript used by 40 client companies, designed REST APIs with Node.js and PostgreSQL to reduce average response time by 35%, implemented CI/CD using GitHub Actions and Docker to increase deployment frequency from weekly to daily, and mentored two interns on code review and testing with Jest. Prior to this, they served as a Software Engineering Intern at Medina Soft from February to July 2022, developing a Flutter mobile app for appointment booking with over 5,000 downloads and writing Python scripts to migrate legacy MySQL data to PostgreSQL. Their professional experience spans approximately 4.7 years, with responsibilities ranging from full-stack development to system optimization and team guidance. The candidate holds an Engineering degree in Computer Science from École Nationale d'Ingénieurs de Tunis."
+ },
+ "activities": [],
+ "provenance": {
+  "seg_1": {
+   "lines": [
+    1,
+    3
+   ],
+   "matter": "header",
+   "ranges": [
+    [
+     1,
+     3
+    ]
+   ]
+  },
+  "seg_2": {
+   "lines": [
+    4,
+    6
+   ],
+   "matter": "summary",
+   "ranges": [
+    [
+     4,
+     6
+    ]
+   ]
+  },
+  "seg_3": {
+   "lines": [
+    7,
+    12
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     7,
+     12
+    ]
+   ]
+  },
+  "seg_4": {
+   "lines": [
+    16,
+    18
+   ],
+   "matter": "education",
+   "ranges": [
+    [
+     16,
+     18
+    ]
+   ]
+  },
+  "seg_5": {
+   "lines": [
+    19,
+    20
+   ],
+   "matter": "projects",
+   "ranges": [
+    [
+     19,
+     20
+    ]
+   ]
+  },
+  "seg_6": {
+   "lines": [
+    21,
+    25
+   ],
+   "matter": "skills",
+   "ranges": [
+    [
+     21,
+     25
+    ]
+   ]
+  },
+  "seg_7": {
+   "lines": [
+    26,
+    27
+   ],
+   "matter": "languages",
+   "ranges": [
+    [
+     26,
+     27
+    ]
+   ]
+  },
+  "seg_8": {
+   "lines": [
+    28,
+    29
+   ],
+   "matter": "certifications",
+   "ranges": [
+    [
+     28,
+     29
+    ]
+   ]
+  },
+  "seg_3.2": {
+   "lines": [
+    13,
+    15
+   ],
+   "matter": "experience",
+   "ranges": [
+    [
+     13,
+     15
+    ]
+   ]
+  }
+ },
+ "experiences": [
+  {
+   "title": "Full-stack Developer",
+   "company": "Datalyse SARL",
+   "end_date": null,
+   "location": {
+    "raw": "Tunis",
+    "city": "Tunis",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": true,
+   "start_date": "2022-09",
+   "achievements": [
+    "Built a B2B analytics dashboard in React and TypeScript used by 40 client companies.",
+    "Designed REST APIs with Node.js (Express) and PostgreSQL; cut average response time by 35%.",
+    "Set up CI/CD with GitHub Actions and Docker; deployments went from weekly to daily."
+   ],
+   "technologies": [
+    "React",
+    "TypeScript",
+    "Node.js",
+    "Express",
+    "PostgreSQL",
+    "GitHub Actions",
+    "Docker",
+    "Jest"
+   ],
+   "employment_type": "full_time",
+   "responsibilities": [
+    "Mentored two interns on code review and testing with Jest."
+   ]
+  },
+  {
+   "title": "Software Engineering Intern",
+   "company": "Medina Soft",
+   "end_date": "2022-07",
+   "location": {
+    "raw": "Sfax",
+    "city": "Sfax",
+    "country": null,
+    "country_code": "TN",
+    "state_or_region": null
+   },
+   "is_current": false,
+   "start_date": "2022-02",
+   "achievements": [
+    "Developed a Flutter mobile app for appointment booking (5,000+ downloads)."
+   ],
+   "technologies": [
+    "Flutter",
+    "Python",
+    "MySQL",
+    "PostgreSQL"
+   ],
+   "employment_type": "internship",
+   "responsibilities": [
+    "Wrote Python scripts to migrate legacy MySQL data to PostgreSQL."
+   ]
+  }
+ ],
+ "source_sha256": "6d19399b09989d25cb7fa7fe7b61501738527bfeaa408cc86c1721882d349517",
+ "certifications": [
+  {
+   "name": "AWS Certified Cloud Practitioner",
+   "issuer": "Amazon Web Services",
+   "issue_date": "2023",
+   "credential_id": null,
+   "credential_url": null,
+   "expiration_date": null
+  }
+ ],
+ "schema_version": "2",
+ "failed_segments": [],
+ "review_required": false,
+ "pipeline_version": "p2026.10.17",
+ "ontology_revision": 5,
+ "linking_incomplete": false
+}

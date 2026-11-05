@@ -3,6 +3,7 @@
   Runs the class fog on this laptop: the orchestrator (fog mode) with Postgres and ClamAV, and the dashboard.
 
 .DESCRIPTION
+  .\host\host.ps1 setup      once: this repo's venv (.venv) with the extractor and pyfac_fog (needs Python 3.12)
   .\host\host.ps1 prepare    the night before: Docker services, ClamAV's signatures, the ESCO index check, secrets,
                              the sample CVs and the classmates' kit (host\run\kit\pyfac-fog-class.zip)
   .\host\host.ps1 firewall   once, as administrator (it asks): lets laptops on the network reach ports 8443, 8444, 7900
@@ -12,8 +13,8 @@
   .\host\host.ps1 stop       stops the orchestrator and the dashboard (-All: Postgres and ClamAV too)
   .\host\host.ps1 pack       rebuilds only the classmates' kit
 
-  The orchestrator runs from resume_extractor's venv (..\pyfac-12\resume_extractor, or PYFAC_EXTRACTOR), with its
-  dev Postgres (port 55432) and ClamAV (53310), in a database of its own: pyfac_class. Never the dev database, which
+  The orchestrator runs from this repo: extractor\ (a snapshot of pyfac-12's resume_extractor, or PYFAC_EXTRACTOR)
+  in .venv (made by `setup`), with the extractor's dev Postgres (port 55432) and ClamAV (53310), in a database of its own: pyfac_class. Never the dev database, which
   holds real CVs: its background jobs would send their text to classmates' laptops. pyfac_class gets only the ESCO
   ontology, copied from the dev database (it holds no CV data). This laptop runs no model:
   LOCAL_ALLOWED_IN_FOG=false, every task goes to a classmate's laptop. Laptops reach it by this laptop's address, with the certificate name
@@ -26,7 +27,7 @@
   A new class code (the old one stops working for joining; laptops already in stay in).
 #>
 param(
-  [ValidateSet("prepare", "firewall", "start", "status", "logs", "stop", "pack")] [string] $Command = "status",
+  [ValidateSet("setup", "prepare", "firewall", "start", "status", "logs", "stop", "pack")] [string] $Command = "status",
   [string] $HostIp = "",
   [switch] $NewCode,
   [switch] $All,
@@ -36,8 +37,8 @@ $ErrorActionPreference = "Stop"
 
 $Here = $PSScriptRoot
 $Fog = Split-Path $Here
-$Extractor = if ($env:PYFAC_EXTRACTOR) { $env:PYFAC_EXTRACTOR } else { Join-Path (Split-Path $Fog) "pyfac-12\resume_extractor" }
-$Py = Join-Path $Extractor ".venv\Scripts\python.exe"
+$Extractor = if ($env:PYFAC_EXTRACTOR) { $env:PYFAC_EXTRACTOR } else { Join-Path $Fog "extractor" }
+$Py = Join-Path $Fog ".venv\Scripts\python.exe"
 $Run = Join-Path $Here "run"
 $DevCompose = Join-Path $Extractor "docker-compose.dev.yml"
 $TlsName = "pyfac-class"
@@ -83,7 +84,7 @@ function Ensure-Secrets {
 }
 
 function Write-OrchestratorEnv($s) {
-  # The orchestrator reads .env from its working directory (host\run): nothing from resume_extractor\.env.
+  # The orchestrator reads .env from its working directory (host\run): nothing from extractor\.env.
   $text = @"
 # Written by host.ps1 on $(Get-Date -Format "yyyy-MM-dd HH:mm"): the class run's orchestrator.
 MODE=fog
@@ -112,7 +113,7 @@ LLM_QUANTIZATIONS=Q4_K_M,Q8_0
 
 # ── checks ──────────────────────────────────────────────────────────────────────────────────────────────
 function Check-Basics {
-  if (-not (Test-Path $Py)) { Fail "No venv at $Py. Create it in resume_extractor (python -m venv .venv; .venv\Scripts\pip install -e .)." }
+  if (-not (Test-Path $Py)) { Fail "No venv at $Py yet: run .\host\host.ps1 setup first." }
   if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Fail "Docker isn't installed." }
   $null = Native { docker info --format "{{.ServerVersion}}" }
   if ($LASTEXITCODE -ne 0) { Fail "Docker isn't running. Start Docker Desktop, wait for 'Engine running', and rerun." }
@@ -214,6 +215,21 @@ function Firewall-Open {
 
 # ── commands ────────────────────────────────────────────────────────────────────────────────────────────
 switch ($Command) {
+  "setup" {
+    if (Test-Path $Py) { Write-Host "    .venv exists; updating it" }
+    else {
+      Step "Creating .venv (Python 3.12)"
+      $launcher = Get-Command py -ErrorAction SilentlyContinue
+      if ($launcher) { & py -3.12 -m venv (Join-Path $Fog ".venv") } else { & python -m venv (Join-Path $Fog ".venv") }
+      if (-not (Test-Path $Py)) { Fail "Couldn't create the venv. Install Python 3.12 (https://www.python.org/downloads/) and rerun." }
+    }
+    Step "Installing the extractor and pyfac_fog"
+    & $Py -m pip install --quiet --upgrade pip
+    & $Py -m pip install --quiet -e "$Extractor[orchestrator,dev]" -e "$Fog[dev]"
+    if ($LASTEXITCODE -ne 0) { Fail "pip failed. See above." }
+    Write-Host "Ready: $Py" -ForegroundColor Green
+  }
+
   "prepare" {
     Check-Basics
     $s = Ensure-Secrets
@@ -231,7 +247,11 @@ switch ($Command) {
       Push-Location $Run
       try {
         $env:PYTHONPATH = $Extractor; $env:OLLAMA_URL = $OllamaUrl; $env:EMBED_BACKEND = "ollama"; $env:DATABASE_URL = $ClassDb
-        $esco = Get-ChildItem (Join-Path $Extractor "data\ontology\esco\*.zip") | ForEach-Object { $_.FullName }
+        # The ESCO zips (19 MB) aren't in the snapshot: here, or still in pyfac-12 beside this repo.
+        $esco = @("data\ontology\esco", "..\pyfac-12\resume_extractor\data\ontology\esco") |
+          ForEach-Object { Get-ChildItem (Join-Path $(if ($_ -like "..*") { $Fog } else { $Extractor }) "$_\*.zip") -ErrorAction SilentlyContinue } |
+          Select-Object -First 2 | ForEach-Object { $_.FullName }
+        if (-not $esco) { Fail "No ESCO zips: put the v1.2.1 classification CSV zips (en, fr) from https://esco.ec.europa.eu/en/use-esco/download in extractor\data\ontology\esco." }
         if (-not $o.revision) {
           Step "Importing ESCO"
           & $Py -m orchestrator.cli ontology import --esco @esco --custom (Join-Path $Extractor "data\ontology\it_skills.json")
@@ -246,7 +266,7 @@ switch ($Command) {
     }
     Step "Sample CVs and the classmates' kit"
     & $Py (Join-Path $Here "make_samples.py") $Extractor | Out-Null
-    & $Py (Join-Path $Here "pack.py") $Extractor
+    & $Py (Join-Path $Here "pack.py")
     if (-not (Firewall-Open)) { Write-Host "`nNot done yet: .\host\host.ps1 firewall (once; it asks for administrator rights)." -ForegroundColor Yellow }
     Write-Host "`nPrepared. Send classmates host\run\kit\pyfac-fog-class.zip tonight (it holds no secrets);" -ForegroundColor Green
     Write-Host "they run join -Prepare at home. In class: .\host\host.ps1 start"
@@ -335,6 +355,6 @@ switch ($Command) {
 
   "pack" {
     & $Py (Join-Path $Here "make_samples.py") $Extractor | Out-Null
-    & $Py (Join-Path $Here "pack.py") $Extractor
+    & $Py (Join-Path $Here "pack.py")
   }
 }

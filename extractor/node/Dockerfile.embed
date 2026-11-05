@@ -1,0 +1,29 @@
+# The laptop embedding worker: runs only the embedding tasks (embed.*, link_embed) with qwen3-embedding, normally on
+# the laptop's CPU so it never competes with the LLM worker for the GPU. No Tesseract: it never reads documents.
+# Build from resume_extractor/:
+#   docker build -f node/Dockerfile.embed -t resume-node-embed .
+FROM python:3.12-slim-bookworm
+
+WORKDIR /app
+COPY pyproject.toml .
+RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > /tmp/requirements.txt \
+ && pip install --no-cache-dir -r /tmp/requirements.txt \
+ && rm /tmp/requirements.txt
+
+COPY core ./core
+COPY node ./node
+
+RUN useradd --uid 10001 --create-home agent && mkdir -p /data && chown agent /data
+USER agent
+
+# Its own identity in /data (a separate node from the LLM worker, with its own enrollment token). The model stays
+# loaded between calls: on the CPU it competes with nothing.
+ENV PYTHONPATH=/app PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 \
+    NODE_DATA_DIR=/data HEALTH_FILE=/data/health ORCHESTRATOR_CA=/config/ca.crt PULL_MODELS=true \
+    TASK_TYPES=embed.*,link_embed EMBED_KEEP_ALIVE=30m
+VOLUME /data
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10m \
+  CMD python -c "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/data/health')<90 else 1)"
+
+ENTRYPOINT ["python", "-m", "node.agent"]
