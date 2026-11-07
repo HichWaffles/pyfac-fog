@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Joins this macOS or Linux laptop to the PYFAC fog in one command (Windows: join.ps1).
 #   With the invite the host handed you (nothing secret crosses the Wi-Fi):  ./join.sh --invite ./ali.invite
+#   ... and when the invite's host address is wrong: ./join.sh --invite ./ali.invite --ip 192.168.1.20
 #   In class (the host's screen shows its address and a code):  ./join.sh --class 192.168.1.20 --code 4821 --name ali
 #   The night before, download everything (about 3 GB):        ./join.sh --prepare
 #   Elsewhere: ./join.sh --orchestrator extract.pyfac.com --name ali --llm-token <t> --embed-token <t> --ca ./ca.crt
@@ -23,7 +24,7 @@ while [ $# -gt 0 ]; do
     --class) CLASS="$2"; shift 2 ;;
     --code) CODE="$2"; shift 2 ;;
     --prepare) PREPARE=true; shift ;;
-    --orchestrator) ORCH="$2"; shift 2 ;;
+    --orchestrator|--ip|--address) ORCH="$2"; shift 2 ;;
     --name) NAME="$2"; shift 2 ;;
     --llm-token) LLM_TOKEN="$2"; shift 2 ;;
     --embed-token) EMBED_TOKEN="$2"; shift 2 ;;
@@ -43,7 +44,9 @@ fail() { printf '\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
 if [ -n "$INVITE" ]; then
   [ -f "$INVITE" ] || fail "--invite: $INVITE not found."
   inv() { sed -n "s/^$1=//p" "$INVITE" | head -1 | tr -d '\r'; }
-  ORCH=$(inv ORCHESTRATOR); TLS_NAME=$(inv TLS_NAME)
+  # An address given with --ip wins: the host may have written one this laptop can't reach (a VPN's, another network's).
+  [ -n "$ORCH" ] || ORCH=$(inv ORCHESTRATOR)
+  TLS_NAME=$(inv TLS_NAME)
   [ -n "$NAME" ] || NAME=$(inv NAME)
   [ -n "$LLM_TOKEN" ] || LLM_TOKEN=$(inv LLM_TOKEN)
   [ -n "$EMBED_TOKEN" ] || EMBED_TOKEN=$(inv EMBED_TOKEN)
@@ -118,7 +121,10 @@ if [ -n "$CLASS" ] && ! $PREPARE; then
   [ "$code" = 200 ] || { msg=$(cat "$answer" 2>/dev/null); rm -f "$answer"
     fail "The class host said: ${msg:-no answer from http://$HOSTPART (on the same Wi-Fi as the host? Its firewall open?)}"; }
   val() { sed -n "s/^$1=//p" "$answer" | head -1; }
-  ORCH=$(val ORCHESTRATOR); TLS_NAME=$(val TLS_NAME)
+  # The orchestrator runs beside the join desk this laptop just reached: that address works, whatever the host
+  # advertises. --ip still wins.
+  [ -n "$ORCH" ] || ORCH=${HOSTPART%%:*}
+  TLS_NAME=$(val TLS_NAME)
   [ -n "$(val LLM_TOKEN)" ] && LLM_TOKEN=$(val LLM_TOKEN)
   [ -n "$(val EMBED_TOKEN)" ] && EMBED_TOKEN=$(val EMBED_TOKEN)
   mkdir -p config && sed -n '/-----BEGIN CERTIFICATE-----/,$p' "$answer" > config/ca.crt

@@ -60,6 +60,6 @@ docker compose down --rmi all -v    # removes the images and the downloaded mode
 | It says | Do |
 |---|---|
 | Docker isn't running | Start Docker Desktop, wait for "Engine running", rerun |
-| Can't reach the orchestrator | Same Wi-Fi as the host? Tell the host: their firewall may be closed |
+| Can't reach the orchestrator | Same Wi-Fi as the host? Ask the host for their Wi-Fi address and join again with it: `.\join.ps1 -Invite .li.invite -Ip 192.168.x.y` (`--ip` on macOS, Linux). Still nothing: their firewall may be closed |
 | refused by the orchestrator | Your invite was already used or has expired (24 hours): ask the host for a new one, then `.\fog.ps1 leave` and join again |
 | Not connected after 20 minutes | `.\fog.ps1 logs` and show the host |

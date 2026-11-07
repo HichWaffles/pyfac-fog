@@ -8,6 +8,7 @@
 
   With an invite the host handed you (a file, <name>.invite): nothing secret crosses the Wi-Fi.
     .\join.ps1 -Invite .\ali.invite
+    .\join.ps1 -Invite .\ali.invite -Ip 192.168.1.20     (the host's address, when the invite's is wrong)
 
   In class, the host's screen shows its address and a code; nothing else is needed:
     .\join.ps1 -Class 192.168.1.20 -Code 4821 -Name ali
@@ -32,7 +33,7 @@ param(
   [string] $Class = "",
   [string] $Code = "",
   [switch] $Prepare,
-  [string] $Orchestrator = "",
+  [Alias("Ip", "Address")] [string] $Orchestrator = "",
   [string] $Name = "",
   [string] $LlmToken = "",
   [string] $EmbedToken = "",
@@ -83,8 +84,10 @@ if ($Invite) {
   foreach ($line in $lines) { if ($line -match '^([A-Z_]+)=(.*)$') { $kv[$Matches[1]] = $Matches[2].Trim() } }
   $pem = ($lines | Out-String)
   $begin = $pem.IndexOf("-----BEGIN CERTIFICATE-----")
-  if (-not $kv.ORCHESTRATOR -or $begin -lt 0) { Fail "-Invite: $Invite isn't a PYFAC fog invite." }
-  $Orchestrator = $kv.ORCHESTRATOR; $TlsName = $kv.TLS_NAME
+  if (-not ($kv.ORCHESTRATOR -or $Orchestrator) -or $begin -lt 0) { Fail "-Invite: $Invite isn't a PYFAC fog invite." }
+  # An address given with -Ip wins: the host may have written one this laptop can't reach (a VPN's, another network's).
+  if (-not $Orchestrator) { $Orchestrator = $kv.ORCHESTRATOR }
+  $TlsName = $kv.TLS_NAME
   if (-not $Name) { $Name = $kv.NAME }
   if (-not $LlmToken) { $LlmToken = $kv.LLM_TOKEN }
   if (-not $EmbedToken) { $EmbedToken = $kv.EMBED_TOKEN }
@@ -147,7 +150,10 @@ if ($Class -and -not $Prepare) {
     if (-not $msg) { $msg = "no answer from http://$hostPart (on the same Wi-Fi as the host? Its firewall open?)" }
     Fail "The class host said: $msg"
   }
-  $Orchestrator = $j.orchestrator; $TlsName = $j.tls_name
+  # The orchestrator runs beside the join desk this laptop just reached: that address works, whatever the host
+  # advertises (it may see itself on a VPN or another network). -Ip still wins.
+  if (-not $Orchestrator) { $Orchestrator = ($hostPart -split ':')[0] }
+  $TlsName = $j.tls_name
   if ($j.llm_token) { $LlmToken = $j.llm_token }
   if ($j.embed_token) { $EmbedToken = $j.embed_token }
   New-Item -ItemType Directory -Force config | Out-Null
