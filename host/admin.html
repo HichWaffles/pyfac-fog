@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PYFAC fog orchestrator</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --text: #1c1c1a; --muted: #6b6a65; --line: #e3e1db; --soft: #efede8;
+    --ok: #1f7a4d; --warn: #9a5b00; --bad: #b3261e; --idle: #8a8983; --accent: #1c1c1a; --on-accent: #ffffff;
+    --run: #2f62c9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151514; --panel: #1e1e1c; --text: #ecebe6; --muted: #9a9890; --line: #2e2e2b; --soft: #262624;
+      --ok: #5cc28d; --warn: #e0a64a; --bad: #f08a80; --idle: #7d7b74; --accent: #ecebe6; --on-accent: #151514;
+      --run: #7aa2f7;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+  a { color: inherit; }
+  header { display: flex; justify-content: space-between; gap: 16px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0 0 3px; font-weight: 650; letter-spacing: -0.01em; display: flex; gap: 10px; align-items: center; }
+  .sub { color: var(--muted); margin: 0; font-size: 13px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; min-width: 0; }
+  h2 { font-size: 14px; margin: 0 0 10px; font-weight: 650; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h2 span { color: var(--muted); font-weight: 400; }
+  .row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; align-items: start; }
+  .row > section { margin-bottom: 0; }
+  .rows { display: grid; gap: 14px; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 400; color: var(--muted); font-size: 12px; padding: 0 8px 6px 0; white-space: nowrap; }
+  td { padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+  td small, .small { display: block; color: var(--muted); font-size: 12px; }
+  .scroll { overflow-x: auto; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--idle); display: inline-block; }
+  .ok .dot, .dot.ok { background: var(--ok); } .warn .dot, .dot.warn { background: var(--warn); }
+  .bad .dot, .dot.bad { background: var(--bad); } .run .dot, .dot.run { background: var(--run); }
+  .state { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .issues { margin: 0; padding-left: 18px; } .issues li { margin: 2px 0; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+  button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: transparent; color: var(--text);
+           padding: 4px 9px; border-radius: 7px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  tr.sel td { background: var(--soft); }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--soft); }
+  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; color: var(--muted);
+          cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--accent); background: var(--soft); color: var(--text); }
+  .samples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; align-items: center; }
+  .samples span { color: var(--muted); font-size: 12px; }
+  .msg { font-size: 12px; margin-top: 8px; color: var(--muted); min-height: 1em; }
+  .bar { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; min-width: 60px; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--ok); }
+  .err { color: var(--bad); }
+  .banner { border: 1px solid var(--bad); color: var(--bad); border-radius: 10px; padding: 9px 13px; margin-bottom: 14px; background: var(--panel); }
+  details > summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .graphwrap { overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); max-height: 640px; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .node { cursor: pointer; }
+  .node rect.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+  .node:hover rect.box { stroke: var(--accent); }
+  .node.succeeded rect.box { stroke: var(--line); }
+  .node.running rect.box, .node.leased rect.box { stroke: var(--run); stroke-width: 2.2; stroke-dasharray: 6 3; animation: march 1s linear infinite; }
+  .node.ready rect.box, .node.pending rect.box { stroke: var(--idle); stroke-dasharray: 3 3; }
+  .node.dead rect.box { stroke: var(--bad); stroke-width: 2; }
+  .node.cancelled { opacity: .5; }
+  .node.picked rect.box { stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: none; }
+  @keyframes march { to { stroke-dashoffset: -18; } }
+  .t1 { font-size: 12px; font-weight: 600; fill: var(--text); }
+  .t2 { font-size: 11px; fill: var(--muted); }
+  .edge { fill: none; stroke: var(--idle); stroke-width: 1.2; opacity: .55; }
+  .edge.explicit { stroke: var(--text); opacity: .7; stroke-width: 1.4; }
+  .wave { font-size: 11px; fill: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .lane { font-size: 12px; fill: var(--text); }
+  .axis { font-size: 10px; fill: var(--muted); }
+  .grid { stroke: var(--line); }
+  .detail { margin-top: 12px; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 13px; margin-bottom: 8px; }
+  .kv b { font-weight: 400; color: var(--muted); }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .pill.succeeded { border-color: var(--ok); color: var(--ok); } .pill.dead, .pill.failed, .pill.timeout, .pill.invalid { border-color: var(--bad); color: var(--bad); }
+  .pill.running, .pill.leased, .pill.active { border-color: var(--run); color: var(--run); }
+  .pill.stalled { border-color: var(--warn); color: var(--warn); }
+  @media (max-width: 960px) { .row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1><span class="dot" id="hdot"></span><span id="headline">Orchestrator</span></h1>
+      <p class="sub" id="meta">Loading...</p>
+    </div>
+    <p class="sub"><a href="/">Projector view</a> · class code <b class="mono" id="code">-</b></p>
+  </header>
+  <div id="banner"></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="row" style="margin-bottom:14px">
+    <section>
+      <h2>Needs attention <span id="checked"></span></h2>
+      <div id="issues"></div>
+      <div class="checks" id="health"></div>
+    </section>
+    <section>
+      <h2>Dispatch a CV <span>goes to the fleet like any other</span></h2>
+      <div class="drop" id="drop">Drop a CV here (PDF or Word), or click to choose one</div>
+      <input type="file" id="file" accept=".pdf,.doc,.docx" hidden>
+      <div class="samples" id="samples"><span>Samples (fictional):</span></div>
+      <div class="msg" id="sendmsg"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Job graph <span id="gtitle">pick a job below</span></h2>
+    <div class="legend" id="legend"></div>
+    <div class="graphwrap"><svg id="graph" width="10" height="10"></svg></div>
+    <h2 style="margin-top:14px">Where it ran <span>one lane per laptop, one bar per attempt</span></h2>
+    <div class="graphwrap"><svg id="timeline" width="10" height="10"></svg></div>
+    <div class="detail" id="detail"></div>
+  </section>
+
+  <section>
+    <h2>Jobs <span id="jobcount"></span></h2>
+    <div class="scroll"><table id="jobs"></table></div>
+  </section>
+
+  <section>
+    <h2>Laptops <span id="nodecount"></span></h2>
+    <div class="scroll"><table id="nodes"></table></div>
+  </section>
+
+  <div class="row">
+    <section>
+      <h2>Queue <span>tasks not finished, by type</span></h2>
+      <div class="scroll"><table id="queue"></table></div>
+    </section>
+    <section>
+      <h2>Scheduler decisions <span>latest first: who got a task and the runners-up</span></h2>
+      <div class="scroll" style="max-height:420px;overflow:auto"><table id="decisions"></table></div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ts = s => { if (!s) return null; const t = Date.parse(String(s).replace(" ", "T").replace(/(\.\d{3})\d+/, "$1")); return isNaN(t) ? null : t; };
+const ago = s => s == null ? "-" : s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+const dur = ms => ms == null ? "-" : ms < 1000 ? `${ms} ms` : ms < 60000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 60000)} min ${Math.round(ms % 60000 / 1000)} s`;
+const clock = t => t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "-";
+const label = k => ({ clamav: "ClamAV (virus scan)", database: "Database", ontology: "Skill index" }[k] || k);
+
+// Laptop colors: stable per name for the whole session. The host (scan, saving) is neutral.
+const PALETTE = ["#3b6fd4", "#d9622b", "#13917f", "#8b5cf6", "#c0912b", "#d6336c", "#5f8f1a", "#0b8fb3", "#a14fbf", "#7a6a55"];
+const colors = {};
+function colorOf(name) {
+  if (!name || name === "host") return "var(--idle)";
+  if (!(name in colors)) colors[name] = PALETTE[Object.keys(colors).length % PALETTE.length];
+  return colors[name];
+}
+
+let selected = null, lastState = null, graphData = null, picked = null;
+try { selected = decodeURIComponent(location.hash.slice(1)) || null; } catch (e) {}
+
+// ── problems, like pyfac-12's admin home: what a person should look at ────────────────────────────────────
+function problems(s) {
+  const o = s.overview || {}, out = [];
+  const fog = o.mode === "fog";
+  for (const [k, c] of Object.entries(o.health || {})) {
+    if (fog && ["llm", "embeddings", "ollama"].includes(k)) continue;    // the host runs no model: laptops do
+    if (!c.ok) out.push(`${label(k)}: ${c.detail || "not OK"}`);
+  }
+  const live = (s.nodes || []).filter(n => n.status === "active");
+  const readers = live.filter(n => (n.task_types || []).some(t => t.startsWith("extract") || t === "ingest" || t === "llm.*" || t.includes("llm")) && !n.paused);
+  if (o.workers_available === false) out.push("No laptop can run tasks: deadlines are paused until one connects.");
+  if (live.length && !live.some(n => (n.task_types || []).some(t => !t.startsWith("embed") && t !== "link_embed")))
+    out.push("No CV reader is connected (only search-vector workers): CVs will wait at the reading step.");
+  const by = (o.jobs || {}).by_status || {};
+  if (by.stalled) out.push(`${by.stalled} stalled job(s): fix the cause, then Retry in the jobs table.`);
+  if (((o.jobs || {}).oldest_queued_s || 0) > 300) out.push(`A CV has waited ${ago(o.jobs.oldest_queued_s)} to start.`);
+  for (const n of s.nodes || []) {
+    if (n.excluded) out.push(`${n.name}: gets no work (${typeof n.excluded === "string" ? n.excluded : JSON.stringify(n.excluded)}).`);
+    if (n.status === "suspect") out.push(`${n.name}: suspect (missed heartbeats or failing).`);
+  }
+  for (const f of (o.jobs || {}).failures_7d || []) if (!f.student) out.push(`${f.n} job(s) failed on our side: ${f.code}.`);
+  return out;
+}
+
+function tiles(s) {
+  const o = s.overview || {}, j = o.jobs || {}, by = j.by_status || {}, d = j.last_24h || {};
+  const live = (s.nodes || []).filter(n => n.status === "active").length;
+  const t = [["Laptops connected", `${live}`, `${(s.nodes || []).length} seen`], ["Queued", by.queued || 0, j.oldest_queued_s ? `oldest ${ago(j.oldest_queued_s)}` : ""],
+    ["Running", by.running || 0, j.oldest_running_s ? `oldest ${ago(j.oldest_running_s)}` : ""], ["Completed", by.completed || 0, `${d.last_hour ?? 0} in the last hour`],
+    ["Failed", by.failed || 0, ""], ["Stalled", by.stalled || 0, "wait for a person"], ["Median time", d.median_minutes != null ? `${d.median_minutes} min` : "-", "per CV, 24 h"],
+    ["Tasks waiting", (o.tasks || []).filter(x => ["ready", "pending"].includes(x.status)).reduce((a, x) => a + x.count, 0), "ready or pending"]];
+  $("tiles").innerHTML = t.map(([k, v, sub]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="k">${esc(sub)}</div></div>`).join("");
+}
+
+function health(s) {
+  const o = s.overview || {}, issues = problems(s);
+  $("hdot").className = "dot " + (issues.length ? "warn" : "ok");
+  $("headline").textContent = issues.length ? `${issues.length} thing${issues.length > 1 ? "s" : ""} need attention` : "Everything is working";
+  $("meta").textContent = `${o.mode || "?"} mode · pipeline ${o.pipeline_version || "?"} · refreshed ${new Date().toLocaleTimeString()}`;
+  $("issues").innerHTML = issues.length ? `<ul class="issues">${issues.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : `<p class="small">Nothing. CVs go through as they come.</p>`;
+  $("health").innerHTML = Object.entries(o.health || {}).filter(([k]) => !(o.mode === "fog" && ["llm", "embeddings", "ollama"].includes(k)))
+    .map(([k, c]) => `<span class="state ${c.ok ? "ok" : "bad"}"><span class="dot"></span>${esc(label(k))}${c.ms != null ? ` <small style="display:inline">${c.ms} ms</small>` : ""}</span>`).join("")
+    + (o.mode === "fog" ? `<span class="small" style="display:inline">Models run on the laptops, not here.</span>` : "");
+}
+
+function nodesTable(s) {
+  const nodes = s.nodes || [], seen = Object.fromEntries(((s.overview || {}).nodes || []).map(n => [n.id, n]));
+  $("nodecount").textContent = `${nodes.filter(n => n.status === "active").length} connected`;
+  if (!nodes.length) { $("nodes").innerHTML = `<tr><td class="small">No laptop yet. Classmates join with the code above.</td></tr>`; return; }
+  $("nodes").innerHTML = `<tr><th>Laptop</th><th>State</th><th>Model · machine</th><th>Load</th><th>Reliability</th><th>Speed</th><th>By task type</th><th></th></tr>` +
+    nodes.map(n => {
+      const sc = n.scores || {}, hw = n.hardware || {}, o = seen[n.id] || {};
+      const tone = n.status === "active" ? (n.paused ? "warn" : n.active ? "run" : "ok") : n.status === "revoked" ? "bad" : "warn";
+      const what = n.paused ? "paused" : n.status !== "active" ? n.status : n.active ? `working (${n.active}/${n.max_concurrency})` : "waiting";
+      const batt = n.battery ? `${Math.min(100, Math.round(n.battery.level * (n.battery.level <= 1 ? 100 : 1)))} %${n.battery.charging ? " charging" : " on battery"}` : "";
+      const stats = Object.entries(n.stats || {}).map(([t, x]) => `<tr><td>${esc(t)}</td><td>${x.assignments}</td><td>${Math.round(x.reliability * 100)} %</td><td>${x.consecutive_failures}${x.cooldown ? " · cooling down" : ""}</td></tr>`).join("");
+      return `<tr><td><b style="border-left:4px solid ${colorOf(n.name)};padding-left:6px">${esc(n.name)}</b><small>${esc(n.tier)} · ${esc((n.task_types || []).join(", "))}</small><small>agent ${esc(o.agent_version || "?")} · seen ${ago(o.last_seen_s)} ago</small></td>
+        <td><span class="state ${tone}"><span class="dot"></span>${esc(what)}</span><small>${esc(batt)}</small><small>RTT ${n.rtt_ms ?? "-"} ms</small></td>
+        <td><span class="mono" style="font-size:12px">${esc(n.model && typeof n.model === "object" ? n.model.model || n.model.name : n.model || "")}</span>
+          <small>${esc(n.model && typeof n.model === "object" ? [n.model.quantization, n.model.parameters, n.model.digest ? "build " + n.model.digest.slice(0, 12) : ""].filter(Boolean).join(" · ") : "")}</small>
+          <small>${esc([hw.gpu ? `${hw.gpu.name || hw.gpu.vendor}${hw.gpu.vram_mb ? ` ${Math.round(hw.gpu.vram_mb / 1024)} GB` : ""}` : "no GPU", hw.cpu_cores ? `${hw.cpu_cores} cores` : "", hw.ram_mb ? `${Math.round(hw.ram_mb / 1024)} GB RAM` : ""].filter(Boolean).join(" · "))}</small>
+          ${n.excluded ? `<small class="err">no work: ${esc(typeof n.excluded === "string" ? n.excluded : JSON.stringify(n.excluded))}</small>` : ""}</td>
+        <td>${n.util != null ? `${Math.round(n.util * 100)} %` : "-"}<small>other work on it</small></td>
+        <td><b>${sc.reliability ?? "-"}</b><small>${sc.success_rate != null ? `${Math.round(sc.success_rate * 100)} % succeed · online ${Math.round((sc.availability ?? 0) * 100)} %` : ""}</small></td>
+        <td><b>${sc.performance ?? "-"}</b><small>${sc.performance == null ? `${sc.measured_tasks || 0} measured tasks` : sc.relative_speed != null ? `×${sc.relative_speed} the class` : ""}</small>${(sc.flags || []).map(f => `<small class="err">${esc(f)}</small>`).join("")}</td>
+        <td>${stats ? `<details><summary>${Object.keys(n.stats).length} types</summary><table style="font-size:12px"><tr><th>type</th><th>tasks</th><th>ok</th><th>fails in a row</th></tr>${stats}</table></details>` : "-"}</td>
+        <td>${n.status !== "revoked" ? `<button class="danger" data-revoke="${esc(n.id)}" data-name="${esc(n.name)}">Revoke</button>` : ""}</td></tr>`;
+    }).join("");
+}
+
+function queueTable(s) {
+  const t = (s.overview || {}).tasks || [];
+  $("queue").innerHTML = t.length ? `<tr><th>Type</th><th>Status</th><th>Count</th><th>Oldest</th></tr>` +
+    t.map(x => `<tr><td>${esc(x.type)}</td><td><span class="pill ${esc(x.status)}">${esc(x.status)}</span></td><td>${x.count}</td><td>${ago(x.oldest_s)}</td></tr>`).join("")
+    : `<tr><td class="small">Empty: no task is waiting or running.</td></tr>`;
+}
+
+function decisionsTable(s) {
+  const d = (s.decisions || []).slice().reverse();
+  $("decisions").innerHTML = d.length ? `<tr><th>When</th><th>Task</th><th>Chosen</th><th>Score</th><th>Runners-up</th></tr>` +
+    d.map(x => {
+      const top = (x.ranked || [])[0] || {};
+      const rest = (x.ranked || []).slice(1).map(r => `${esc(r.name)} ${r.score}`).join(", ");
+      return `<tr><td>${clock(x.at * 1000)}</td><td>${esc(x.type)}${x.hedge_of ? ' <span class="pill">hedge</span>' : ""}</td>
+        <td><b style="color:${colorOf(x.chosen_name)}">${esc(x.chosen_name)}</b></td>
+        <td title="R reliability · S speed · L latency · A availability · N load · Q quality · base ${top.base}">${top.score ?? "-"}<small>expects ${dur(top.expected_ms)}</small></td>
+        <td class="small">${rest || "none: the only candidate"}</td></tr>`;
+    }).join("") : `<tr><td class="small">No task has been handed out yet.</td></tr>`;
+}
+
+function jobsTable(s) {
+  const jobs = s.jobs || [];
+  $("jobcount").textContent = `${jobs.length} latest`;
+  if (!selected && jobs.length) pick(jobs[0].id, false);
+  $("jobs").innerHTML = jobs.length ? `<tr><th>CV</th><th>Status</th><th>Progress</th><th>Sent</th><th>Took</th><th></th></tr>` +
+    jobs.map(j => {
+      const c = ts(j.created_at), e = ts(j.completed_at) || (["queued", "running"].includes(j.status) ? Date.now() : ts(j.updated_at));
+      const pct = j.tasks ? Math.round(100 * j.done / j.tasks) : 0;
+      return `<tr class="click ${j.id === selected ? "sel" : ""}" data-job="${esc(j.id)}"><td><b>${esc(j.file || "CV")}</b><small class="mono">${esc(j.id.slice(0, 8))} · ${esc(j.source)}</small></td>
+        <td><span class="pill ${esc(j.status)}">${esc(j.status)}</span><small>${esc(j.phase)}</small>${j.error_code ? `<small class="err">${esc(j.error_code)}</small>` : ""}</td>
+        <td>${j.done}/${j.tasks} tasks${j.running ? ` · ${j.running} running` : ""}${j.dead ? ` · <span class="err">${j.dead} dead</span>` : ""}<div class="bar"><i style="width:${pct}%"></i></div></td>
+        <td>${clock(c)}</td><td>${c && e ? dur(e - c) : "-"}</td>
+        <td>${j.status === "stalled" ? `<button data-retry="${esc(j.id)}">Retry</button>` : ""}</td></tr>`;
+    }).join("") : `<tr><td class="small">No CV yet. Dispatch one above.</td></tr>`;
+}
+
+async function load() {
+  try {
+    const s = await (await fetch("/api/admin/state", { cache: "no-store" })).json();
+    lastState = s;
+    $("code").textContent = s.code || "-";
+    $("banner").innerHTML = (s.errors || []).length ? `<div class="banner">${esc(s.errors.join(" · "))}</div>` : "";
+    for (const n of s.nodes || []) colorOf(n.name);
+    tiles(s); health(s); nodesTable(s); queueTable(s); decisionsTable(s); jobsTable(s);
+  } catch (e) {
+    $("banner").innerHTML = `<div class="banner">The dashboard server doesn't answer (${esc(e.message)}).</div>`;
+  }
+}
+
+// ── the job graph ────────────────────────────────────────────────────────────────────────────────────────
+// The pipeline inserts each phase's tasks in one transaction, so tasks with the same created_at form a wave,
+// started when the previous wave finished. Within a wave, depends_on gives the explicit edges (an extraction,
+// then its section's search vector). Columns: waves, and the depth within a wave.
+function layout(tasks) {
+  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+  const waves = [];
+  for (const t of tasks) {
+    let w = waves.find(w => w.key === t.created_at);
+    if (!w) { w = { key: t.created_at, tasks: [] }; waves.push(w); }
+    w.tasks.push(t);
+  }
+  waves.sort((a, b) => ts(a.key) - ts(b.key));
+  let col = 0;
+  waves.forEach((w, wi) => {
+    const ids = new Set(w.tasks.map(t => t.id));
+    const depth = t => t._d ?? (t._d = Math.max(0, ...t.depends_on.filter(d => ids.has(d)).map(d => depth(byId[d]) + 1)));
+    w.tasks.forEach(depth);
+    const max = Math.max(...w.tasks.map(t => t._d));
+    w.tasks.forEach(t => { t._col = col + t._d; t._wave = wi; });
+    w.col = col; w.width = max + 1; col += max + 1;
+    const inside = new Set(w.tasks.flatMap(t => t.depends_on));
+    w.sinks = w.tasks.filter(t => !inside.has(t.id));
+    w.sources = w.tasks.filter(t => !t.depends_on.some(d => byId[d]));
+  });
+  return { waves, cols: col, byId };
+}
+
+function lastAttempt(t) {
+  const a = t.attempts || [];
+  return a.find(x => x.outcome === "succeeded") || a.find(x => x.outcome === "active") || a[a.length - 1];
+}
+
+function drawGraph(g) {
+  const tasks = g.tasks.map(t => ({ ...t }));
+  const svg = $("graph");
+  if (!tasks.length) { svg.setAttribute("width", 400); svg.setAttribute("height", 40); svg.innerHTML = `<text x="12" y="24" class="t2">No task yet: the CV is waiting for its virus scan.</text>`; return; }
+  const { waves, cols, byId } = layout(tasks);
+  const W = 176, H = 44, GX = 54, GY = 10, PX = 16, PY = 30;
+  const perCol = {};
+  tasks.forEach(t => (perCol[t._col] = perCol[t._col] || []).push(t));
+  const rows = Math.max(...Object.values(perCol).map(c => c.length));
+  const height = PY + rows * (H + GY) + 12;
+  for (const [c, list] of Object.entries(perCol)) {
+    const top = PY + (rows - list.length) * (H + GY) / 2;
+    list.forEach((t, i) => { t._x = PX + c * (W + GX); t._y = top + i * (H + GY); });
+  }
+  const width = PX * 2 + cols * (W + GX) - GX;
+  const curve = (a, b) => { const x1 = a._x + W, y1 = a._y + H / 2, x2 = b._x, y2 = b._y + H / 2, m = (x1 + x2) / 2; return `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`; };
+  let edges = "";
+  waves.forEach((w, wi) => {
+    if (wi > 0) {
+      const prev = waves[wi - 1];
+      if (prev.sinks.length > 1 && w.sources.length > 1) {      // many to many: through one junction
+        const jx = PX + w.col * (W + GX) - GX / 2, jy = PY + rows * (H + GY) / 2 - GY / 2;
+        const J = { _x: jx - W, _y: jy - H / 2 }, J2 = { _x: jx, _y: jy - H / 2 };
+        prev.sinks.forEach(a => edges += `<path class="edge" d="${curve(a, { _x: jx, _y: jy - H / 2 })}"/>`);
+        w.sources.forEach(b => edges += `<path class="edge" d="${curve(J, b)}"/>`);
+        edges += `<circle cx="${jx}" cy="${jy}" r="3" fill="var(--idle)"/>`;
+      } else {
+        prev.sinks.forEach(a => w.sources.forEach(b => edges += `<path class="edge" d="${curve(a, b)}"/>`));
+      }
+    }
+    w.tasks.forEach(t => t.depends_on.forEach(d => { if (byId[d]) edges += `<path class="edge explicit" d="${curve(byId[d], t)}" marker-end="url(#arrow)"/>`; }));
+  });
+  const waveLabels = waves.map(w => `<text class="wave" x="${PX + w.col * (W + GX)}" y="16">${esc(w.tasks[0].phase)}</text>`).join("");
+  const nodes = tasks.map(t => {
+    const a = lastAttempt(t), who = a ? a.laptop : null, n = (t.attempts || []).length;
+    const ms = a && a.duration_ms != null ? a.duration_ms : (a && a.outcome === "active" ? Date.now() - ts(a.assigned_at) : null);
+    const name = t.type + (t.segment_id ? ` · ${t.segment_id.replace("seg_", "§")}` : "");
+    const second = t.status === "succeeded" ? `${who || "-"} · ${dur(ms)}` : ["running", "leased"].includes(t.status) ? `${who || "?"} · running ${dur(ms)}` : t.status === "dead" ? `dead · ${t.last_error || ""}` : t.status;
+    return `<g class="node ${esc(t.status)} ${picked === t.id ? "picked" : ""}" data-task="${esc(t.id)}" transform="translate(${t._x},${t._y})">
+      <title>${esc(t.type)} (${esc(t.kind)}) · ${esc(t.status)}${who ? " on " + esc(who) : ""}${n > 1 ? ` · ${n} attempts` : ""}</title>
+      <rect class="box" width="${W}" height="${H}" rx="7"/><rect x="0" y="0" width="5" height="${H}" rx="2" fill="${colorOf(who)}"/>
+      <text class="t1" x="13" y="18">${esc(name.length > 24 ? name.slice(0, 23) + "…" : name)}</text>
+      <text class="t2" x="13" y="34">${esc(second.length > 30 ? second.slice(0, 29) + "…" : second)}</text>
+      ${n > 1 ? `<text class="t2" x="${W - 8}" y="18" text-anchor="end">×${n}</text>` : ""}</g>`;
+  }).join("");
+  svg.setAttribute("width", width); svg.setAttribute("height", height);
+  svg.innerHTML = `<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--text)" opacity=".7"/></marker></defs>${waveLabels}${edges}${nodes}`;
+}
+
+function drawTimeline(g) {
+  const svg = $("timeline"), tasks = g.tasks, start = ts(g.job.created_at);
+  const attempts = tasks.flatMap(t => (t.attempts || []).map(a => ({ ...a, type: t.type, seg: t.segment_id, task: t.id })));
+  if (!attempts.length) { svg.setAttribute("width", 400); svg.setAttribute("height", 30); svg.innerHTML = `<text x="12" y="20" class="t2">Nothing has run yet.</text>`; return; }
+  const end = Math.max(ts(g.job.completed_at) || 0, ...attempts.map(a => ts(a.finished_at) || g.now * 1000));
+  const lanes = [...new Set(attempts.map(a => a.laptop || "?"))].sort((a, b) => (a === "host") - (b === "host"));
+  const L = 130, R = 20, LH = 26, top = 22, width = Math.max(720, $("timeline").parentElement.clientWidth - 2);
+  const x = t => L + (t - start) / Math.max(1, end - start) * (width - L - R);
+  let out = "";
+  const span = (end - start) / 1000, step = [5, 10, 15, 30, 60, 120, 300, 600, 1800].find(s => span / s <= 10) || 3600;
+  for (let s = 0; s <= span; s += step) out += `<line class="grid" x1="${x(start + s * 1000)}" x2="${x(start + s * 1000)}" y1="${top - 6}" y2="${top + lanes.length * LH}"/><text class="axis" x="${x(start + s * 1000)}" y="12" text-anchor="middle">${s < 60 ? s + " s" : Math.round(s / 60) + " min"}</text>`;
+  lanes.forEach((l, i) => out += `<text class="lane" x="8" y="${top + i * LH + 17}">${esc(l)}</text>`);
+  // Overlapping attempts on one laptop (it runs several at once) stack thinly inside the lane.
+  const stacks = {};
+  for (const a of attempts.sort((p, q) => ts(p.assigned_at) - ts(q.assigned_at))) {
+    const lane = lanes.indexOf(a.laptop || "?"), s0 = ts(a.assigned_at), s1 = ts(a.finished_at) || g.now * 1000;
+    const busy = (stacks[lane] = stacks[lane] || []);
+    let slot = busy.findIndex(e => e <= s0); if (slot < 0) { slot = busy.length; busy.push(0); } busy[slot] = s1;
+    a._lane = lane; a._slot = slot; a._s0 = s0; a._s1 = s1;
+  }
+  for (const a of attempts) {
+    const n = Math.max(1, (stacks[a._lane] || []).length), h = (LH - 6) / n, y = top + a._lane * LH + 3 + a._slot * h;
+    const failed = !["succeeded", "active"].includes(a.outcome);
+    const w = Math.max(2, x(a._s1) - x(a._s0));
+    out += `<g class="node" data-task="${esc(a.task)}"><title>${esc(a.type)}${a.seg ? " " + esc(a.seg) : ""} · ${esc(a.laptop)} · ${esc(a.outcome)} · ${dur(a.duration_ms ?? a._s1 - a._s0)}${a.error_code ? " · " + esc(a.error_code) : ""}</title>
+      <rect x="${x(a._s0)}" y="${y}" width="${w}" height="${Math.max(3, h - 1)}" rx="2" fill="${colorOf(a.laptop)}" opacity="${failed ? 0.35 : a.outcome === "active" ? 0.6 : 0.9}" ${failed ? 'stroke="var(--bad)" stroke-width="1.5"' : ""}/>
+      ${w > 70 && h > 12 ? `<text x="${x(a._s0) + 4}" y="${y + h / 2 + 4}" font-size="10" fill="#fff">${esc(a.type.slice(0, Math.floor(w / 6)))}</text>` : ""}</g>`;
+  }
+  svg.setAttribute("width", width); svg.setAttribute("height", top + lanes.length * LH + 8);
+  svg.innerHTML = out;
+}
+
+function drawDetail() {
+  const t = graphData && graphData.tasks.find(x => x.id === picked);
+  if (!t) { $("detail").innerHTML = `<p class="small">Click a task in the graph or the timeline for its attempts.</p>`; return; }
+  const deps = t.depends_on.map(d => (graphData.tasks.find(x => x.id === d) || {}).type || d.slice(0, 8)).join(", ");
+  $("detail").innerHTML = `<h2>${esc(t.type)}${t.segment_id ? ` · ${esc(t.segment_id)}` : ""} <span>${esc(t.kind)} task, phase ${esc(t.phase)}</span></h2>
+    <div class="kv"><b>Status</b><span><span class="pill ${esc(t.status)}">${esc(t.status)}</span></span>
+      <b>Waits for</b><span>${esc(deps || "the previous phase")}${t.dependency_mode === "finished" ? " (finished, success or not)" : ""}</span>
+      <b>Ready</b><span>${clock(ts(t.ready_at))}</span><b>Started · finished</b><span>${clock(ts(t.first_started_at))} · ${clock(ts(t.finished_at))}</span>
+      <b>Attempts</b><span>${t.fog_attempts} on laptops, ${t.local_attempts} on the host · priority ${t.priority}</span>
+      ${t.last_error ? `<b>Last error</b><span class="err">${esc(t.last_error)}</span>` : ""}</div>
+    <div class="scroll"><table><tr><th>Laptop</th><th>Why</th><th>Outcome</th><th>Assigned</th><th>Took</th><th>Model</th><th>Tokens in · out</th><th>Error</th></tr>
+    ${(t.attempts || []).map(a => `<tr><td><b style="color:${colorOf(a.laptop)}">${esc(a.laptop || "-")}</b><small>${esc(a.executor)}</small></td><td>${esc(a.purpose)}</td>
+      <td><span class="pill ${esc(a.outcome)}">${esc(a.outcome)}</span></td><td>${clock(ts(a.assigned_at))}</td><td>${dur(a.duration_ms)}</td>
+      <td class="mono" style="font-size:12px">${esc(a.model || "-")}</td><td>${a.input_tokens ?? "-"} · ${a.output_tokens ?? "-"}${a.llm_calls ? `<small>${a.llm_calls} calls</small>` : ""}</td>
+      <td class="err">${esc(a.error_code || "")}</td></tr>`).join("") || `<tr><td class="small" colspan="8">Not handed out yet.</td></tr>`}</table></div>`;
+}
+
+function legend() {
+  $("legend").innerHTML = Object.entries(colors).map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("") +
+    `<span><i style="background:var(--idle)"></i>host (scan, merge steps, saving)</span><span>dashed blue: running · dotted: waiting · red: dead · ×N: attempts</span>`;
+}
+
+let graphTimer = null;
+async function loadGraph() {
+  clearTimeout(graphTimer);
+  if (!selected) return;
+  try {
+    const r = await fetch(`/api/admin/jobs/${encodeURIComponent(selected)}/graph`, { cache: "no-store" });
+    if (!r.ok) { $("gtitle").textContent = "that job is gone"; return; }
+    graphData = await r.json();
+    const j = graphData.job;
+    $("gtitle").innerHTML = `${esc(j.file || j.id.slice(0, 8))} · <span class="pill ${esc(j.status)}">${esc(j.status)}</span> ${esc(j.phase)}${j.error_code ? ` · <span class="err">${esc(j.error_code)}</span>` : ""}`;
+    graphData.tasks.forEach(t => (t.attempts || []).forEach(a => colorOf(a.laptop)));
+    drawGraph(graphData); drawTimeline(graphData); drawDetail(); legend();
+    if (["queued", "running"].includes(j.status)) graphTimer = setTimeout(loadGraph, 2000);
+  } catch (e) { graphTimer = setTimeout(loadGraph, 4000); }
+}
+
+function pick(id, scroll = true) {
+  selected = id; picked = null;
+  try { history.replaceState(null, "", "#" + encodeURIComponent(id)); } catch (e) {}
+  document.querySelectorAll("tr[data-job]").forEach(r => r.classList.toggle("sel", r.dataset.job === id));
+  loadGraph();
+  if (scroll) $("graph").closest("section").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.addEventListener("click", async e => {
+  const task = e.target.closest("[data-task]");
+  if (task) { picked = task.dataset.task; drawGraph(graphData); drawDetail(); return; }
+  const retry = e.target.closest("[data-retry]");
+  if (retry) { const r = await fetch(`/api/admin/jobs/${retry.dataset.retry}/retry`, { method: "POST" }); if (!r.ok) alert((await r.json()).detail || "retry refused"); load(); return; }
+  const rev = e.target.closest("[data-revoke]");
+  if (rev) {
+    if (!confirm(`Revoke ${rev.dataset.name}? It is disconnected now and can't come back with its identity (it would need a new join and token). Its running tasks go to other laptops.`)) return;
+    await fetch(`/api/admin/nodes/${rev.dataset.revoke}/revoke`, { method: "POST" }); load(); return;
+  }
+  const row = e.target.closest("tr[data-job]");
+  if (row) pick(row.dataset.job);
+});
+
+// ── dispatch: the same calls as the projector page ───────────────────────────────────────────────────────
+async function send(name, body, url) {
+  $("sendmsg").textContent = `Sending ${name}...`;
+  try {
+    const r = await fetch(url, { method: "POST", body, headers: url === "/api/submit" ? { "X-Filename": name } : { "Content-Type": "application/json" } });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    $("sendmsg").textContent = `${name} sent: job ${j.id.slice(0, 8)}. Its graph is below.`;
+    await load(); pick(j.id);
+  } catch (e) { $("sendmsg").innerHTML = `<span class="err">${esc(name)}: ${esc(e.message)}</span>`; }
+}
+const drop = $("drop");
+drop.onclick = () => $("file").click();
+$("file").onchange = () => { const f = $("file").files[0]; if (f) send(f.name, f, "/api/submit"); $("file").value = ""; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) send(f.name, f, "/api/submit"); };
+fetch("/api/samples").then(r => r.json()).then(({ samples }) => {
+  for (const s of samples) {
+    const b = document.createElement("button");
+    b.textContent = s.replace(/\.pdf$/, "").replace(/_/g, " ");
+    b.onclick = () => send(s, JSON.stringify({ name: s }), "/api/sample");
+    $("samples").appendChild(b);
+  }
+});
+
+load(); setInterval(load, 3000);
+if (selected) loadGraph();
+window.addEventListener("resize", () => graphData && drawTimeline(graphData));
+</script>
+</body>
+</html>

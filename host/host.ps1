@@ -14,7 +14,7 @@
   .\host\host.ps1 pack       rebuilds only the classmates' kit
 
   The orchestrator runs from this repo: extractor\ (a snapshot of pyfac-12's resume_extractor, or PYFAC_EXTRACTOR)
-  in .venv (made by `setup`), with the extractor's dev Postgres (port 55432) and ClamAV (53310), in a database of its own: pyfac_class. Never the dev database, which
+  in .venv (made by `setup`), with the extractor's dev Postgres and ClamAV (ports 15432 and 13310: see host\compose.host.yml), in a database of its own: pyfac_class. Never the dev database, which
   holds real CVs: its background jobs would send their text to classmates' laptops. pyfac_class gets only the ESCO
   ontology, copied from the dev database (it holds no CV data). This laptop runs no model:
   LOCAL_ALLOWED_IN_FOG=false, every task goes to a classmate's laptop. Laptops reach it by this laptop's address, with the certificate name
@@ -41,14 +41,19 @@ $Extractor = if ($env:PYFAC_EXTRACTOR) { $env:PYFAC_EXTRACTOR } else { Join-Path
 $Py = Join-Path $Fog ".venv\Scripts\python.exe"
 $Run = Join-Path $Here "run"
 $DevCompose = Join-Path $Extractor "docker-compose.dev.yml"
+# Postgres and ClamAV on ports Windows never reserves (compose.host.yml says why), published on 127.0.0.1 only.
+$PgPort = if ($env:PYFAC_PG_PORT) { $env:PYFAC_PG_PORT } else { "15432" }
+$ClamPort = if ($env:PYFAC_CLAM_PORT) { $env:PYFAC_CLAM_PORT } else { "13310" }
+$env:PYFAC_PG_PORT = $PgPort; $env:PYFAC_CLAM_PORT = $ClamPort
+$Compose = @("-f", $DevCompose, "-f", (Join-Path $Here "compose.host.yml"))
 $TlsName = "pyfac-class"
 $ApiPort = 8080
 $DashPort = 7900
 # The embedding build every laptop must hold (Ollama's qwen3-embedding:0.6b = 0.6b-q8_0 today): the ESCO index in the
 # database was made with it, and this laptop has no Ollama to ask.
 $EmbedDigest = "ac6da0dfba84"
-$DevDb = "postgresql://resume:resume@127.0.0.1:55432/resume_extractor"
-$ClassDb = "postgresql://resume:resume@127.0.0.1:55432/pyfac_class"
+$DevDb = "postgresql://resume:resume@127.0.0.1:${PgPort}/resume_extractor"
+$ClassDb = "postgresql://resume:resume@127.0.0.1:${PgPort}/pyfac_class"
 # The ontology and what was learnt about it (skill links, groups, certificates): no CV, no person.
 $OntologyTables = "ontology_sources", "ontology_revisions", "concepts", "concept_labels", "alias_bindings",
   "concept_relations", "concept_embeddings", "skill_groups", "group_members", "broader_proposals",
@@ -57,6 +62,9 @@ $OntologyTables = "ontology_sources", "ontology_revisions", "concepts", "concept
 function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
 function Fail($text) { Write-Host $text -ForegroundColor Red; exit 1 }
 function Native([scriptblock] $command) { $ErrorActionPreference = "Continue"; & $command 2>$null }
+# A native command whose output we show, stderr included (docker compose writes its progress there, which Windows
+# PowerShell would otherwise turn into a stopping error). $LASTEXITCODE is set as usual.
+function Loud([scriptblock] $command) { $ErrorActionPreference = "Continue"; & $command 2>&1 | ForEach-Object { Write-Host "    $_" } }
 
 New-Item -ItemType Directory -Force $Run, (Join-Path $Run "logs") | Out-Null
 
@@ -97,7 +105,7 @@ DATA_ENCRYPTION_KEY=$($s.DATA_ENCRYPTION_KEY)
 GRPC_HOST=0.0.0.0
 SCAN_MODE=clamd
 CLAMD_HOST=127.0.0.1
-CLAMD_PORT=53310
+CLAMD_PORT=$ClamPort
 BLOB_BACKEND=local
 BLOB_DIR=data/blobs
 PKI_DIR=data/pki
@@ -122,14 +130,14 @@ function Check-Basics {
 }
 
 function Health($service) {
-  $id = Native { docker compose -f $DevCompose ps -q $service } | Select-Object -First 1
+  $id = Native { docker compose @Compose ps -q $service } | Select-Object -First 1
   if (-not $id) { return "missing" }
   return (Native { docker inspect -f "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}" $id }) | Select-Object -First 1
 }
 
 function Start-Services {
   Step "Starting Postgres and ClamAV"
-  docker compose -f $DevCompose up -d postgres clamav
+  Loud { docker compose @Compose up -d postgres clamav }
   if ($LASTEXITCODE -ne 0) { Fail "Couldn't start them. See the errors above." }
   $deadline = (Get-Date).AddMinutes(12); $shown = ""
   while ((Get-Date) -lt $deadline) {
@@ -153,7 +161,7 @@ function Ontology-Status($db) {
 }
 
 function Psql($db, $sql) {
-  return Native { docker compose -f $DevCompose exec -T postgres psql -U resume -d $db -tAc $sql }
+  return Native { docker compose @Compose exec -T postgres psql -U resume -d $db -tAc $sql }
 }
 
 function Ensure-ClassDb {
@@ -169,7 +177,7 @@ function Ensure-ClassDb {
     $tables = ($OntologyTables | ForEach-Object { "-t resume_extractor.$_" }) -join " "
     $truncate = "TRUNCATE " + (($OntologyTables | ForEach-Object { "resume_extractor.$_" }) -join ", ") + " CASCADE"
     $null = Psql "pyfac_class" $truncate
-    docker compose -f $DevCompose exec -T postgres sh -c "pg_dump -U resume -d resume_extractor --data-only --disable-triggers $tables | psql -q -U resume -d pyfac_class -v ON_ERROR_STOP=1"
+    Loud { docker compose @Compose exec -T postgres sh -c "pg_dump -U resume -d resume_extractor --data-only --disable-triggers $tables | psql -q -U resume -d pyfac_class -v ON_ERROR_STOP=1" }
     if ($LASTEXITCODE -ne 0) { Fail "Copying the ontology failed. See above." }
     return (Ontology-Status $ClassDb)
   }
@@ -241,6 +249,11 @@ switch ($Command) {
     if (-not $o.ready) {
       Write-Host "    Not ready: $($o | ConvertTo-Json -Compress)" -ForegroundColor Yellow
       if (-not $OllamaUrl) {
+        # This laptop's own Ollama, if it runs one.
+        try { $null = Invoke-RestMethod -TimeoutSec 3 "http://127.0.0.1:11434/api/version"; $OllamaUrl = "http://127.0.0.1:11434" } catch {}
+        if ($OllamaUrl) { Write-Host "    Using this laptop's Ollama ($OllamaUrl) to build the index" }
+      }
+      if (-not $OllamaUrl) {
         Fail ("The ESCO index must be built once, with qwen3-embedding:0.6b served by an Ollama somewhere (this laptop has none).`n" +
               "Rerun with -OllamaUrl http://<a laptop running Ollama>:11434 (that laptop: OLLAMA_HOST=0.0.0.0 ollama serve).")
       }
@@ -251,10 +264,20 @@ switch ($Command) {
         $esco = @("data\ontology\esco", "..\pyfac-12\resume_extractor\data\ontology\esco") |
           ForEach-Object { Get-ChildItem (Join-Path $(if ($_ -like "..*") { $Fog } else { $Extractor }) "$_\*.zip") -ErrorAction SilentlyContinue } |
           Select-Object -First 2 | ForEach-Object { $_.FullName }
-        if (-not $esco) { Fail "No ESCO zips: put the v1.2.1 classification CSV zips (en, fr) from https://esco.ec.europa.eu/en/use-esco/download in extractor\data\ontology\esco." }
+        $custom = Join-Path $Extractor "data\ontology\it_skills.json"
         if (-not $o.revision) {
-          Step "Importing ESCO"
-          & $Py -m orchestrator.cli ontology import --esco @esco --custom (Join-Path $Extractor "data\ontology\it_skills.json")
+          if ($esco) {
+            Step "Importing ESCO"
+            & $Py -m orchestrator.cli ontology import --esco @esco --custom $custom
+          } else {
+            # Enough for a rehearsal: CVs go through every step, but only tech skills (Python, React, Docker...) are
+            # linked; the rest stay as written. Rerun prepare with the zips in place for the full ontology.
+            Write-Host ("    No ESCO zips (extractor\data\ontology\esco, from https://esco.ec.europa.eu/en/use-esco/download, " +
+                        "v1.2.1 classification CSV, en and fr).`n    Importing only the IT vocabulary (it_skills.json): " +
+                        "tech skills get linked, other skills stay as written.") -ForegroundColor Yellow
+            Step "Importing the IT vocabulary"
+            & $Py -m orchestrator.cli ontology import --custom $custom
+          }
           if ($LASTEXITCODE -ne 0) { Fail "The import failed. See above." }
         }
         Step "Building the index through $OllamaUrl (several minutes)"
@@ -311,7 +334,7 @@ switch ($Command) {
     Step "Starting the dashboard"
     $env:API_URL = "http://127.0.0.1:$ApiPort"; $env:API_KEY = $s.API_KEY; $env:CLASS_CODE = $s.CLASS_CODE
     $env:HOST_IP = $ip; $env:TLS_NAME = $TlsName; $env:CA_PATH = Join-Path $Run "data\pki\ca.crt"
-    $env:JOBS_FILE = Join-Path $Run "jobs.json"; $env:SAMPLES_DIR = Join-Path $Here "samples"; $env:DASHBOARD_PORT = "$DashPort"
+    $env:JOBS_FILE = Join-Path $Run "jobs.json"; $env:SAMPLES_DIR = Join-Path $Here "samples"; $env:DASHBOARD_PORT = "$DashPort"; $env:CLASS_DB = $ClassDb
     $null = Start-Named "dashboard" @((Join-Path $Here "server.py"))
     Remove-Item Env:API_KEY, Env:DATA_ENCRYPTION_KEY -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
@@ -322,6 +345,7 @@ switch ($Command) {
     Write-Host "    .\join.ps1 -Class $ip -Code $($s.CLASS_CODE) -Name <name>"
     Write-Host "    ./join.sh --class $ip --code $($s.CLASS_CODE) --name <name>"
     Write-Host "  Dashboard http://127.0.0.1:$DashPort (put it on the projector)"
+    Write-Host "  Orchestrator view http://127.0.0.1:$DashPort/admin (jobs as graphs, laptops, queue, decisions)"
     Start-Process "http://127.0.0.1:$DashPort"
   }
 
@@ -349,7 +373,7 @@ switch ($Command) {
 
   "stop" {
     Stop-Named "dashboard"; Stop-Named "orchestrator"
-    if ($All) { docker compose -f $DevCompose stop postgres clamav }
+    if ($All) { Loud { docker compose @Compose stop postgres clamav } }
     Write-Host "Stopped. Laptops keep retrying; they reconnect by themselves at the next start."
   }
 

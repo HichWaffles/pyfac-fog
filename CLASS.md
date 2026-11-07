@@ -17,9 +17,15 @@ Everything below is PowerShell, from the `pyfac-fog` folder. Classmates get `CLA
    person. The dev database holds real CVs, and the class run never touches it. Then it builds the sample CVs (fictional)
    and the classmates' kit.
 
-   If it says the ESCO index isn't ready anywhere, it has to be built once with the embedding model, from a laptop
-   that runs Ollama (a classmate's). That laptop runs `OLLAMA_HOST=0.0.0.0 ollama serve`, then you rerun with
-   `.\host\host.ps1 prepare -OllamaUrl http://<that laptop>:11434`.
+   If there's no ESCO index anywhere, it builds one once with the embedding model. It uses this laptop's Ollama if it
+   runs one (`ollama pull qwen3-embedding:0.6b` first). Otherwise a classmate's laptop runs
+   `OLLAMA_HOST=0.0.0.0 ollama serve`, and you rerun with `.\host\host.ps1 prepare -OllamaUrl http://<that laptop>:11434`.
+   Without the ESCO zips (`extractor\data\ontology\esco`, see its README), it imports only the IT vocabulary
+   (`it_skills.json`). That's enough for a rehearsal: every step runs and tech skills get linked, while other skills
+   stay as written.
+
+   Postgres and ClamAV listen on 127.0.0.1:15432 and 13310 (`host\compose.host.yml`), not the dev ports 55432 and
+   53310, which Windows with Hyper-V or WSL often reserves at boot.
 2. **The firewall**, once (Windows asks for administrator rights):
    ```powershell
    .\host\host.ps1 firewall

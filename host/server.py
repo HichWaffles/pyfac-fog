@@ -37,6 +37,7 @@ CONFIG = {
     "jobs": Path(os.environ.get("JOBS_FILE", HERE / "run" / "jobs.json")),
     "samples": Path(os.environ.get("SAMPLES_DIR", HERE / "samples")),
     "port": int(os.environ.get("DASHBOARD_PORT", "7900")),
+    "db": os.environ.get("CLASS_DB", ""),        # read-only queries for the orchestrator's view (/admin)
 }
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
@@ -114,6 +115,95 @@ def state() -> dict:
     return out
 
 
+# ── The orchestrator's view (/admin): read-only queries on the class database, beside its admin API ──────────
+# The API has no call for a job's task graph (depends_on, every attempt and where it ran), so this reads the tables.
+# The page is local-only like the dashboard; nothing here writes to the database.
+
+def db_fetch(sql: str, *args) -> list[dict]:
+    import asyncio
+    import asyncpg
+
+    async def run():
+        conn = await asyncpg.connect(CONFIG["db"], timeout=5,
+                                     server_settings={"search_path": "resume_extractor,public",
+                                                      "default_transaction_read_only": "on"})
+        try:
+            return [dict(r) for r in await conn.fetch(sql, *args)]
+        finally:
+            await conn.close()
+    if not CONFIG["db"]:
+        raise ValueError("no CLASS_DB: start the dashboard with host.ps1")
+    return asyncio.run(run())
+
+
+def node_names() -> dict[str, str]:
+    return {str(r["id"]): r["display_name"] for r in db_fetch("SELECT id, display_name FROM nodes")}
+
+
+def admin_jobs(limit: int = 60) -> list[dict]:
+    files = {j["id"]: j.get("file") for j in load_jobs()}
+    rows = db_fetch("""SELECT j.id, j.source, j.status, j.phase, j.profile, j.error_code, j.error_detail, j.created_at,
+            j.started_at, j.completed_at, j.size_bytes, j.system_retries,
+            count(t.id) AS tasks, count(t.id) FILTER (WHERE t.status = 'succeeded') AS done,
+            count(t.id) FILTER (WHERE t.status IN ('leased', 'running')) AS running,
+            count(t.id) FILTER (WHERE t.status = 'dead') AS dead
+        FROM jobs j LEFT JOIN tasks t ON t.job_id = j.id
+        WHERE j.profile NOT IN ('relink', 'offers')
+        GROUP BY j.id ORDER BY j.created_at DESC LIMIT $1""", limit)
+    for r in rows:
+        r["id"] = str(r["id"])
+        r["file"] = files.get(r["id"])
+    return rows
+
+
+def job_graph(job_id: str) -> dict:
+    import uuid
+    jid = uuid.UUID(job_id)
+    job = db_fetch("""SELECT id, status, phase, error_code, error_detail, created_at, started_at, completed_at
+        FROM jobs WHERE id = $1""", jid)
+    if not job:
+        raise KeyError("no such job")
+    tasks = db_fetch("""SELECT id, phase, type, segment_id, kind, status, depends_on, dependency_mode, priority,
+            fog_attempts, local_attempts, last_error, created_at, ready_at, first_started_at, finished_at
+        FROM tasks WHERE job_id = $1 ORDER BY created_at""", jid)
+    attempts = db_fetch("""SELECT a.task_id, a.executor, a.node_id, a.purpose, a.outcome, a.assigned_at, a.acked_at,
+            a.finished_at, a.duration_ms, a.model, a.error_code, a.input_tokens, a.output_tokens, a.llm_calls
+        FROM task_attempts a JOIN tasks t ON t.id = a.task_id WHERE t.job_id = $1 ORDER BY a.assigned_at""", jid)
+    names = node_names()
+    by_task: dict[str, list] = {}
+    for a in attempts:
+        nid = str(a.pop("node_id")) if a.get("node_id") else None
+        a["laptop"] = names.get(nid, nid[:8]) if nid else ("host" if a["executor"] in ("internal", "local") else None)
+        by_task.setdefault(a.pop("task_id"), []).append(a)
+    for t in tasks:
+        t["attempts"] = by_task.get(t["id"], [])
+        t["depends_on"] = list(t["depends_on"] or [])
+    j = job[0] | {"id": job_id, "file": {x["id"]: x.get("file") for x in load_jobs()}.get(job_id)}
+    return {"job": j, "tasks": tasks, "now": time.time()}
+
+
+def admin_state() -> dict:
+    out: dict = {}
+    for key, path in (("overview", "/admin/overview"), ("nodes", "/admin/nodes"), ("decisions", "/admin/decisions?limit=40")):
+        try:
+            r = api("GET", path)
+            r.raise_for_status()
+            out[key] = r.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            out.setdefault("errors", []).append(f"{path}: {type(exc).__name__}")
+    try:
+        out["jobs"] = admin_jobs()
+    except Exception as exc:                     # the database: shown on the page, the rest still works
+        out.setdefault("errors", []).append(f"jobs: {type(exc).__name__}: {str(exc)[:200]}")
+    names = {n["id"]: n.get("name") for n in out.get("nodes", [])}
+    for d in out.get("decisions", []):
+        d["chosen_name"] = names.get(d.get("chosen"), (d.get("chosen") or "")[:8])
+        for r in d.get("ranked", []):
+            r["name"] = names.get(r.get("node"), (r.get("node") or "")[:8])
+    out["code"], out["host_ip"] = CONFIG["code"], CONFIG["host_ip"]
+    return out
+
+
 def summarize(job_id: str) -> dict | None:
     """A few lines of the profile for the dashboard: what was read, not the whole JSON."""
     try:
@@ -180,7 +270,7 @@ class Handler(BaseHTTPRequestHandler):
             pass                                  # a browser that reloaded mid-answer
 
     def log_message(self, fmt, *args):            # one line per request, without the noise of the 2 s refresh
-        if not self.path.startswith("/api/state"):
+        if not self.path.startswith(("/api/state", "/api/admin/state", "/api/admin/jobs/")):
             super().log_message(fmt, *args)
 
     @property
@@ -225,6 +315,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (HERE / "dashboard.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
         if url.path == "/api/state":
             return self.send(200, state())
+        if url.path == "/admin":
+            return self.send(200, (HERE / "admin.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
+        if url.path == "/api/admin/state":
+            return self.send(200, admin_state())
+        m = re.fullmatch(r"/api/admin/jobs/([0-9a-f-]{36})/graph", url.path)
+        if m:
+            try:
+                return self.send(200, job_graph(m.group(1)))
+            except (KeyError, ValueError) as exc:
+                return self.send(404, {"error": str(exc)})
         if url.path == "/api/samples":
             return self.send(200, {"samples": sorted(p.name for p in CONFIG["samples"].glob("*.pdf"))})
         return self.send(404, {"error": "not found"})
@@ -255,6 +355,14 @@ class Handler(BaseHTTPRequestHandler):
                 if path.suffix != ".pdf" or not path.exists():
                     return self.send(404, {"error": "no such sample"})
                 return self.send(202, submit(sample, path.read_bytes()))
+            m = re.fullmatch(r"/api/admin/jobs/([0-9a-f-]{36})/retry", url.path)
+            if m:
+                r = api("POST", f"/admin/jobs/{m.group(1)}/retry")
+                return self.send(r.status_code, r.json() if r.content else {})
+            m = re.fullmatch(r"/api/admin/nodes/([0-9a-f-]{36})/revoke", url.path)
+            if m:
+                r = api("POST", f"/admin/nodes/{m.group(1)}/revoke")
+                return self.send(r.status_code, r.json() if r.content else {})
             if url.path == "/api/token":
                 name = json.loads(self.body(1024)).get("name", "")
                 if not NAME.match(name):

@@ -1,0 +1,11 @@
+# The class host's ports for the extractor's dev Postgres and ClamAV (host.ps1 layers this over
+# extractor/docker-compose.dev.yml). Windows with Hyper-V or WSL reserves blocks of ports in its dynamic range
+# (49152-65535) at boot, often covering 55432 and 53310, and Docker then can't publish them. Ports below that range
+# are never reserved.
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:${PYFAC_PG_PORT:-15432}:5432"
+  clamav:
+    ports: !override
+      - "127.0.0.1:${PYFAC_CLAM_PORT:-13310}:3310"
