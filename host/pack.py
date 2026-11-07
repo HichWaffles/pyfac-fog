@@ -19,9 +19,17 @@ SKIP_TOP = {"host", "harness", "tests", "tools", ".github"}
 SKIP_EXTRACTOR = {"tests", "specs", "examples", "scripts"}
 
 
+# Never in the kit, whatever lists the files (a checkout without git: the dashboard image's build).
+SKIP_ANY = {".git", ".venv", "node_modules", "__pycache__", "dist", "run", "config", "out"}
+
+
 def fog_files() -> list[Path]:
-    out = subprocess.run(["git", "-C", str(FOG), "ls-files", "--cached", "--others", "--exclude-standard"],
-                         capture_output=True, text=True, check=True).stdout.splitlines()
+    try:
+        out = subprocess.run(["git", "-C", str(FOG), "ls-files", "--cached", "--others", "--exclude-standard"],
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+    except (OSError, subprocess.CalledProcessError):        # no git here: walk the folder (.dockerignore trimmed it)
+        out = [p.relative_to(FOG).as_posix() for p in FOG.rglob("*") if p.is_file()]
+    out = [f for f in out if not SKIP_ANY.intersection(f.split("/")[:-1]) and not f.endswith((".env", ".env.bak"))]
     keep = []
     for f in out:
         parts = f.split("/")
@@ -43,7 +51,7 @@ def add(z: zipfile.ZipFile, path: Path, name: str) -> None:
 def main() -> None:
     if not (FOG / "extractor" / "node" / "Dockerfile").exists():
         sys.exit("no extractor/: run python tools/sync_extractor.py first")
-    out = HERE / "run" / "kit" / "pyfac-fog-class.zip"
+    out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else HERE / "run" / "kit" / "pyfac-fog-class.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     root = "pyfac-fog"
     with zipfile.ZipFile(out, "w") as z:

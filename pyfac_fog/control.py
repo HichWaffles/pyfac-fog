@@ -15,6 +15,7 @@ import json
 import logging
 import os
 from importlib import resources
+from pathlib import Path
 from urllib.parse import urlsplit
 
 log = logging.getLogger("fog.control")
@@ -35,8 +36,21 @@ def peers() -> list[int]:
     return [int(p) for p in raw.split(",") if p.strip().isdigit()]
 
 
+def status_page() -> bytes:
+    """The React status page (ui/: built into the image as pyfac_fog/status.html; in a checkout, ui/dist after
+    `npm run build`). Without either, a plain line that still says how to pause."""
+    for path in (resources.files("pyfac_fog").joinpath("status.html"),
+                 Path(__file__).resolve().parent.parent / "ui" / "dist" / "status.html"):
+        try:
+            return path.read_bytes()
+        except OSError:
+            continue
+    return (b"<!doctype html><title>PYFAC fog laptop</title><p>The status page isn't built (ui: npm run build). "
+            b"Pause or resume this worker with: fog pause, fog resume.</p>")
+
+
 async def serve(agent, host: str, port: int) -> asyncio.base_events.Server:
-    page = resources.files("pyfac_fog").joinpath("status.html").read_bytes()
+    page = status_page()
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
@@ -78,7 +92,7 @@ async def serve(agent, host: str, port: int) -> asyncio.base_events.Server:
         if path == "/" and method == "GET":
             return 200, "text/html; charset=utf-8", page, {"Content-Security-Policy":
                     "default-src 'self'; connect-src http://localhost:* http://127.0.0.1:*; "
-                    "style-src 'unsafe-inline'; script-src 'unsafe-inline'"}
+                    "style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:"}
         if path == "/status" and method == "GET":
             return 200, "application/json", json.dumps({**agent.status(), "peers": peers()}).encode(), cors
         if path in ("/pause", "/resume"):

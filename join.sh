@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Joins this macOS or Linux laptop to the PYFAC fog in one command (Windows: join.ps1).
+#   With the invite the host handed you (nothing secret crosses the Wi-Fi):  ./join.sh --invite ./ali.invite
 #   In class (the host's screen shows its address and a code):  ./join.sh --class 192.168.1.20 --code 4821 --name ali
 #   The night before, download everything (about 3 GB):        ./join.sh --prepare
 #   Elsewhere: ./join.sh --orchestrator extract.pyfac.com --name ali --llm-token <t> --embed-token <t> --ca ./ca.crt
@@ -15,9 +16,10 @@ cd "$(dirname "$0")"
 MODEL=qwen3:4b-thinking-2507-q4_K_M
 EMBED_MODEL=qwen3-embedding:0.6b
 
-CLASS="" CODE="" PREPARE=false ORCH="" NAME="" LLM_TOKEN="" EMBED_TOKEN="" CA="" TLS_NAME="" WORKERS=auto CPU_LLM=false MAXC=1
+INVITE="" CLASS="" CODE="" PREPARE=false ORCH="" NAME="" LLM_TOKEN="" EMBED_TOKEN="" CA="" TLS_NAME="" WORKERS=auto CPU_LLM=false MAXC=1
 while [ $# -gt 0 ]; do
   case "$1" in
+    --invite) INVITE="$2"; shift 2 ;;
     --class) CLASS="$2"; shift 2 ;;
     --code) CODE="$2"; shift 2 ;;
     --prepare) PREPARE=true; shift ;;
@@ -36,6 +38,21 @@ while [ $# -gt 0 ]; do
 done
 step() { printf '\033[36m==> %s\033[0m\n' "$1"; }
 fail() { printf '\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
+
+# An invite (host script: invite <name>): KEY=value lines, then the host's CA certificate.
+if [ -n "$INVITE" ]; then
+  [ -f "$INVITE" ] || fail "--invite: $INVITE not found."
+  inv() { sed -n "s/^$1=//p" "$INVITE" | head -1 | tr -d '\r'; }
+  ORCH=$(inv ORCHESTRATOR); TLS_NAME=$(inv TLS_NAME)
+  [ -n "$NAME" ] || NAME=$(inv NAME)
+  [ -n "$LLM_TOKEN" ] || LLM_TOKEN=$(inv LLM_TOKEN)
+  [ -n "$EMBED_TOKEN" ] || EMBED_TOKEN=$(inv EMBED_TOKEN)
+  PORT_LINES=$(grep -E '^ORCHESTRATOR_(ENROLL_)?PORT=' "$INVITE" | tr -d '\r' || true)
+  grep -q "BEGIN CERTIFICATE" "$INVITE" && [ -n "$ORCH" ] || fail "--invite: $INVITE isn't a PYFAC fog invite."
+  mkdir -p config
+  sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' "$INVITE" | tr -d '\r' > config/ca.crt
+  echo "    Invite for $NAME, host $ORCH"
+fi
 if ! $PREPARE; then
   [ -n "$NAME" ] || fail "--name is required (letters, digits and dashes, e.g. ali-laptop)."
   [[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,40}$ ]] || fail "--name: letters, digits and dashes only (e.g. ali-laptop)."
@@ -44,6 +61,10 @@ fi
 
 step "Checking Docker"
 command -v docker >/dev/null || fail "Docker isn't installed. Install Docker Desktop (macOS) or Docker Engine (Linux) and rerun."
+if ! docker info >/dev/null 2>&1 && [ "$(uname)" = "Darwin" ] && [ -d /Applications/Docker.app ]; then
+  echo "    Starting Docker Desktop (a minute or two)"; open -a Docker
+  for _ in $(seq 60); do sleep 4; docker info >/dev/null 2>&1 && break; done
+fi
 docker info >/dev/null 2>&1 || fail "Docker is installed but not running. Start it and rerun."
 docker compose version >/dev/null 2>&1 || fail "This Docker has no 'docker compose'. Update Docker and rerun."
 
@@ -141,6 +162,8 @@ fi
 # Base images built here from the bundled source (get_images) are kept across reruns.
 NODE_IMAGES=""
 [ -f .env ] && NODE_IMAGES=$(grep -E '^NODE_IMAGE_(LLM|EMBED)=' .env || true)
+PORT_LINES=${PORT_LINES:-}
+[ -z "$PORT_LINES" ] && [ -f .env ] && PORT_LINES=$(grep -E '^ORCHESTRATOR_(ENROLL_)?PORT=' .env || true)
 write_env() {
   [ -f .env ] && cp .env .env.bak
   cat > .env <<EOF
@@ -166,6 +189,7 @@ FOG_CPU_CORES=$CORES
 FOG_RAM_MB=$RAM_MB
 FOG_OS=$OS
 $NODE_IMAGES
+$PORT_LINES
 EOF
   chmod 600 .env
 }
@@ -173,6 +197,7 @@ EOF
 get_images() {
   step "Getting the images (first time: a few minutes)"
   docker compose pull --ignore-buildable --quiet || fail "Couldn't download the model server image. Check the internet connection and rerun."
+  WORKER_SERVICES+=(status-ui)
   docker compose pull --quiet "${WORKER_SERVICES[@]}" 2>/dev/null && return 0
   # The worker images aren't public: build them here, from extractor/ (this repo's copy of the extractor).
   [ -f extractor/node/Dockerfile ] || \
@@ -241,8 +266,8 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   done
   if [ "$connected" -eq "${#PEERS[@]}" ]; then
     printf '\n\033[32mThis laptop is in the fleet.\033[0m\n'
-    echo "Status page: http://127.0.0.1:${PEERS[0]}   Control it with: ./fog.sh status | pause | resume | stop | start"
-    (command -v open >/dev/null && open "http://127.0.0.1:${PEERS[0]}") || (command -v xdg-open >/dev/null && xdg-open "http://127.0.0.1:${PEERS[0]}") || true
+    echo "Status page: http://127.0.0.1:7800   Control it with: ./fog.sh status | pause | resume | stop | start"
+    (command -v open >/dev/null && open "http://127.0.0.1:7800") || (command -v xdg-open >/dev/null && xdg-open "http://127.0.0.1:7800") || true
     exit 0
   fi
   $refused && fail "The orchestrator refused a worker: its token was already used, expired or revoked. Run ./fog.sh leave, then join again."

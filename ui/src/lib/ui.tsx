@@ -1,6 +1,8 @@
 // The building blocks of every page, after pyfac-12's admin (admin/components/ui.tsx, Shell.tsx): glass panels,
 // glowing status dots that always carry a word for screen readers, light figures in Space Grotesk.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+// pyfac-12's logo (pyfac/public/brand/pf12-white.svg), as its nav bar shows it; inlined into each page by the build.
+import logo from "../assets/pf12-white.svg";
 
 export type Tone = "ok" | "warn" | "bad" | "run" | "idle";
 const TONE: Record<Tone, string> = { ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", run: "var(--run)", idle: "var(--idle)" };
@@ -72,14 +74,14 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "bad"; chi
 export function Shell({ area, current, wide = false, right, children }: {
   area: string; current?: string; wide?: boolean; right?: ReactNode; children: ReactNode;
 }) {
-  const pages = current ? [{ href: "/", label: "Class" }, { href: "/admin", label: "Orchestrator" }] : [];
+  const pages = current ? [{ href: "/", label: "Live" }, { href: "/admin", label: "Orchestrator" }] : [];
   return (
     <div className={`mx-auto px-4 pb-20 sm:px-6 ${wide ? "max-w-[96rem]" : "max-w-6xl"}`}>
       <header className="sticky top-3 z-40 pt-3 sm:top-4">
         <div className="glass glass-card flex min-h-14 flex-wrap items-center justify-between gap-3 rounded-2xl px-3 py-2 sm:px-4" style={{ backdropFilter: "blur(24px) saturate(160%)" }}>
           <div className="flex items-center gap-3">
-            <span aria-hidden className="logo-tile grid h-8 w-8 place-items-center rounded-lg font-display text-sm font-semibold text-white">PF</span>
-            <span className="font-display text-lg font-light tracking-tight text-white">PYFAC fog</span>
+            <img alt="PYFAC 12" className="h-7 w-auto" height={1094} src={logo} width={4999} />
+            <span className="font-display text-lg font-light tracking-tight text-white">fog</span>
             <span className="eyebrow hidden sm:inline">{area}</span>
           </div>
           {pages.length > 0 && (
@@ -92,7 +94,7 @@ export function Shell({ area, current, wide = false, right, children }: {
               ))}
             </nav>
           )}
-          {right && <div className="text-sm text-blue-100/75">{right}</div>}
+          {right && <div className="hidden text-sm text-blue-100/75 lg:block">{right}</div>}
         </div>
       </header>
       <main className="pt-10">{children}</main>

@@ -1,0 +1,146 @@
+# The class host, all in Docker: `host.ps1` (Windows) or `host.sh` (macOS, Linux) at the repo root writes host/.env
+# (secrets, this laptop's address) and runs this. Nothing to install but Docker.
+#
+#   postgres       the class database (its own volume: never the dev database and its real CVs). No port on the laptop
+#   clamav         the virus scan every CV goes through first. No port on the laptop
+#   ollama-embed   the embedding model the laptops run, here only to build the skill index once (init)
+#   init           one shot: schema, ontology, index; then exits (host/init.py)
+#   orchestrator   fog mode, no local model: every task goes to a laptop. 8443 (sessions) and 8444 (enrollment), mutual
+#                  TLS, for the laptops; its API stays inside this compose network
+#   dashboard      the join desk on 7900 for the class network (join page, kit, code joins), and the class page and
+#                  the orchestrator view on 127.0.0.1:7901 for this laptop only
+# Ports: 7900, 8443, 8444 and 127.0.0.1:7901 unless DESK_PORT, SESSION_PORT, ENROLL_PORT, DASHBOARD_PORT say otherwise
+# (a second host on one machine, for testing: laptops then get the ports from their invite).
+name: pyfac-class
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-orchestrator-env: &orchestrator-env
+  DATABASE_URL: postgresql://resume:${POSTGRES_PASSWORD:?run host.ps1}@postgres:5432/pyfac_class
+  EMBED_BACKEND: ollama
+  OLLAMA_URL: http://ollama-embed:11434
+  EMBED_MODEL: qwen3-embedding:0.6b
+  # The build every laptop must hold (Ollama's qwen3-embedding:0.6b = 0.6b-q8_0 today): the index is made with it.
+  EMBED_DIGEST: ac6da0dfba84
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: resume
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run host.ps1}
+      POSTGRES_DB: pyfac_class
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resume -d pyfac_class"]
+      interval: 5s
+      retries: 30
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      - clamdb:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 15s
+      retries: 60
+      start_period: 600s            # the first start downloads the signatures: 5 to 10 minutes
+
+  ollama-embed:
+    image: ollama/ollama:0.40.3
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 2m
+    volumes:
+      - models-embed:/root/.ollama
+
+  init:
+    build: &orchestrator-build
+      context: ../extractor
+      dockerfile: orchestrator/Dockerfile
+    image: pyfac-class-orchestrator:latest
+    environment:
+      <<: *orchestrator-env
+    entrypoint: ["python", "/init/init.py"]
+    command: []
+    volumes:
+      - ./init.py:/init/init.py:ro
+      - ../extractor/data/ontology/esco:/app/data/ontology/esco:ro     # ESCO zips, if you have them (optional)
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama-embed:
+        condition: service_started
+    restart: "no"
+
+  orchestrator:
+    <<: *hardened
+    build: *orchestrator-build
+    image: pyfac-class-orchestrator:latest
+    restart: unless-stopped
+    environment:
+      <<: *orchestrator-env
+      MODE: fog
+      LOCAL_ALLOWED_IN_FOG: "false"          # this laptop runs no model: real work only on the laptops
+      PUBLIC_HOST: pyfac-class               # the certificate name; laptops reach it by address, TLS_SERVER_NAME=this
+      API_KEY: ${API_KEY:?run host.ps1}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?run host.ps1}
+      GRPC_HOST: 0.0.0.0
+      SCAN_MODE: clamd
+      CLAMD_HOST: clamav
+      CLAMD_PORT: "3310"
+      BLOB_BACKEND: local
+      INBOX_BACKEND: none
+      SKILL_LINKS_AUTO_RUN: "false"
+      LLM_QUANTIZATIONS: Q4_K_M,Q8_0
+    volumes:
+      - orchestrator:/data                   # the PKI (the class CA: back it up, never share ca.key) and the CV files
+    ports:
+      - "${SESSION_PORT:-8443}:8443"         # laptops' sessions (mutual TLS)
+      - "${ENROLL_PORT:-8444}:8444"          # enrollment (TLS, a one-time token)
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_healthy
+
+  dashboard:
+    <<: *hardened
+    build:
+      context: ..
+      dockerfile: host/Dockerfile
+    image: pyfac-class-dashboard:latest
+    restart: unless-stopped
+    environment:
+      API_URL: http://orchestrator:8080
+      API_KEY: ${API_KEY:?run host.ps1}
+      CLASS_DB: postgresql://resume:${POSTGRES_PASSWORD:?run host.ps1}@postgres:5432/pyfac_class
+      CLASS_CODE: ${CLASS_CODE:-}
+      INVITES_ONLY: ${INVITES_ONLY:-}
+      HOST_IP: ${HOST_IP:?run host.ps1}
+      TLS_NAME: pyfac-class
+      SESSION_PORT: ${SESSION_PORT:-8443}    # what invites tell laptops (the ports published above)
+      ENROLL_PORT: ${ENROLL_PORT:-8444}
+    volumes:
+      - orchestrator:/orchestrator:ro        # only pki/ca.crt is read: the certificate laptops check the host against
+      - dashboard:/data                      # which CVs were sent from the dashboard
+    ports:
+      - "${DESK_PORT:-7900}:7900"            # the join desk: the class network sees this and nothing else
+      - "127.0.0.1:${DASHBOARD_PORT:-7901}:7999"   # the class page and the orchestrator view: this laptop only
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  clamdb:
+  models-embed:
+  orchestrator:
+  dashboard:

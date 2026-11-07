@@ -57,7 +57,7 @@ switch ($Command) {
   "status" { Each "status" }
   "pause"  { Each "pause" }
   "resume" { Each "resume" }
-  "open"   { Start-Process "http://127.0.0.1:$((Ports)[0])" }
+  "open"   { Start-Process "http://127.0.0.1:7800" }
   "logs"   { docker compose logs -f --tail 100 worker-llm worker-embed }
   "stop"   { docker compose stop }
   "start"  { docker compose up -d; Start-Sleep -Seconds 3; Each "status" }

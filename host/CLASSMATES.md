@@ -1,13 +1,14 @@
-# Joining the PYFAC fog in class
+# Joining the PYFAC fog
 
-Your laptop helps read CVs during the class run. Nothing stays on it afterwards except Docker images and the models
-(remove them with the last command below). It sees only fictional sample CVs.
+Your laptop helps read CVs during the run. Nothing stays on it afterwards except Docker images and the models (the
+last command below removes them). It sees only the CVs sent during the run: fictional samples, or CVs whose owners
+agreed.
 
-## Tonight (about 20 minutes, mostly downloads)
+## Before (about 20 minutes, mostly downloads)
 
-1. Install **Docker Desktop** and start it: <https://www.docker.com/products/docker-desktop/>.
-   Windows: it asks for WSL 2; accept and restart if it says so.
-2. Unzip this kit somewhere, open a terminal **in the `pyfac-fog` folder**, and run:
+1. Install **Docker Desktop**: <https://www.docker.com/products/docker-desktop/>. Windows: it asks for WSL 2; accept
+   and restart if it says so. (The scripts start Docker Desktop themselves when it isn't running.)
+2. Unzip this kit, open a terminal **in the `pyfac-fog` folder**, and run:
 
    Windows (PowerShell):
    ```powershell
@@ -18,25 +19,28 @@ Your laptop helps read CVs during the class run. Nothing stays on it afterwards 
    ./join.sh --prepare
    ```
 
-   It looks at your GPU, builds the worker images and downloads the models: about 3.5 GB with an NVIDIA GPU
-   (4 GB or more), about 1 GB without. It ends with **Ready**.
+   It looks at your GPU, builds the images and downloads the models: about 3.5 GB with an NVIDIA GPU (4 GB or more),
+   about 1 GB without. It ends with **Ready**.
 
    On a Mac with Apple silicon, install Ollama first (<https://ollama.com>) so the CV reader uses the Mac's GPU;
    without it your laptop makes search vectors only, which helps too.
 
-## In class
+## Joining
 
-Docker Desktop running, same Wi-Fi as the host. The host's screen shows an address and a code:
+The host hands you an invite, a file named after you (`ali.invite`). Keep it to yourself: whoever has it can join as
+you, once. Put it in the `pyfac-fog` folder, then, on the same Wi-Fi as the host:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\join.ps1 -Class 192.168.x.y -Code 1234 -Name your-name
+powershell -ExecutionPolicy Bypass -File .\join.ps1 -Invite .\ali.invite
 ```
 ```bash
-./join.sh --class 192.168.x.y --code 1234 --name your-name
+./join.sh --invite ./ali.invite
 ```
 
-When it says **This laptop is in the fleet**, your status page opens (<http://127.0.0.1:7801>, or 7802). It shows
-what your laptop is doing. **Pause** there any time you need it; it finishes what it started and takes nothing new.
+(If the host shows a class code on screen instead: `.\join.ps1 -Class <address> -Code <code> -Name <your-name>`.)
+
+When it says **This laptop is in the fleet**, your laptop's page opens: <http://127.0.0.1:7800>. It shows what your
+laptop is doing. **Pause** there any time you need it; it finishes what it started and takes nothing new.
 
 ```powershell
 .\fog.ps1 status     # what it's doing
@@ -44,7 +48,7 @@ what your laptop is doing. **Pause** there any time you need it; it finishes wha
 .\fog.ps1 resume
 ```
 
-## After class
+## After
 
 ```powershell
 .\fog.ps1 leave                     # stops and forgets this laptop
@@ -56,7 +60,6 @@ docker compose down --rmi all -v    # removes the images and the downloaded mode
 | It says | Do |
 |---|---|
 | Docker isn't running | Start Docker Desktop, wait for "Engine running", rerun |
-| The class host said: no answer | Same Wi-Fi as the host? Tell the host: their firewall may be closed |
-| wrong class code | Check the code on the screen (it can change if the host restarts) |
-| refused by the orchestrator | `.\fog.ps1 leave`, then the join command again |
+| Can't reach the orchestrator | Same Wi-Fi as the host? Tell the host: their firewall may be closed |
+| refused by the orchestrator | Your invite was already used or has expired (24 hours): ask the host for a new one, then `.\fog.ps1 leave` and join again |
 | Not connected after 20 minutes | `.\fog.ps1 logs` and show the host |

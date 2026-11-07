@@ -1,0 +1,13 @@
+# The laptop images build from this folder (docker/Dockerfile, docker/status-ui.Dockerfile): keep the context small and
+# free of anything local.
+.git
+.venv
+**/__pycache__
+**/node_modules
+ui/dist
+host/run
+harness/out
+config
+.env
+.env.bak
+extractor/tests

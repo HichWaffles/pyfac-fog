@@ -42,7 +42,9 @@ CONFIG = {
     # that split, not the client's address, is what keeps the dashboard to this laptop. Without PUBLIC_PORT (one port,
     # outside Docker), the dashboard answers 127.0.0.1 only.
     "public_port": int(os.environ.get("PUBLIC_PORT") or 0),
-    "ui": Path(os.environ.get("UI_DIR", HERE.parent / "ui" / "dist")),     # the built pages (ui/: npm run build)
+    "ui": Path(os.environ.get("UI_DIR", HERE.parent / "ui" / "dist")),
+    "session_port": os.environ.get("SESSION_PORT", "8443"), "enroll_port": os.environ.get("ENROLL_PORT", "8444"),
+    "kit": Path(os.environ.get("KIT", HERE / "run" / "kit" / "pyfac-fog-class.zip")),   # laptop side, no secrets     # the built pages (ui/: npm run build)
     "db": os.environ.get("CLASS_DB", ""),        # read-only queries for the orchestrator's view (/admin)
     "invites_only": bool(os.environ.get("INVITES_ONLY")),   # joining only with an invite (host.ps1 invite), no code
 }
@@ -76,9 +78,9 @@ def save_jobs(jobs: list[dict]) -> None:
     CONFIG["jobs"].write_text(json.dumps(jobs, indent=1), encoding="utf-8")
 
 
-def enroll_token(display_name: str) -> str:
+def enroll_token(display_name: str, ttl_s: int = 3600) -> str:
     r = api("POST", "/admin/enrollment-tokens", data={"display_name": display_name, "trust_tier": "trusted",
-                                                      "region": "class", "ttl_s": "3600"})
+                                                      "region": "class", "ttl_s": str(ttl_s)})
     r.raise_for_status()
     return r.json()["token"]
 
@@ -280,6 +282,24 @@ def page(name: str) -> str:
                 f"<p>The pages aren't built: {CONFIG['ui']} has no {name}.html (cd ui; npm run build, or use the Docker image).</p>")
 
 
+def invite(name: str) -> str:
+    """One person's invite, to hand over yourself: their one-time tokens (24 h; the orchestrator keeps only their
+    hashes) and the CA their laptop checks the orchestrator against. join -Invite / join.sh --invite read it; it has the
+    join desk's line format, so nothing in it travels over the Wi-Fi in the clear."""
+    if not NAME.match(name):
+        raise ValueError("the name: letters, digits and dashes only")
+    if not CONFIG["ca"].exists():
+        raise ValueError("the orchestrator isn't started yet")
+    lines = [f"# PYFAC fog invite for {name}, made {time.strftime('%Y-%m-%d %H:%M')}. Works once, for 24 hours.",
+             "# Keep it to yourself: whoever has it can join as you. Join with:  .\\join.ps1 -Invite <this file>"
+             "   (macOS, Linux: ./join.sh --invite <this file>)",
+             f"ORCHESTRATOR={CONFIG['host_ip']}", f"TLS_NAME={CONFIG['tls_name']}", f"NAME={name}",
+             f"LLM_TOKEN={enroll_token(f'{name}-llm', 86400)}", f"EMBED_TOKEN={enroll_token(f'{name}-embed', 86400)}"]
+    if (CONFIG["session_port"], CONFIG["enroll_port"]) != ("8443", "8444"):
+        lines += [f"ORCHESTRATOR_PORT={CONFIG['session_port']}", f"ORCHESTRATOR_ENROLL_PORT={CONFIG['enroll_port']}"]
+    return "\n".join(lines) + "\n" + CONFIG["ca"].read_text(encoding="utf-8")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "pyfac-class"
     trust_all = False          # the dashboard's own port in Docker: published on 127.0.0.1 only
@@ -332,6 +352,15 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/join":
             return self.send(200, page("join").replace("{{HOST}}", CONFIG["host_ip"])
                              .replace("{{INVITES_ONLY}}", "1" if CONFIG["invites_only"] else ""), "text/html; charset=utf-8")
+        if url.path == "/kit.zip" and CONFIG["kit"].exists():      # the classmates' kit: no secret in it (pack.py)
+            data = CONFIG["kit"].read_bytes()
+            self.send_response(200)
+            for k, v in (("Content-Type", "application/zip"), ("Content-Length", str(len(data))),
+                         ("Content-Disposition", 'attachment; filename="pyfac-fog-class.zip"')):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(data)
+            return None
         if not self.local:
             return self.send(404, {"error": "not found"})
         if url.path == "/":
@@ -386,6 +415,17 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 r = api("POST", f"/admin/nodes/{m.group(1)}/revoke")
                 return self.send(r.status_code, r.json() if r.content else {})
+            if url.path == "/api/invite":
+                name = str(json.loads(self.body(1024) or b"{}").get("name", ""))
+                text = invite(name)
+                self.send_response(200)
+                for k, v in (("Content-Type", "text/plain; charset=utf-8"), ("Cache-Control", "no-store"),
+                             ("Content-Disposition", f'attachment; filename="{name}.invite"'),
+                             ("Content-Length", str(len(text.encode())))):
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(text.encode())
+                return None
             if url.path == "/api/token":
                 name = json.loads(self.body(1024)).get("name", "")
                 if not NAME.match(name):

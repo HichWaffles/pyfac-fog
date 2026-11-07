@@ -50,7 +50,7 @@ function Laptops({ nodes }: { nodes: LiveNode[] }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">Reliability: tasks that succeed and time online, out of 100. Speed: 50 is the class's typical
+      <p className="mt-3 text-xs text-muted">Reliability: tasks that succeed and time online, out of 100. Speed: 50 is the fleet's typical
         speed on the same model; each doubling is ±25. Both decide who gets the next task.</p>
     </>
   );
@@ -103,15 +103,15 @@ function App() {
   const running = jobs.filter((j) => !["completed", "failed", "cancelled"].includes(j.status)).length;
   const meta = !s ? "starting" : s.error ? "the orchestrator isn't answering" : !live.length ? "waiting for laptops"
     : `${plural(live.length, "laptop worker", "laptop workers")} · ${readers} reading CVs · ${live.length - readers} making search vectors`;
-  const lead = !s || s.error ? "" : !live.length ? (s.invites_only ? "Each friend joins with the invite the host handed them." : "Classmates join with the command on the right.")
+  const lead = !s || s.error ? "" : !live.length ? (s.invites_only ? "Each friend joins with the invite the host handed them." : "Friends join with the code on the right.")
     : readers ? "Drop a CV and watch the laptops share the steps of reading it." : "A CV needs at least one CV reader: a laptop with an NVIDIA GPU (or -CpuLlm).";
   return (
-    <Shell area="Class run" current="/" wide>
+    <Shell area="Live run" current="/" wide>
       {error && <Notice tone="bad">The dashboard server stopped. Run the host script again.</Notice>}
       {s?.error && <Notice tone="bad">{s.error}. Is it running? (host.ps1 status)</Notice>}
       <Title meta={meta} aside={
         <div className="glass glass-card rounded-2xl px-6 py-4">
-          <div className="eyebrow">{s?.invites_only ? "Joining" : "Class code"}</div>
+          <div className="eyebrow">{s?.invites_only ? "Joining" : "Join code"}</div>
           {s?.invites_only ? (
             <>
               <div className="mt-1 font-display text-3xl font-light text-white">By invite</div>

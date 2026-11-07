@@ -43,7 +43,7 @@ each() {  # each status|pause|resume
 
 case "${1:-status}" in
   status|pause|resume) each "${1:-status}" ;;
-  open) url="http://127.0.0.1:$(ports | cut -d' ' -f1)"; (command -v open >/dev/null && open "$url") || xdg-open "$url" ;;
+  open) url="http://127.0.0.1:7800"; (command -v open >/dev/null && open "$url") || xdg-open "$url" ;;
   logs) docker compose logs -f --tail 100 worker-llm worker-embed ;;
   stop) docker compose stop ;;
   start) docker compose up -d; sleep 3; each status ;;

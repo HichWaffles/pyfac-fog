@@ -9,8 +9,8 @@
 #   nvidia  LLM on the NVIDIA GPU     cpu     LLM on the CPU (works anywhere, slow)
 #   neither nvidia nor cpu: the laptop's own Ollama at OLLAMA_URL=http://host.docker.internal:11434 (macOS, AMD).
 #
-# Status page: http://127.0.0.1:7801 (both workers on one page). The ports are published on 127.0.0.1 only: nothing
-# outside the laptop can reach them.
+# Status page: http://127.0.0.1:7800 (status-ui: every worker on one page; each worker also serves it on 7801, 7802).
+# The ports are published on 127.0.0.1 only: nothing outside the laptop can reach them.
 name: pyfac-fog
 
 x-worker: &worker
@@ -69,6 +69,21 @@ services:
       - identity-embed:/data
       - ./config:/config:ro
     depends_on: [ollama-embed]
+
+  # The laptop's own page, http://127.0.0.1:7800: every worker here, what it's doing, one Pause / Resume. A static React
+  # page (docker/status-ui.Dockerfile) that reads the workers' status ports; nothing outside the laptop reaches it.
+  status-ui:
+    build:
+      context: .
+      dockerfile: docker/status-ui.Dockerfile
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-status:${FOG_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7800:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   # The LLM's model server: on the GPU (nvidia) or the CPU (cpu).
   ollama:

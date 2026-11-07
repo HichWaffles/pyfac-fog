@@ -7,3 +7,6 @@ __pycache__/
 harness/out/
 .env.bak
 host/run/
+pyfac_fog/status.html
+host/.env
+host/invites/

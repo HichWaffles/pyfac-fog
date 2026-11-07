@@ -1,12 +1,13 @@
 // The orchestrator's view: what needs attention, health, the queue, every laptop in full, the scheduler's decisions,
 // every job, dispatch, and the selected job as a graph of its tasks with a timeline of where each attempt ran.
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../styles.css";
 import { ago, clock, dur, machine, modelText, ts } from "../lib/format";
 import { colorOf, Dispatch, Empty, getJson, knownColors, Notice, Panel, Pill, Refreshed, Shell, Stat, Status, usePoll, type Tone } from "../lib/ui";
 import type { AdminState, Graph, LiveNode, Task } from "../types";
-import { JobGraph, Timeline } from "./graph";
+import { JobGraph } from "./flow";
+import { Timeline } from "./graph";
 
 const LABEL: Record<string, string> = { clamav: "ClamAV (virus scan)", database: "Database", ontology: "Skill index" };
 const label = (k: string) => LABEL[k] || k;
@@ -79,7 +80,7 @@ function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }) {
                 <td><span className="font-display text-xl font-light text-blue-50">{sc.reliability ?? "—"}</span>
                   {sc.success_rate != null && <span className="small">{Math.round(sc.success_rate * 100)} % succeed · online {Math.round((sc.availability ?? 0) * 100)} %</span>}</td>
                 <td><span className="font-display text-xl font-light text-blue-50">{sc.performance ?? "—"}</span>
-                  <span className="small">{sc.performance == null ? `${sc.measured_tasks || 0} measured tasks` : sc.relative_speed != null ? `×${sc.relative_speed} the class` : ""}</span>
+                  <span className="small">{sc.performance == null ? `${sc.measured_tasks || 0} measured tasks` : sc.relative_speed != null ? `×${sc.relative_speed} the fleet` : ""}</span>
                   {(sc.flags || []).map((f) => <span key={f} className="small !text-amber-200">{f.replace(/_/g, " ")}</span>)}</td>
                 <td>
                   {Object.keys(n.stats || {}).length ? (
@@ -101,6 +102,38 @@ function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function Invite() {
+  const [name, setName] = useState("");
+  const [msg, setMsg] = useState<React.ReactNode>(null);
+  const valid = /^[A-Za-z0-9][A-Za-z0-9-]{0,40}$/.test(name);
+  async function make(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    setMsg("Making it…");
+    try {
+      const r = await fetch("/api/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+      if (!r.ok) throw new Error((await r.json()).error || r.statusText);
+      const url = URL.createObjectURL(await r.blob());
+      const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.invite` });
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      setMsg(<>Downloaded <b className="font-medium text-white">{name}.invite</b>. Hand it to {name} yourself (USB, AirDrop, in person); it works once, for 24 hours. They run <code className="text-blue-50">.\join.ps1 -Invite .\{name}.invite</code>.</>);
+      setName("");
+    } catch (err) { setMsg(<span className="text-red-200" role="alert">{(err as Error).message}</span>); }
+  }
+  return (
+    <form onSubmit={make}>
+      <p className="mb-4 text-sm text-blue-200/70">An invite holds one person's one-time tokens (the orchestrator keeps only their hashes) and the certificate their laptop checks this host against. Nothing secret crosses the Wi-Fi.</p>
+      <div className="flex flex-wrap gap-2">
+        <label className="sr-only" htmlFor="invite-name">Their name</label>
+        <input id="invite-name" value={name} onChange={(e) => setName(e.target.value.trim())} placeholder="their name, e.g. ali" autoComplete="off"
+          className="glass-soft h-11 min-w-0 flex-1 rounded-lg border-blue-300/20 px-3 text-base text-blue-50 placeholder:text-blue-200/40" />
+        <button className="btn-primary" disabled={!valid}>Make the invite</button>
+      </div>
+      <div className="mt-3 min-h-[1.25em] text-sm text-blue-200/75" aria-live="polite">{msg}</div>
+    </form>
   );
 }
 
@@ -167,9 +200,9 @@ function JobView({ id }: { id: string }) {
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {Object.entries(knownColors()).map(([n, c]) => <span key={n} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{n}</span>)}
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-400" />host (scan, merge steps, saving)</span>
-        <span>dashed blue: running · dotted: waiting · red: dead · ×N: attempts</span>
+        <span>glowing blue: running · grey: waiting · red: dead · ×N: attempts · scroll to pan, controls to zoom</span>
       </div>
-      <div className="max-h-[640px] overflow-auto rounded-xl border border-white/10 bg-black/20"><JobGraph graph={graph} picked={picked} onPick={setPicked} /></div>
+      <div className="overflow-hidden rounded-xl border border-blue-300/10 bg-black/25"><JobGraph graph={graph} picked={picked} onPick={setPicked} /></div>
       <h3 className="mb-2 mt-6 flex justify-between text-base font-medium text-blue-50">Where it ran <span className="text-sm font-normal text-muted">one lane per laptop, one bar per attempt</span></h3>
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/20"><Timeline graph={graph} onPick={setPicked} /></div>
       {task ? <TaskDetail t={task} graph={graph} /> : <p className="mt-4 text-sm text-muted">Click a task in the graph or the timeline for its attempts.</p>}
@@ -195,7 +228,7 @@ function App() {
   const types = [...new Set((o?.tasks || []).map((t) => t.type))];
 
   return (
-    <Shell area="Orchestrator" current="/admin" wide right={<span className="text-sm text-muted">{s?.invites_only ? "joining by invite only" : s?.code ? `class code ${s.code}` : ""}</span>}>
+    <Shell area="Orchestrator" current="/admin" wide right={<span className="text-sm text-muted">{s?.invites_only ? "joining by invite only" : s?.code ? `join code ${s.code}` : ""}</span>}>
       {error && <Notice tone="bad">The dashboard server doesn't answer ({error}).</Notice>}
       {(s?.errors || []).length > 0 && <Notice tone="bad">{s!.errors!.join(" · ")}</Notice>}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -271,7 +304,10 @@ function App() {
         )}
       </Panel></div>
 
-      <div className="mt-6"><Panel title="Laptops" meta={`${live} connected`}>{s ? <Laptops s={s} onChange={refresh} /> : <Empty>Loading…</Empty>}</Panel></div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_24rem]">
+        <Panel title="Laptops" meta={`${live} connected`}>{s ? <Laptops s={s} onChange={refresh} /> : <Empty>Loading…</Empty>}</Panel>
+        <Panel title="Invite a laptop" meta="one per person">{<Invite />}</Panel>
+      </div>
 
       <div className="mt-6"><Panel title="Scheduler decisions" meta="latest first: who got a task, and the runners-up">
         {!(s?.decisions || []).length ? <Empty>No task has been handed out yet.</Empty> : (

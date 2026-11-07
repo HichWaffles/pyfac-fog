@@ -1,4 +1,4 @@
-/* pyfac-12's design system (pyfac/DESIGN.md): dark only, one hue family (blue, sky, cyan), light as glows and
+﻿/* pyfac-12's design system (pyfac/DESIGN.md): dark only, one hue family (blue, sky, cyan), light as glows and
    1 px highlights, frosted glass over a faint dot matrix, Space Grotesk light for display, Plus Jakarta Sans for the
    rest. The fonts are bundled (latin only) rather than fetched from Google: the class Wi-Fi may be offline, and the
    pages' CSP allows no other origin. */
@@ -91,7 +91,6 @@
   .small { @apply block text-xs text-blue-200/65; }
   .tabular { font-variant-numeric: tabular-nums; }
   .statbar { background: linear-gradient(90deg, #60a5fa, #22d3ee); }
-  .logo-tile { background: linear-gradient(135deg, #60a5fa, #1e3a8a); box-shadow: 0 0 24px -6px rgba(59, 130, 246, 0.6); }
 }
 
 @keyframes march { to { stroke-dashoffset: -18; } }
@@ -99,3 +98,13 @@
 @keyframes breathe { 50% { opacity: 0.45; } }
 .breathing { animation: breathe 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .marching, .breathing { animation: none; } }
+
+/* React Flow on the night palette (the job graph). */
+.pyfac-flow .react-flow { --xy-background-color: transparent; --xy-edge-stroke: rgb(147 197 253 / 0.35); }
+.pyfac-flow .react-flow__controls { box-shadow: none; border-radius: 10px; overflow: hidden; border: 1px solid rgba(147, 197, 253, 0.14); }
+.pyfac-flow .react-flow__controls-button { background: rgba(6, 18, 49, 0.85); border-bottom: 1px solid rgba(147, 197, 253, 0.12); fill: #dbeafe; }
+.pyfac-flow .react-flow__controls-button:hover { background: rgba(37, 99, 235, 0.35); }
+.pyfac-flow .react-flow__minimap { border-radius: 10px; overflow: hidden; border: 1px solid rgba(147, 197, 253, 0.14); }
+.pyfac-flow .react-flow__attribution { background: transparent; color: rgb(191 219 254 / 0.35); }
+.pyfac-flow .react-flow__attribution a { color: rgb(191 219 254 / 0.45); }
+.pyfac-flow .react-flow__edge-path { transition: stroke 0.2s; }

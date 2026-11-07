@@ -6,6 +6,9 @@
   Checks Docker, looks at the GPU, picks which workers to run, writes .env and config\ca.crt, starts the containers
   and waits until the orchestrator has accepted them.
 
+  With an invite the host handed you (a file, <name>.invite): nothing secret crosses the Wi-Fi.
+    .\join.ps1 -Invite .\ali.invite
+
   In class, the host's screen shows its address and a code; nothing else is needed:
     .\join.ps1 -Class 192.168.1.20 -Code 4821 -Name ali
 
@@ -25,6 +28,7 @@
   Run the LLM worker on the CPU when there is no usable GPU (slow: minutes per CV).
 #>
 param(
+  [string] $Invite = "",
   [string] $Class = "",
   [string] $Code = "",
   [switch] $Prepare,
@@ -58,9 +62,38 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
   Fail "Docker isn't installed. Install Docker Desktop (https://www.docker.com/products/docker-desktop/), start it, and rerun."
 }
 $null = Native { docker info --format "{{.ServerVersion}}" }
-if ($LASTEXITCODE -ne 0) { Fail "Docker is installed but not running. Start Docker Desktop, wait until it says 'running', and rerun." }
+if ($LASTEXITCODE -ne 0) {
+  $desktop = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+  if (Test-Path $desktop) {
+    Write-Host "    Starting Docker Desktop (a minute or two)"
+    Start-Process $desktop
+    $deadline = (Get-Date).AddMinutes(4)
+    do { Start-Sleep -Seconds 4; $null = Native { docker info --format "{{.ServerVersion}}" } } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $deadline)
+  }
+  if ($LASTEXITCODE -ne 0) { Fail "Docker is installed but not running. Start Docker Desktop, wait until it says 'running', and rerun." }
+}
 $null = Native { docker compose version }
 if ($LASTEXITCODE -ne 0) { Fail "This Docker has no 'docker compose'. Update Docker Desktop and rerun." }
+
+# ── Invite: everything joining needs, handed over by the host (host script: invite <name>) ─────────────────
+if ($Invite) {
+  if (-not (Test-Path $Invite)) { Fail "-Invite: $Invite not found." }
+  $lines = Get-Content $Invite
+  $kv = @{}
+  foreach ($line in $lines) { if ($line -match '^([A-Z_]+)=(.*)$') { $kv[$Matches[1]] = $Matches[2].Trim() } }
+  $pem = ($lines | Out-String)
+  $begin = $pem.IndexOf("-----BEGIN CERTIFICATE-----")
+  if (-not $kv.ORCHESTRATOR -or $begin -lt 0) { Fail "-Invite: $Invite isn't a PYFAC fog invite." }
+  $Orchestrator = $kv.ORCHESTRATOR; $TlsName = $kv.TLS_NAME
+  if (-not $Name) { $Name = $kv.NAME }
+  if (-not $LlmToken) { $LlmToken = $kv.LLM_TOKEN }
+  if (-not $EmbedToken) { $EmbedToken = $kv.EMBED_TOKEN }
+  $ports = @(); foreach ($k in "ORCHESTRATOR_PORT", "ORCHESTRATOR_ENROLL_PORT") { if ($kv[$k]) { $ports += "$k=$($kv[$k])" } }
+  $script:portLines = $ports -join "`n"
+  New-Item -ItemType Directory -Force config | Out-Null
+  [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "config\ca.crt"), $pem.Substring($begin).Trim() + "`n")
+  Write-Host "    Invite for $Name, host $Orchestrator"
+}
 
 # ── Name ────────────────────────────────────────────────────────────────────────────────────────────────
 if (-not $Prepare) {
@@ -157,6 +190,8 @@ if (-not $Prepare) {
 # Base images built here from the bundled source (Get-Images) are kept across reruns.
 $nodeImages = ""
 if (Test-Path .env) { $nodeImages = (Get-Content .env | Where-Object { $_ -match '^NODE_IMAGE_(LLM|EMBED)=' }) -join "`n" }
+# Non-default orchestrator ports (from an invite) are kept across reruns too.
+if (-not $script:portLines -and (Test-Path .env)) { $script:portLines = (Get-Content .env | Where-Object { $_ -match '^ORCHESTRATOR_(ENROLL_)?PORT=' }) -join "`n" }
 function Write-Env {
   if (Test-Path .env) { Copy-Item -Force .env .env.bak }
   $envText = @"
@@ -181,6 +216,7 @@ FOG_CPU_CORES=$cores
 FOG_RAM_MB=$ramMb
 FOG_OS=$osName
 $nodeImages
+$script:portLines
 "@
   [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot ".env"), $envText)
 }
@@ -191,6 +227,7 @@ function Get-Images {
   docker compose pull --ignore-buildable --quiet
   if ($LASTEXITCODE -ne 0) { Fail "Couldn't download the model server image. Check the internet connection and rerun." }
   $workers = @(); if ($runLlm) { $workers += "worker-llm" }; if ($runEmbed) { $workers += "worker-embed" }
+  $workers += "status-ui"
   $null = Native { docker compose pull --quiet @workers }
   if ($LASTEXITCODE -eq 0) { return }
   # The worker images aren't public: build them here, from extractor\ (this repo's copy of the extractor).
@@ -254,8 +291,8 @@ while ((Get-Date) -lt $deadline) {
   }
   if (($states | Where-Object { $_ -eq "connected" }).Count -eq $peers.Count) {
     Write-Host "`nThis laptop is in the fleet." -ForegroundColor Green
-    Write-Host "Status page: http://127.0.0.1:$($peers[0])   Control it with: .\fog.ps1 status | pause | resume | stop | start"
-    Start-Process "http://127.0.0.1:$($peers[0])"
+    Write-Host "Status page: http://127.0.0.1:7800   Control it with: .\fog.ps1 status | pause | resume | stop | start"
+    Start-Process "http://127.0.0.1:7800"
     exit 0
   }
   if ($states -contains "refused") {
