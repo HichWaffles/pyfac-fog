@@ -3,8 +3,9 @@
 #
 #   postgres       the class database (its own volume: never the dev database and its real CVs). No port on the laptop
 #   clamav         the virus scan every CV goes through first. No port on the laptop
-#   ollama-embed   the embedding model the laptops run, here only to build the skill index once (init)
-#   init           one shot: schema, ontology, index; then exits (host/init.py)
+#   init           one shot: schema, ontology, index; then exits (host/init.py). The index is copied from the dev
+#                  database (SEED_DATABASE_URL), or built through an Ollama elsewhere (INDEX_OLLAMA_URL)
+#   ollama-embed   only with the local-index profile (host.ps1 -LocalIndex): otherwise the host runs no model
 #   orchestrator   fog mode, no local model: every task goes to a laptop. 8443 (sessions) and 8444 (enrollment), mutual
 #                  TLS, for the laptops; its API stays inside this compose network
 #   dashboard      the join desk on 7900 for the class network (join page, kit, code joins), and the class page and
@@ -55,7 +56,8 @@ services:
 
   ollama-embed:
     image: ollama/ollama:0.40.3
-    restart: unless-stopped
+    profiles: [local-index]
+    restart: "no"
     environment:
       OLLAMA_KEEP_ALIVE: 2m
     volumes:
@@ -68,6 +70,11 @@ services:
     image: pyfac-class-orchestrator:latest
     environment:
       <<: *orchestrator-env
+      OLLAMA_URL: ${INDEX_OLLAMA_URL:-http://ollama-embed:11434}
+      # The dev database's ontology (only the ontology tables are read); SEED_DATABASE_URL= (empty) never copies.
+      SEED_DATABASE_URL: ${SEED_DATABASE_URL-postgresql://resume:resume@host.docker.internal:55432/resume_extractor}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     entrypoint: ["python", "/init/init.py"]
     command: []
     volumes:
@@ -76,8 +83,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      ollama-embed:
-        condition: service_started
     restart: "no"
 
   orchestrator:

@@ -16,6 +16,10 @@
 
   Only Docker Desktop is needed. The services and what each port is for: host\compose.yml.
 
+  The host runs no model. The skill index is copied from the dev database when it's on this laptop (resume_extractor's
+  dev Postgres: only the ontology tables, no CV). Without it: -IndexOllama http://<machine>:11434 builds the index
+  through another machine's Ollama, or -LocalIndex through an Ollama container here (about 3.6 GB to download).
+
 .PARAMETER HostIp
   The address laptops use. Default: the address of the network adapter with the default route.
 #>
@@ -25,7 +29,9 @@ param(
   [string] $HostIp = "",
   [switch] $AllowCode,
   [switch] $InvitesOnly,
-  [switch] $NewCode
+  [switch] $NewCode,
+  [string] $IndexOllama = "",
+  [switch] $LocalIndex
 )
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -104,9 +110,15 @@ switch ($Command) {
     if ($AllowCode) { $v.INVITES_ONLY = "" }
     if ($InvitesOnly) { $v.INVITES_ONLY = "1" }
     $v.HOST_IP = Lan-Ip
+    if ($IndexOllama) { $v.INDEX_OLLAMA_URL = $IndexOllama }
+    $v.COMPOSE_PROFILES = $(if ($LocalIndex) { "local-index" } else { "" })
     Save-Env $v
     Ensure-Firewall
 
+    # The dev database holds the skill index init copies (the ontology tables only): started when it's on this laptop.
+    if (Native { docker ps -a -q --filter "name=^resume_extractor-postgres-1$" }) {
+      $null = Native { docker start resume_extractor-postgres-1 }
+    }
     Step "Building and starting (the first time: images, ClamAV's signatures and the skill index, 10 to 15 minutes)"
     Loud { docker @Compose up -d --build --remove-orphans }
     if ($LASTEXITCODE -ne 0) {

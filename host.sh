@@ -4,7 +4,9 @@
 #   ./host.sh invite ali        ali's invite, host/invites/ali.invite: hand it over yourself; works once, for 24 hours
 #   ./host.sh status | logs | stop
 # Options for start: --allow-code (a class code anyone who sees the screen can use; default: invites only),
-# --invites-only, --new-code, --host-ip ADDRESS.
+# --invites-only, --new-code, --host-ip ADDRESS, --index-ollama URL (build the skill index through another machine's
+# Ollama), --local-index (through an Ollama container here). By default the index is copied from the dev database
+# when it's on this machine (resume_extractor's dev Postgres: only the ontology tables, no CV): the host runs no model.
 set -euo pipefail
 cd "$(dirname "$0")"
 COMPOSE=(docker compose -f host/compose.yml)
@@ -14,13 +16,15 @@ step() { printf '\033[36m==> %s\033[0m\n' "$1"; }
 fail() { printf '\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
 
 CMD=${1:-start}; [ $# -gt 0 ] && shift
-ALLOW=false ONLY=false NEW=false HOST_IP_ARG="" NAME=""
+ALLOW=false ONLY=false NEW=false HOST_IP_ARG="" NAME="" INDEX_OLLAMA="" LOCAL_INDEX=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --allow-code) ALLOW=true; shift ;;
     --invites-only) ONLY=true; shift ;;
     --new-code) NEW=true; shift ;;
     --host-ip) HOST_IP_ARG="$2"; shift 2 ;;
+    --index-ollama) INDEX_OLLAMA="$2"; shift 2 ;;
+    --local-index) LOCAL_INDEX=true; shift ;;
     -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
     *) NAME="$1"; shift ;;
   esac
@@ -57,9 +61,14 @@ case "$CMD" in
     if has INVITES_ONLY; then ONLY_VAL=$(get INVITES_ONLY); else ONLY_VAL=1; fi
     $ALLOW && ONLY_VAL=""; $ONLY && ONLY_VAL=1
     IP=$(lan_ip)
+    [ -n "$INDEX_OLLAMA" ] || INDEX_OLLAMA=$(get INDEX_OLLAMA_URL)
+    PROFILES=""; $LOCAL_INDEX && PROFILES=local-index
     umask 077
     printf '# Made by host.sh: this laptop'"'"'s class secrets and address. Never share or commit.\nPOSTGRES_PASSWORD=%s\nAPI_KEY=%s\nDATA_ENCRYPTION_KEY=%s\nCLASS_CODE=%s\nINVITES_ONLY=%s\nHOST_IP=%s\n' \
       "$PG" "$API" "$FERNET" "$CODE" "$ONLY_VAL" "$IP" > "$ENV_FILE"
+    printf 'INDEX_OLLAMA_URL=%s\nCOMPOSE_PROFILES=%s\n' "$INDEX_OLLAMA" "$PROFILES" >> "$ENV_FILE"
+    # The dev database holds the skill index init copies (the ontology tables only): started when it's on this machine.
+    [ -n "$(docker ps -a -q --filter 'name=^resume_extractor-postgres-1$')" ] && docker start resume_extractor-postgres-1 >/dev/null 2>&1 || true
     step "Building and starting (the first time: images, ClamAV's signatures and the skill index, 10 to 15 minutes)"
     "${COMPOSE[@]}" up -d --build --remove-orphans || { "${COMPOSE[@]}" logs --tail 30 init orchestrator; fail "Starting failed (errors above)."; }
     shown=""
