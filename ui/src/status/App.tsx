@@ -15,7 +15,7 @@ function describe(w: Worker): [Tone, string, string] {
   if (!w.ok || !w.data) return ["bad", "Not running", "Start it with: fog start"];
   const s = w.data, run = s.running;
   if (s.state === "refused") return ["bad", "The orchestrator refused this worker", `Its invite was already used, or it was revoked. Ask the host for a new invite, then run fog leave and join again. ${s.last_error || ""}`];
-  if (s.state === "stopping") return ["warn", "Stopping", "Running tasks go back to the fleet."];
+  if (s.state === "stopping") return ["warn", "Stopping", ""];
   if (s.state === "pulling_models") return ["warn", "Downloading the model", "First start only; this takes a few minutes."];
   if (s.state === "enrolling" || s.state === "starting") return ["warn", "Joining the fleet", ""];
   if (s.state === "connecting" || s.state === "reconnecting") return ["bad", "Can't reach the orchestrator, retrying", `${s.orchestrator || ""}${s.last_error ? " · " + s.last_error : ""}`];
@@ -27,7 +27,7 @@ function describe(w: Worker): [Tone, string, string] {
   const b = s.battery;
   if (b && !b.charging && b.level < s.min_battery) return ["warn", "Connected, but on low battery", `At ${b.level} % and unplugged, the fleet sends it no work (below ${s.min_battery} %). Plug it in.`];
   if (run.length) return ["run", "Working: " + run.map((r) => `${taskLabel(r.type)} (${secs(r.seconds)})`).join(", "), ""];
-  return ["ok", "Connected, waiting for work", "Tasks come in when CVs arrive."];
+  return ["ok", "Connected, waiting for work", ""];
 }
 
 function App() {
@@ -75,10 +75,6 @@ function App() {
         aside={<button className={paused ? "btn-primary" : "btn"} disabled={!live.length || busy || live.some((w) => w.data!.state === "stopping")} onClick={toggle}>{paused ? "Resume" : "Pause"}</button>}>
         {name}
       </Title>
-      <p className="-mt-4 mb-10 max-w-2xl text-lg font-light text-blue-100/80">
-        {!live.length ? "Nothing runs here right now." : paused ? "It takes no new work. You can keep using the laptop normally."
-          : "It reads CVs for the PYFAC fog while it's in. Pause it any time you need the laptop's full speed; it finishes what it started and takes nothing new."}
-      </p>
       {live.length > 0 && (
         <div className="mb-10 grid grid-cols-2 gap-6 px-1 sm:grid-cols-4">
           <Stat value={live.length} label={live.length > 1 ? "Workers" : "Worker"} tone={paused ? "warn" : working ? "run" : "ok"} />
@@ -88,7 +84,7 @@ function App() {
         </div>
       )}
       <div className="grid gap-6 md:grid-cols-2">
-        {!workers.length && <Panel><Empty>Looking for this laptop's workers…</Empty></Panel>}
+        {!workers.length && <Panel><Empty>Looking for workers…</Empty></Panel>}
         {workers.map((w) => {
           const [tone, head, detail] = describe(w);
           const s = w.data;
@@ -123,7 +119,7 @@ function App() {
           );
         })}
       </div>
-      {v && <footer className="mt-10 text-sm text-blue-200/55">Orchestrator {v.orchestrator} · agent {v.agent_version} · fog {v.fog_version} · this page is only reachable from this laptop</footer>}
+      {v && <footer className="mt-10 text-sm text-blue-200/55">Orchestrator {v.orchestrator} · agent {v.agent_version} · fog {v.fog_version}</footer>}
     </Shell>
   );
 }

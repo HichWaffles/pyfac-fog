@@ -21,7 +21,7 @@ function laptopState(n: LiveNode): [Tone, string, string] {
 function Laptops({ nodes }: { nodes: LiveNode[] }) {
   const shown = nodes.filter((n) => n.status !== "revoked")
     .sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active") || (a.name || "").localeCompare(b.name || ""));
-  if (!shown.length) return <Empty>No laptop yet.</Empty>;
+  if (!shown.length) return <Empty>No laptops yet.</Empty>;
   return (
     <>
       <div className="overflow-x-auto">
@@ -50,8 +50,7 @@ function Laptops({ nodes }: { nodes: LiveNode[] }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-muted">Reliability: tasks that succeed and time online, out of 100. Speed: 50 is the fleet's typical
-        speed on the same model; each doubling is ±25. Both decide who gets the next task.</p>
+
     </>
   );
 }
@@ -103,8 +102,6 @@ function App() {
   const running = jobs.filter((j) => !["completed", "failed", "cancelled"].includes(j.status)).length;
   const meta = !s ? "starting" : s.error ? "the orchestrator isn't answering" : !live.length ? "waiting for laptops"
     : `${plural(live.length, "laptop worker", "laptop workers")} · ${readers} reading CVs · ${live.length - readers} making search vectors`;
-  const lead = !s || s.error ? "" : !live.length ? (s.invites_only ? "Each friend joins with the invite the host handed them." : "Friends join with the code on the right.")
-    : readers ? "Drop a CV and watch the laptops share the steps of reading it." : "A CV needs at least one CV reader: a laptop with an NVIDIA GPU (or -CpuLlm).";
   return (
     <Shell area="Live run" current="/" wide>
       {error && <Notice tone="bad">The dashboard server stopped. Run the host script again.</Notice>}
@@ -115,7 +112,6 @@ function App() {
           {s?.invites_only ? (
             <>
               <div className="mt-1 font-display text-3xl font-light text-white">By invite</div>
-              <div className="mt-2 text-sm text-blue-100/75">Each laptop runs the command from the invite the host handed over.</div>
             </>
           ) : (
             <>
@@ -127,9 +123,8 @@ function App() {
             </>
           )}
         </div>}>
-        Reading CVs on our laptops
+        PYFAC fog
       </Title>
-      {lead && <p className="-mt-6 mb-10 max-w-2xl text-lg font-light text-blue-100/80">{lead}</p>}
       <div className="mb-8 grid grid-cols-2 gap-6 px-1 sm:grid-cols-4">
         <Stat value={live.length} label="Laptop workers connected" tone={live.length ? "ok" : "idle"} />
         <Stat value={readers} label="Reading CVs" />
@@ -140,7 +135,7 @@ function App() {
         <Panel title="Laptops" meta={nodes.length ? `${live.length} connected` : undefined}><Laptops nodes={nodes} /></Panel>
         <Panel title="CVs" meta={jobs.length ? `${running} in progress · ${jobs.length - running} finished` : undefined}>
           <Dispatch onSent={refresh} />
-          {jobs.length ? jobs.map((j) => <Job key={j.id} j={j} />) : <Empty>No CV sent yet. Drop one above, or send a sample.</Empty>}
+          {jobs.length ? jobs.map((j) => <Job key={j.id} j={j} />) : <Empty>No CVs yet.</Empty>}
         </Panel>
       </div>
     </Shell>

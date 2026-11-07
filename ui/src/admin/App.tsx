@@ -43,7 +43,7 @@ function nodeTone(n: LiveNode): [Tone, string] {
 function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }) {
   const nodes = s.nodes || [];
   const seen = Object.fromEntries((s.overview?.nodes || []).map((n) => [n.id, n]));
-  if (!nodes.length) return <Empty>No laptop yet. Friends join with their invite (host script: invite -Name &lt;name&gt;).</Empty>;
+  if (!nodes.length) return <Empty>No laptops.</Empty>;
   async function revoke(n: LiveNode) {
     if (!confirm(`Revoke ${n.name}? It is disconnected now and can't come back with its identity: it would need a new invite. Its running tasks go to other laptops.`)) return;
     await fetch(`/api/admin/nodes/${n.id}/revoke`, { method: "POST" });
@@ -76,7 +76,7 @@ function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }) {
                   <span className="small">{machine(n.hardware, true)}</span>
                   {n.excluded && <span className="small !text-red-300">no work: {n.excluded}</span>}
                 </td>
-                <td>{n.util != null ? `${Math.round(n.util * 100)} %` : "-"}<span className="small">other work on it</span></td>
+                <td>{n.util != null ? `${Math.round(n.util * 100)} %` : "-"}</td>
                 <td><span className="font-display text-xl font-light text-blue-50">{sc.reliability ?? "—"}</span>
                   {sc.success_rate != null && <span className="small">{Math.round(sc.success_rate * 100)} % succeed · online {Math.round((sc.availability ?? 0) * 100)} %</span>}</td>
                 <td><span className="font-display text-xl font-light text-blue-50">{sc.performance ?? "—"}</span>
@@ -112,25 +112,24 @@ function Invite() {
   async function make(e: React.FormEvent) {
     e.preventDefault();
     if (!valid) return;
-    setMsg("Making it…");
+    setMsg(null);
     try {
       const r = await fetch("/api/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
       if (!r.ok) throw new Error((await r.json()).error || r.statusText);
       const url = URL.createObjectURL(await r.blob());
       const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.invite` });
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      setMsg(<>Downloaded <b className="font-medium text-white">{name}.invite</b>. Hand it to {name} yourself (USB, AirDrop, in person); it works once, for 24 hours. They run <code className="text-blue-50">.\join.ps1 -Invite .\{name}.invite</code>.</>);
+      setMsg(<>Saved <b className="font-medium text-white">{name}.invite</b>. Valid 24 h, one use.</>);
       setName("");
     } catch (err) { setMsg(<span className="text-red-200" role="alert">{(err as Error).message}</span>); }
   }
   return (
     <form onSubmit={make}>
-      <p className="mb-4 text-sm text-blue-200/70">An invite holds one person's one-time tokens (the orchestrator keeps only their hashes) and the certificate their laptop checks this host against. Nothing secret crosses the Wi-Fi.</p>
       <div className="flex flex-wrap gap-2">
         <label className="sr-only" htmlFor="invite-name">Their name</label>
-        <input id="invite-name" value={name} onChange={(e) => setName(e.target.value.trim())} placeholder="their name, e.g. ali" autoComplete="off"
+        <input id="invite-name" value={name} onChange={(e) => setName(e.target.value.trim())} placeholder="name" autoComplete="off"
           className="glass-soft h-11 min-w-0 flex-1 rounded-lg border-blue-300/20 px-3 text-base text-blue-50 placeholder:text-blue-200/40" />
-        <button className="btn-primary" disabled={!valid}>Make the invite</button>
+        <button className="btn-primary" disabled={!valid}>Create</button>
       </div>
       <div className="mt-3 min-h-[1.25em] text-sm text-blue-200/75" aria-live="polite">{msg}</div>
     </form>
@@ -190,7 +189,7 @@ function JobView({ id }: { id: string }) {
     load();
     return () => { stop = true; clearTimeout(timer); };
   }, [id]);
-  if (gone) return <Panel title="Job graph"><Empty>That job is gone (erased).</Empty></Panel>;
+  if (gone) return <Panel title="Job graph"><Empty>Job erased.</Empty></Panel>;
   if (!graph) return <Panel title="Job graph"><Empty>Loading…</Empty></Panel>;
   graph.tasks.forEach((t) => t.attempts.forEach((a) => colorOf(a.laptop)));
   const j = graph.job, task = graph.tasks.find((t) => t.id === picked);
@@ -199,13 +198,12 @@ function JobView({ id }: { id: string }) {
       meta={<span className="inline-flex items-center gap-2"><Pill status={j.status} />{j.phase}{j.error_code && <span className="text-red-300">{j.error_code}</span>}</span>}>
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {Object.entries(knownColors()).map(([n, c]) => <span key={n} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{n}</span>)}
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-400" />host (scan, merge steps, saving)</span>
-        <span>glowing blue: running · grey: waiting · red: dead · ×N: attempts · scroll to pan, controls to zoom</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-400" />host</span>
       </div>
       <div className="overflow-hidden rounded-xl border border-blue-300/10 bg-black/25"><JobGraph graph={graph} picked={picked} onPick={setPicked} /></div>
-      <h3 className="mb-2 mt-6 flex justify-between text-base font-medium text-blue-50">Where it ran <span className="text-sm font-normal text-muted">one lane per laptop, one bar per attempt</span></h3>
+      <h3 className="mb-2 mt-6 flex justify-between text-base font-medium text-blue-50">Timeline</h3>
       <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/20"><Timeline graph={graph} onPick={setPicked} /></div>
-      {task ? <TaskDetail t={task} graph={graph} /> : <p className="mt-4 text-sm text-muted">Click a task in the graph or the timeline for its attempts.</p>}
+      {task && <TaskDetail t={task} graph={graph} />}
     </Panel>
   );
 }
@@ -244,14 +242,14 @@ function App() {
         <Stat value={live} label={`Laptop workers · ${(s?.nodes || []).length} seen`} tone={live ? "ok" : "idle"} />
         <Stat value={by.queued ?? 0} label={`Queued · oldest ${ago(o?.jobs.oldest_queued_s)}`} />
         <Stat value={by.running ?? 0} label={`Running · oldest ${ago(o?.jobs.oldest_running_s)}`} />
-        <Stat value={by.stalled ?? 0} label="Stalled (need a person)" tone={(by.stalled ?? 0) > 0 ? "warn" : undefined} />
+        <Stat value={by.stalled ?? 0} label="Stalled" tone={(by.stalled ?? 0) > 0 ? "warn" : undefined} />
         <Stat value={o?.jobs.last_24h.completed ?? 0} label={`Done in 24 h · median ${o?.jobs.last_24h.median_minutes ?? "—"} min`} />
         <Stat value={o?.jobs.last_24h.failed ?? 0} label="Failed in 24 h" />
-        <Stat value={waiting} label="Tasks waiting for a laptop" />
+        <Stat value={waiting} label="Tasks waiting" />
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <Panel title="Health" meta={o?.mode === "fog" ? "models run on the laptops" : undefined}>
+        <Panel title="Health">
           <ul className="divide-y divide-white/5">
             {Object.entries(o?.health || {}).filter(([k]) => !hostModelCheck(s!, k)).map(([k, c]) => (
               <li key={k} className="flex items-start justify-between gap-4 py-2.5">
@@ -265,8 +263,8 @@ function App() {
             ))}
           </ul>
         </Panel>
-        <Panel title="Work in progress" meta="tasks not finished">
-          {types.length === 0 ? <Empty>No task is waiting or running.</Empty> : (
+        <Panel title="Work in progress">
+          {types.length === 0 ? <Empty>Idle.</Empty> : (
             <table className="w-full text-sm">
               <thead><tr><th>Task</th><th>Waiting</th><th>Running</th><th>Oldest</th></tr></thead>
               <tbody className="tabular">{types.map((type) => {
@@ -277,13 +275,13 @@ function App() {
             </table>
           )}
         </Panel>
-        <Panel title="Dispatch a CV" meta="to the fleet, like any other"><Dispatch onSent={(id) => { refresh(); pick(id); }} /></Panel>
+        <Panel title="Dispatch a CV"><Dispatch onSent={(id) => { refresh(); pick(id); }} /></Panel>
       </div>
 
-      <div id="graph" className="mt-6 scroll-mt-4">{selected ? <JobView id={selected} /> : <Panel title="Job graph"><Empty>No CV yet. Dispatch one above.</Empty></Panel>}</div>
+      <div id="graph" className="mt-6 scroll-mt-4">{selected ? <JobView id={selected} /> : <Panel title="Job graph"><Empty>No jobs.</Empty></Panel>}</div>
 
       <div className="mt-6"><Panel title="Jobs" meta={`${jobs.length} latest`}>
-        {!jobs.length ? <Empty>No CV yet.</Empty> : (
+        {!jobs.length ? <Empty>No jobs.</Empty> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><th>CV</th><th>Status</th><th>Progress</th><th>Sent</th><th>Took</th><th /></tr></thead>
             <tbody className="tabular">{jobs.map((j) => {
@@ -306,11 +304,11 @@ function App() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_24rem]">
         <Panel title="Laptops" meta={`${live} connected`}>{s ? <Laptops s={s} onChange={refresh} /> : <Empty>Loading…</Empty>}</Panel>
-        <Panel title="Invite a laptop" meta="one per person">{<Invite />}</Panel>
+        <Panel title="Invite">{<Invite />}</Panel>
       </div>
 
-      <div className="mt-6"><Panel title="Scheduler decisions" meta="latest first: who got a task, and the runners-up">
-        {!(s?.decisions || []).length ? <Empty>No task has been handed out yet.</Empty> : (
+      <div className="mt-6"><Panel title="Scheduler decisions">
+        {!(s?.decisions || []).length ? <Empty>None yet.</Empty> : (
           <div className="max-h-[420px] overflow-auto"><table className="w-full text-sm">
             <thead><tr><th>When</th><th>Task</th><th>Chosen</th><th>Score</th><th>Runners-up</th></tr></thead>
             <tbody className="tabular">{[...(s?.decisions || [])].reverse().map((d, i) => {
@@ -319,7 +317,7 @@ function App() {
                 <tr key={i}><td>{clock(d.at * 1000)}</td><td>{d.type}{d.hedge_of && <span className="ml-1"><Pill status="hedge" /></span>}</td>
                   <td className="font-medium" style={{ color: colorOf(d.chosen_name) }}>{d.chosen_name}</td>
                   <td title={`base ${top?.base}`}>{top?.score ?? "-"}<span className="small">expects {dur(top?.expected_ms)}</span></td>
-                  <td className="text-muted">{d.ranked.slice(1).map((r) => `${r.name} ${r.score}`).join(", ") || "none: the only candidate"}</td></tr>
+                  <td className="text-muted">{d.ranked.slice(1).map((r) => `${r.name} ${r.score}`).join(", ") || "—"}</td></tr>
               );
             })}</tbody>
           </table></div>
