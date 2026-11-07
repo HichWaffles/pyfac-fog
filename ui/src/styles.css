@@ -1,0 +1,101 @@
+/* pyfac-12's design system (pyfac/DESIGN.md): dark only, one hue family (blue, sky, cyan), light as glows and
+   1 px highlights, frosted glass over a faint dot matrix, Space Grotesk light for display, Plus Jakarta Sans for the
+   rest. The fonts are bundled (latin only) rather than fetched from Google: the class Wi-Fi may be offline, and the
+   pages' CSP allows no other origin. */
+@font-face {
+  font-family: "Plus Jakarta Sans"; font-style: normal; font-display: swap; font-weight: 200 800;
+  src: url("@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Space Grotesk"; font-style: normal; font-display: swap; font-weight: 300 700;
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --ink: #02040a;     /* page */
+  --deep: #061231;
+  --text: #eff6ff;    /* blue-50 */
+  --muted: rgb(191 219 254 / 0.7);
+  --faint: rgb(191 219 254 / 0.42);
+  --line: rgb(147 197 253 / 0.12);
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #fca5a5;
+  --run: #38bdf8;
+  --idle: rgb(148 163 184);
+}
+
+@layer base {
+  html { background: var(--ink); }
+  body {
+    @apply m-0 min-h-[100dvh] font-sans text-[15px] leading-normal text-blue-50 antialiased;
+    background:
+      radial-gradient(1100px 620px at 82% -12%, rgb(59 130 246 / 0.16), transparent 62%),
+      radial-gradient(900px 520px at -12% 108%, rgb(34 211 238 / 0.07), transparent 60%),
+      linear-gradient(180deg, var(--ink), var(--deep) 140%);
+    background-attachment: fixed;
+  }
+  /* The site-wide overlay: 28 px dots of blue-300, the layer at 5 %. */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.05;
+    background-image: radial-gradient(#93c5fd 1px, transparent 1.2px); background-size: 28px 28px;
+  }
+  #root { position: relative; z-index: 1; }
+  h1, h2, h3 { @apply font-display font-light tracking-tight; }
+  :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
+  th { @apply whitespace-nowrap pb-2 pr-4 text-left text-xs font-normal uppercase tracking-[0.14em] text-blue-200/55; }
+  td { @apply py-3 pr-4 align-top; }
+  tbody { @apply divide-y divide-blue-300/10; }
+  summary { @apply cursor-pointer text-sm text-blue-200/70 transition-colors hover:text-white; }
+  code { @apply font-mono; }
+}
+
+@layer components {
+  /* The glass recipe (PyfacEffects.tsx `glass`), with the card's 1 px top highlight. */
+  .glass {
+    position: relative;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.024));
+    border: 1px solid rgba(147, 197, 253, 0.12);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+  }
+  .glass-card::after {
+    content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(191, 219, 254, 0.7), transparent);
+  }
+  .glass-soft {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.016));
+    border: 1px solid rgba(147, 197, 253, 0.14);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+  }
+  /* Glass button: white text, a white overlay on hover (never a filter: it would switch the blur off). */
+  .btn {
+    @apply glass-soft inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3.5 text-sm font-medium tracking-wide text-white
+           transition-colors duration-200 hover:bg-white/10 disabled:cursor-default disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-blue-300/30 px-5 text-sm font-medium tracking-wide
+           text-white transition duration-200 hover:brightness-110 disabled:cursor-default disabled:opacity-50;
+    background: linear-gradient(180deg, #2563eb, #1e40af);
+    box-shadow: 0 0 28px -10px rgba(59, 130, 246, 0.7);
+  }
+  .btn-danger { @apply btn hover:bg-red-400/10 hover:text-red-100; }
+  .eyebrow { @apply text-xs uppercase tracking-[0.3em] text-cyan-300 sm:text-sm; }
+  .small { @apply block text-xs text-blue-200/65; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .statbar { background: linear-gradient(90deg, #60a5fa, #22d3ee); }
+  .logo-tile { background: linear-gradient(135deg, #60a5fa, #1e3a8a); box-shadow: 0 0 24px -6px rgba(59, 130, 246, 0.6); }
+}
+
+@keyframes march { to { stroke-dashoffset: -18; } }
+.marching { animation: march 1s linear infinite; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+.breathing { animation: breathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .marching, .breathing { animation: none; } }

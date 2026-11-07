@@ -37,6 +37,12 @@ CONFIG = {
     "jobs": Path(os.environ.get("JOBS_FILE", HERE / "run" / "jobs.json")),
     "samples": Path(os.environ.get("SAMPLES_DIR", HERE / "samples")),
     "port": int(os.environ.get("DASHBOARD_PORT", "7900")),
+    # In Docker (host/compose.yml) the class network reaches only PUBLIC_PORT, which answers the join desk alone; the
+    # dashboard's port is published on the laptop's 127.0.0.1 only. Inside a container every client looks remote, so
+    # that split, not the client's address, is what keeps the dashboard to this laptop. Without PUBLIC_PORT (one port,
+    # outside Docker), the dashboard answers 127.0.0.1 only.
+    "public_port": int(os.environ.get("PUBLIC_PORT") or 0),
+    "ui": Path(os.environ.get("UI_DIR", HERE.parent / "ui" / "dist")),     # the built pages (ui/: npm run build)
     "db": os.environ.get("CLASS_DB", ""),        # read-only queries for the orchestrator's view (/admin)
     "invites_only": bool(os.environ.get("INVITES_ONLY")),   # joining only with an invite (host.ps1 invite), no code
 }
@@ -265,8 +271,19 @@ def join_answer(body: dict, client: str) -> tuple[int, dict]:
     return 200, answer
 
 
+def page(name: str) -> str:
+    """A built page (ui/dist/<name>.html: React, one self-contained file)."""
+    try:
+        return (CONFIG["ui"] / f"{name}.html").read_text(encoding="utf-8")
+    except OSError:
+        return (f"<!doctype html><title>PYFAC fog</title><body style='background:#02040a;color:#eff6ff;font-family:sans-serif'>"
+                f"<p>The pages aren't built: {CONFIG['ui']} has no {name}.html (cd ui; npm run build, or use the Docker image).</p>")
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "pyfac-class"
+    trust_all = False          # the dashboard's own port in Docker: published on 127.0.0.1 only
+    join_only = False          # the class network's port in Docker: the join desk and nothing else
 
     def handle(self):
         try:
@@ -280,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
 
     @property
     def local(self) -> bool:
-        return self.client_address[0] in LOCAL
+        return not self.join_only and (self.trust_all or self.client_address[0] in LOCAL)
 
     def send(self, status: int, body: bytes | str | dict, ctype: str = "application/json") -> None:
         if isinstance(body, dict):
@@ -294,7 +311,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         if ctype.startswith("text/html"):
             self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                                        "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+                                                        "script-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; "
+                                                        "frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -312,16 +330,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/join":
-            return self.send(200, (HERE / "join.html").read_text(encoding="utf-8")
-                             .replace("{{HOST}}", CONFIG["host_ip"]), "text/html; charset=utf-8")
+            return self.send(200, page("join").replace("{{HOST}}", CONFIG["host_ip"])
+                             .replace("{{INVITES_ONLY}}", "1" if CONFIG["invites_only"] else ""), "text/html; charset=utf-8")
         if not self.local:
             return self.send(404, {"error": "not found"})
         if url.path == "/":
-            return self.send(200, (HERE / "dashboard.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
+            return self.send(200, page("dashboard"), "text/html; charset=utf-8")
         if url.path == "/api/state":
             return self.send(200, state())
         if url.path == "/admin":
-            return self.send(200, (HERE / "admin.html").read_text(encoding="utf-8"), "text/html; charset=utf-8")
+            return self.send(200, page("admin"), "text/html; charset=utf-8")
         if url.path == "/api/admin/state":
             return self.send(200, admin_state())
         m = re.fullmatch(r"/api/admin/jobs/([0-9a-f-]{36})/graph", url.path)
@@ -381,9 +399,16 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     if not CONFIG["code"]:
         CONFIG["code"] = f"{secrets.randbelow(10000):04d}"
-    server = ThreadingHTTPServer(("0.0.0.0", CONFIG["port"]), Handler)
-    print(f"dashboard http://127.0.0.1:{CONFIG['port']}  join desk http://{CONFIG['host_ip']}:{CONFIG['port']}  "
-          f"code {CONFIG['code']}", flush=True)
+    if CONFIG["public_port"]:
+        public = ThreadingHTTPServer(("0.0.0.0", CONFIG["public_port"]), type("JoinDesk", (Handler,), {"join_only": True}))
+        threading.Thread(target=public.serve_forever, daemon=True).start()
+        server = ThreadingHTTPServer(("0.0.0.0", CONFIG["port"]), type("Dashboard", (Handler,), {"trust_all": True}))
+        desk = CONFIG["public_port"]
+    else:
+        server = ThreadingHTTPServer(("0.0.0.0", CONFIG["port"]), Handler)
+        desk = CONFIG["port"]
+    print(f"dashboard on port {CONFIG['port']}  join desk http://{CONFIG['host_ip']}:{desk}  "
+          f"{'invites only' if CONFIG['invites_only'] else 'code ' + CONFIG['code']}", flush=True)
     server.serve_forever()
 
 
