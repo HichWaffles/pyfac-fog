@@ -12,6 +12,11 @@
   .\host\host.ps1 logs       the orchestrator's log (Ctrl+C to stop following)
   .\host\host.ps1 stop       stops the orchestrator and the dashboard (-All: Postgres and ClamAV too)
   .\host\host.ps1 pack       rebuilds only the classmates' kit
+  .\host\host.ps1 invite -Name ali   one friend's invite (hostun\invitesli): their one-time tokens (the host keeps
+                             only their hashes; valid 24 h) and the host's certificate, to hand over yourself (USB,
+                             AirDrop, in person). Nothing secret crosses the Wi-Fi: joining then runs over TLS checked
+                             against that certificate.
+  .\host\host.ps1 start -InvitesOnly   turns joining by class code off (kept until start -AllowCode)
 
   The orchestrator runs from this repo: extractor\ (a snapshot of pyfac-12's resume_extractor, or PYFAC_EXTRACTOR)
   in .venv (made by `setup`), with the extractor's dev Postgres and ClamAV (ports 15432 and 13310: see host\compose.host.yml), in a database of its own: pyfac_class. Never the dev database, which
@@ -27,9 +32,12 @@
   A new class code (the old one stops working for joining; laptops already in stay in).
 #>
 param(
-  [ValidateSet("setup", "prepare", "firewall", "start", "status", "logs", "stop", "pack")] [string] $Command = "status",
+  [ValidateSet("setup", "prepare", "firewall", "start", "status", "logs", "stop", "pack", "invite")] [string] $Command = "status",
   [string] $HostIp = "",
   [switch] $NewCode,
+  [string] $Name = "",
+  [switch] $InvitesOnly,
+  [switch] $AllowCode,
   [switch] $All,
   [string] $OllamaUrl = ""
 )
@@ -332,7 +340,9 @@ switch ($Command) {
     }
 
     Step "Starting the dashboard"
+    if ($InvitesOnly -or $AllowCode) { $s.INVITES_ONLY = $(if ($InvitesOnly) { "1" } else { "" }); Save-HostEnv $s }
     $env:API_URL = "http://127.0.0.1:$ApiPort"; $env:API_KEY = $s.API_KEY; $env:CLASS_CODE = $s.CLASS_CODE
+    $env:INVITES_ONLY = $s.INVITES_ONLY
     $env:HOST_IP = $ip; $env:TLS_NAME = $TlsName; $env:CA_PATH = Join-Path $Run "data\pki\ca.crt"
     $env:JOBS_FILE = Join-Path $Run "jobs.json"; $env:SAMPLES_DIR = Join-Path $Here "samples"; $env:DASHBOARD_PORT = "$DashPort"; $env:CLASS_DB = $ClassDb
     $null = Start-Named "dashboard" @((Join-Path $Here "server.py"))
@@ -341,9 +351,14 @@ switch ($Command) {
     if (-not (Pid-Of "dashboard")) { Get-Content (Join-Path $Run "logs\dashboard.log") -Tail 20; Fail "The dashboard didn't start." }
 
     Write-Host "`nThe class fog is up." -ForegroundColor Green
+    if ($s.INVITES_ONLY) {
+      Write-Host "  Joining by invite only (the class code is off). For each friend: .\host\host.ps1 invite -Name <name>"
+    } else {
     Write-Host "  Code $($s.CLASS_CODE)   laptops join with:"
     Write-Host "    .\join.ps1 -Class $ip -Code $($s.CLASS_CODE) -Name <name>"
     Write-Host "    ./join.sh --class $ip --code $($s.CLASS_CODE) --name <name>"
+    Write-Host "  (Or invites only, nothing secret over the Wi-Fi: start -InvitesOnly, then invite -Name <name>)"
+    }
     Write-Host "  Dashboard http://127.0.0.1:$DashPort (put it on the projector)"
     Write-Host "  Orchestrator view http://127.0.0.1:$DashPort/admin (jobs as graphs, laptops, queue, decisions)"
     Start-Process "http://127.0.0.1:$DashPort"
@@ -375,6 +390,45 @@ switch ($Command) {
     Stop-Named "dashboard"; Stop-Named "orchestrator"
     if ($All) { Loud { docker compose @Compose stop postgres clamav } }
     Write-Host "Stopped. Laptops keep retrying; they reconnect by themselves at the next start."
+  }
+
+  "invite" {
+    if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,40}$') { Fail "-Name: letters, digits and dashes only (e.g. ali)." }
+    if (-not (Pid-Of "orchestrator")) { Fail "The orchestrator isn't running: .\host\host.ps1 start first." }
+    $ca = Join-Path $Run "data\pki\ca.crt"
+    if (-not (Test-Path $ca)) { Fail "No certificate yet at $ca (start the host once)." }
+    $s = Read-HostEnv
+    $ip = Lan-Ip
+    # One token per worker: the friend's join runs the ones their laptop can (an unused one just expires).
+    $tokens = @{}
+    foreach ($role in "llm", "embed") {
+      $r = Invoke-RestMethod -TimeoutSec 10 -Method Post -Headers @{ Authorization = "Bearer $($s.API_KEY)" } `
+        -Uri "http://127.0.0.1:$ApiPort/admin/enrollment-tokens" `
+        -Body @{ display_name = "$Name-$role"; trust_tier = "trusted"; region = "class"; ttl_s = "86400" }
+      $tokens[$role] = $r.token
+    }
+    $dir = Join-Path $Run "invites\$Name"
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Copy-Item -Force $ca (Join-Path $dir "ca.crt")
+    $text = @"
+PYFAC fog: $Name's invite (made $(Get-Date -Format "yyyy-MM-dd HH:mm"), valid 24 hours, works once).
+Keep it to yourself: whoever has it can join as you. Delete it after joining.
+
+1. Copy ca.crt from this folder into your pyfac-fog folder (the kit).
+2. Docker Desktop running, same Wi-Fi as the host. From the pyfac-fog folder:
+
+Windows (PowerShell):
+  powershell -ExecutionPolicy Bypass -File .\join.ps1 -Orchestrator $ip -TlsName $TlsName -Name $Name -Ca .\ca.crt -LlmToken $($tokens.llm) -EmbedToken $($tokens.embed)
+
+macOS, Linux:
+  ./join.sh --orchestrator $ip --tls-name $TlsName --name $Name --ca ./ca.crt --llm-token $($tokens.llm) --embed-token $($tokens.embed)
+
+If the host's address changes (another Wi-Fi), rerun the same command with the new address after -Orchestrator:
+your laptop keeps its identity, the tokens are then ignored.
+"@
+    [System.IO.File]::WriteAllText((Join-Path $dir "JOIN.txt"), $text)
+    Write-Host "Invite for $Name in $dir (JOIN.txt and ca.crt). Hand it over yourself; it works once, for 24 hours." -ForegroundColor Green
+    Write-Host "    It names this laptop's address, $ip. If that changes, $Name reruns the command with the new one."
   }
 
   "pack" {

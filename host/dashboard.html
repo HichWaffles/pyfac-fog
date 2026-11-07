@@ -199,9 +199,17 @@ async function load() {
   busy = true;
   try {
     const s = await (await fetch("/api/state", { cache: "no-store" })).json();
-    document.getElementById("code").textContent = s.code;
-    document.getElementById("cmd-ps").textContent = `.\\join.ps1 -Class ${s.host_ip} -Code ${s.code} -Name <you>`;
-    document.getElementById("cmd-sh").textContent = `./join.sh --class ${s.host_ip} --code ${s.code} --name <you>`;
+    if (s.invites_only) {
+      document.querySelector(".join .label").textContent = "Joining";
+      document.getElementById("code").textContent = "By invite";
+      document.getElementById("code").style.fontSize = "28px";
+      document.getElementById("cmd-ps").textContent = "Each laptop joins with the invite the host handed over:";
+      document.getElementById("cmd-sh").textContent = "the command in its JOIN.txt, with its ca.crt.";
+    } else {
+      document.getElementById("code").textContent = s.code;
+      document.getElementById("cmd-ps").textContent = `.\\join.ps1 -Class ${s.host_ip} -Code ${s.code} -Name <you>`;
+      document.getElementById("cmd-sh").textContent = `./join.sh --class ${s.host_ip} --code ${s.code} --name <you>`;
+    }
     document.getElementById("banner").innerHTML = s.error ? `<div class="banner">${esc(s.error)}. Is it running? (host.ps1 status)</div>` : "";
     renderLaptops(s.nodes || []);
     const jobs = s.jobs || [];

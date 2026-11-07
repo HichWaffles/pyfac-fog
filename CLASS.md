@@ -50,6 +50,21 @@ sample), and each step shows which laptop did it.
 .\host\host.ps1 stop       # -All also stops Postgres and ClamAV
 ```
 
+### Joining by invite (nothing secret over the Wi-Fi)
+
+The class code travels in the clear, and anyone who sees the screen can use it. For a run with people you know, hand
+each one an invite instead:
+
+```powershell
+.\host\host.ps1 start -InvitesOnly      # the class code stops working (kept until start -AllowCode)
+.\host\host.ps1 invite -Name ali        # host\run\invites\ali: JOIN.txt and ca.crt
+```
+
+Give the folder to that person yourself (USB stick, AirDrop, in person). It holds their one-time tokens, valid
+24 hours (the host keeps only their hashes), and the host's certificate. They copy `ca.crt` into their kit folder and run
+the command in `JOIN.txt`. Joining then runs over TLS checked against that certificate, so a laptop on the same Wi-Fi
+can neither join nor pose as the host. Their laptop makes its own key, which never leaves it.
+
 ## When something goes wrong
 
 | What you see | Why, and what to do |

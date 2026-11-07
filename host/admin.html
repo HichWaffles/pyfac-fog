@@ -285,7 +285,7 @@ async function load() {
   try {
     const s = await (await fetch("/api/admin/state", { cache: "no-store" })).json();
     lastState = s;
-    $("code").textContent = s.code || "-";
+    $("code").textContent = s.invites_only ? "off (invites only)" : s.code || "-";
     $("banner").innerHTML = (s.errors || []).length ? `<div class="banner">${esc(s.errors.join(" · "))}</div>` : "";
     for (const n of s.nodes || []) colorOf(n.name);
     tiles(s); health(s); nodesTable(s); queueTable(s); decisionsTable(s); jobsTable(s);

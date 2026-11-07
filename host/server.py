@@ -38,6 +38,7 @@ CONFIG = {
     "samples": Path(os.environ.get("SAMPLES_DIR", HERE / "samples")),
     "port": int(os.environ.get("DASHBOARD_PORT", "7900")),
     "db": os.environ.get("CLASS_DB", ""),        # read-only queries for the orchestrator's view (/admin)
+    "invites_only": bool(os.environ.get("INVITES_ONLY")),   # joining only with an invite (host.ps1 invite), no code
 }
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
@@ -78,7 +79,8 @@ def enroll_token(display_name: str) -> str:
 
 def state() -> dict:
     """Everything the dashboard shows, in one call."""
-    out: dict = {"code": CONFIG["code"], "host_ip": CONFIG["host_ip"], "port": CONFIG["port"],
+    out: dict = {"code": "" if CONFIG["invites_only"] else CONFIG["code"], "invites_only": CONFIG["invites_only"],
+                 "host_ip": CONFIG["host_ip"], "port": CONFIG["port"],
                  "nodes": [], "jobs": [], "orchestrator": None}
     try:
         out["orchestrator"] = api("GET", "/readyz").json()
@@ -200,7 +202,8 @@ def admin_state() -> dict:
         d["chosen_name"] = names.get(d.get("chosen"), (d.get("chosen") or "")[:8])
         for r in d.get("ranked", []):
             r["name"] = names.get(r.get("node"), (r.get("node") or "")[:8])
-    out["code"], out["host_ip"] = CONFIG["code"], CONFIG["host_ip"]
+    out["code"], out["host_ip"] = ("" if CONFIG["invites_only"] else CONFIG["code"]), CONFIG["host_ip"]
+    out["invites_only"] = CONFIG["invites_only"]
     return out
 
 
@@ -233,6 +236,8 @@ def submit(filename: str, data: bytes) -> dict:
 
 
 def join_answer(body: dict, client: str) -> tuple[int, dict]:
+    if CONFIG["invites_only"]:
+        return 403, {"error": "this class joins by invite only: ask the host for yours"}
     now = time.time()
     with _lock:
         recent = [t for t in _failures.get(client, []) if now - t < 60]
