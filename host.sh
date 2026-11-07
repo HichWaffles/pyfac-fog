@@ -73,7 +73,7 @@ case "$CMD" in
       sleep 5
     done
     [ -n "$(state)" ] || fail "Not ready after 25 minutes: ./host.sh status, ./host.sh logs."
-    printf '\n\033[32mThe class fog is up.\033[0m\n'
+    printf '\n\033[32mThe fog is up.\033[0m\n'
     if [ -n "$ONLY_VAL" ]; then echo "  Joining by invite: ./host.sh invite <name> for each friend, then hand them the file."
     else echo "  Class code $CODE: ./join.sh --class $IP --code $CODE --name <name>"; fi
     echo "  The kit for friends' laptops: http://$IP:${DESK_PORT:-7900}/kit.zip (no secrets in it)"

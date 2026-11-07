@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Runs the class fog on this laptop, all in Docker: one command.
+  Runs the fog's host on this laptop, all in Docker: one command.
 
 .DESCRIPTION
   .\host.ps1                     start (or restart) everything, then open the dashboard. The first time: builds the
@@ -9,7 +9,7 @@
                                  person). Ali runs: .\join.ps1 -Invite .\ali.invite. Works once, for 24 hours.
   .\host.ps1 status              what runs, the laptops
   .\host.ps1 logs                the orchestrator's and dashboard's logs (Ctrl+C to stop following)
-  .\host.ps1 stop                stops everything; the class database and the laptops' identities are kept
+  .\host.ps1 stop                stops everything; the database and the laptops' identities are kept
 
   Joining is by invite only unless you start with -AllowCode: then the dashboard shows a 4-digit class code that
   anyone who sees the screen can use (-InvitesOnly turns it off again; -NewCode changes it).
@@ -61,7 +61,7 @@ function Read-Env {
   return $v
 }
 function Save-Env($v) {
-  $text = "# Made by host.ps1: this laptop's class secrets and address. Never share or commit.`n" +
+  $text = "# Made by host.ps1: this host's secrets and address. Never share or commit.`n" +
           (($v.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`n") + "`n"
   [System.IO.File]::WriteAllText($EnvFile, $text)
 }
@@ -127,7 +127,7 @@ switch ($Command) {
     }
     if (-not $s) { Fail "Not ready after 25 minutes. .\host.ps1 status and .\host.ps1 logs say why." }
 
-    Write-Host "`nThe class fog is up." -ForegroundColor Green
+    Write-Host "`nThe fog is up." -ForegroundColor Green
     if ($v.INVITES_ONLY) {
       Write-Host "  Joining by invite: .\host.ps1 invite -Name <name> for each friend, then hand them the file."
     } else {
