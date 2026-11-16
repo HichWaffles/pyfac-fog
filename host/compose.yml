@@ -105,8 +105,12 @@ services:
       INBOX_BACKEND: none
       SKILL_LINKS_AUTO_RUN: "false"
       LLM_QUANTIZATIONS: Q4_K_M,Q8_0
+    # The fog's planner over the extractor's: merge on the host, cleanup beside skill linking (pyfac_fog/planner.py).
+    entrypoint: ["python", "/fog/planner.py"]
+    command: []
     volumes:
       - orchestrator:/data                   # the PKI (the class CA: back it up, never share ca.key) and the CV files
+      - ../pyfac_fog/planner.py:/fog/planner.py:ro
     ports:
       - "${SESSION_PORT:-8443}:8443"         # laptops' sessions (mutual TLS)
       - "${ENROLL_PORT:-8444}:8444"          # enrollment (TLS, a one-time token)

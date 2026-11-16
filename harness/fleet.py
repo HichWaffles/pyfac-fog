@@ -40,6 +40,7 @@ from tests.test_orchestrator_flow import FakeEmbedder, FakeLLM, submit  # noqa: 
 
 from pyfac_fog.agent import FogAgent, fog_parser  # noqa: E402
 from pyfac_fog.control import serve  # noqa: E402
+from pyfac_fog import planner  # noqa: E402
 
 PG = os.environ.get("HARNESS_PG", "postgresql://resume:resume@127.0.0.1:55432")
 DB = os.environ.get("HARNESS_DB", "pyfac_fog_harness")
@@ -96,8 +97,10 @@ class Running:
 
 
 class Fleet:
-    def __init__(self, workdir: Path):
+    def __init__(self, workdir: Path, *, fog_planner: bool | None = None):
         self.dir = workdir
+        # The fog's planner (pyfac_fog/planner.py), as the host runs it; FOG_PLANNER=off for the extractor's own.
+        self.fog_planner = (os.environ.get("FOG_PLANNER", "on") != "off") if fog_planner is None else fog_planner
         self.pool = None
         self.app: App | None = None
         self.servers: list = []
@@ -144,6 +147,7 @@ class Fleet:
             embedder=None,
             pki=PKI(settings.pki_dir, "localhost"),
         )
+        planner.install() if self.fog_planner else planner.uninstall()
         await self.app.start()
         self.servers = await start_grpc(self.app)
         self.t0 = time.time()
