@@ -2,3 +2,6 @@
 *.ps1 text eol=crlf
 *.pdf binary
 *.zip binary
+# The fog's patches and the copies they apply to stay LF in every checkout (tools/sync_apps.py writes LF)
+fog-patches/** text eol=lf
+apps/** text=auto eol=lf
