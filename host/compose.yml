@@ -93,6 +93,9 @@ services:
     environment:
       <<: *orchestrator-env
       MODE: fog
+      # pyfac-12 is closing the laptop path for its own deployment (no laptops there): fog mode then needs this.
+      # Ignored by extractor snapshots from before that change.
+      NODES_ENABLED: "true"
       LOCAL_ALLOWED_IN_FOG: "false"          # this laptop runs no model: real work only on the laptops
       PUBLIC_HOST: pyfac-class               # the certificate name; laptops reach it by address, TLS_SERVER_NAME=this
       API_KEY: ${API_KEY:?run host.ps1}
