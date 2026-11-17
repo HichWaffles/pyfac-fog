@@ -39,14 +39,16 @@ def copy(src_root: Path, app: str) -> tuple[Path, int, str, list[str]]:
                 shutil.rmtree(item) if item.is_dir() else item.unlink()
     for f, content in files.items():
         (dest / f).parent.mkdir(parents=True, exist_ok=True)
-        (dest / f).write_bytes(content)
+        # Text with LF line ends, whatever pyfac-12 committed (some of its files have CRLF): the fog's patches are LF,
+        # so a copy and its patches always line up.
+        (dest / f).write_bytes(content if bytes([0]) in content else content.replace(bytes([13, 10]), bytes([10])))
     return dest, len(files), commit, dirty
 
 
 def patch(app: str) -> list[str]:
     applied = []
     for p in sorted((FOG / "fog-patches" / app).glob("*.patch")):
-        r = subprocess.run(["git", "apply", "--whitespace=nowarn", f"--directory=apps/{app}", str(p)],
+        r = subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", f"--directory=apps/{app}", str(p)],
                            cwd=FOG, capture_output=True, text=True)
         if r.returncode:
             sys.exit(f"{p.name} doesn't apply to {app} any more (pyfac-12 changed it):\n{r.stderr}\n"

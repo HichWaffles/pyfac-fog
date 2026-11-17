@@ -7,6 +7,9 @@
                                  images, ClamAV downloads its signatures (5 to 10 minutes), the skill index is built.
   .\host.ps1 invite -Name ali    ali's invite, host\invites\ali.invite: hand it over yourself (USB, AirDrop, in
                                  person). Ali runs: .\join.ps1 -Invite .\ali.invite. Works once, for 24 hours.
+  .\host.ps1 account -Name ali   an account for the admin app and the recruiting site (username and password):
+                                 its password is shown once. -Action reset | disable | enable | remove; -Action list.
+                                 The first start makes the owner, "admin" (admin@fog.local), and shows its password.
   .\host.ps1 status              what runs, the laptops
   .\host.ps1 logs                the orchestrator's and dashboard's logs (Ctrl+C to stop following)
   .\host.ps1 stop                stops everything; the database and the laptops' identities are kept
@@ -24,7 +27,8 @@
   The address laptops use. Default: the address of the network adapter with the default route.
 #>
 param(
-  [ValidateSet("start", "invite", "status", "logs", "stop")] [string] $Command = "start",
+  [ValidateSet("start", "invite", "account", "status", "logs", "stop")] [string] $Command = "start",
+  [ValidateSet("add", "reset", "disable", "enable", "remove", "list")] [string] $Action = "add",
   [string] $Name = "",
   [string] $HostIp = "",
   [switch] $AllowCode,
@@ -104,6 +108,7 @@ switch ($Command) {
     $v = Read-Env
     if (-not $v.POSTGRES_PASSWORD) { $v.POSTGRES_PASSWORD = Random-Key 18 }
     if (-not $v.API_KEY) { $v.API_KEY = Random-Key 32 }
+    if (-not $v.FOG_AUTH_SECRET) { $v.FOG_AUTH_SECRET = Random-Key 32 }   # the apps' sign-in check (accounts)
     if (-not $v.DATA_ENCRYPTION_KEY) { $v.DATA_ENCRYPTION_KEY = Random-Key 32 }
     if (-not $v.CLASS_CODE -or $NewCode) { $v.CLASS_CODE = "{0:D4}" -f (Get-Random -Minimum 0 -Maximum 10000) }
     if (-not $v.Contains("INVITES_ONLY")) { $v.INVITES_ONLY = "1" }
@@ -140,6 +145,9 @@ switch ($Command) {
     if (-not $s) { Fail "Not ready after 25 minutes. .\host.ps1 status and .\host.ps1 logs say why." }
 
     Write-Host "`nThe fog is up." -ForegroundColor Green
+    # The owner's account, made once (the admin app lets admin@fog.local in from the start: ADMIN_BOOTSTRAP_EMAILS).
+    $owner = Native { docker @Compose exec -T dashboard python -m pyfac_fog.accounts ensure-owner admin }
+    if ($owner) { Write-Host "  $owner" -ForegroundColor Yellow; Write-Host "  Note it now: it isn't shown again (.\host.ps1 account -Action reset -Name admin for a new one)." }
     if ($v.INVITES_ONLY) {
       Write-Host "  Joining by invite: .\host.ps1 invite -Name <name> for each friend, then hand them the file."
     } else {
@@ -164,6 +172,19 @@ switch ($Command) {
     Write-Host "  Hand it over yourself; it works once, for 24 hours. $Name runs, in the kit's folder:"
     Write-Host "    powershell -ExecutionPolicy Bypass -File .\join.ps1 -Invite .\$Name.invite"
     Write-Host "    ./join.sh --invite ./$Name.invite          (macOS, Linux)"
+  }
+
+  "account" {
+    if ($Action -ne "list" -and $Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$') {
+      Fail "-Name: 2 to 40 letters, digits, '.', '_' or '-' (e.g. ali)."
+    }
+    if (-not (State)) { Fail "The host isn't running: .\host.ps1 first." }
+    $argv = @("-m", "pyfac_fog.accounts", $Action); if ($Action -ne "list") { $argv += $Name.ToLower() }
+    Loud { docker @Compose exec -T dashboard python @argv }
+    if ($Action -eq "add" -and $LASTEXITCODE -eq 0) {
+      Write-Host "  Give it to them yourself. It opens nothing on its own: make $($Name.ToLower())@fog.local an admin (admin app,"
+      Write-Host "  Admins) or a sponsor's recruiter (admin app, Recruiting)."
+    }
   }
 
   "status" {

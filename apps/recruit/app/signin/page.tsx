@@ -1,3 +1,4 @@
+import { AuthError, CredentialsSignin } from "next-auth";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/lib/auth";
 import { me } from "@/lib/retrieval";
@@ -10,9 +11,23 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   const email = session?.user?.email?.toLowerCase();
   if (email && (await me(email).catch(() => null))) redirect("/");
 
-  async function google() {
+  async function login(formData: FormData) {
     "use server";
-    await signIn("google", { redirectTo: "/" });
+    try {
+      await signIn("credentials", {
+        username: String(formData.get("username") ?? ""),
+        password: String(formData.get("password") ?? ""),
+        redirectTo: "/",
+      });
+    } catch (err) {
+      // A successful sign-in redirects by throwing too: only Auth.js's own errors become a message here.
+      if (err instanceof AuthError) {
+        const reason = err.type === "AccessDenied" ? "AccessDenied"
+          : err instanceof CredentialsSignin && err.code === "locked" ? "Locked" : "CredentialsSignin";
+        redirect(`/signin?error=${reason}`);
+      }
+      throw err;
+    }
   }
 
   return (
@@ -24,24 +39,29 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           <span className="caption">Talent</span>
         </div>
         <h1 className="display mt-8 text-3xl font-semibold leading-tight text-ink">Meet the students who shared their resume with you.</h1>
-        <p className="mt-3 leading-relaxed text-ink-2">Sign in with the Google account the PYFAC team registered for your company.</p>
+        <p className="mt-3 leading-relaxed text-ink-2">Sign in with the username and password the PYFAC team gave you.</p>
         {error && (
           <p className="mt-5 rounded-xl border border-[var(--rule-strong)] bg-accent-soft/60 px-4 py-3 text-[0.9375rem] text-ink" role="alert">
             {error === "AccessDenied"
-              ? "This Google account has no access. Ask your PYFAC contact to add it."
-              : "Sign-in did not complete. Try again."}
+              ? "This account has no access. Ask your PYFAC contact to add it."
+              : error === "Locked" ? "Too many wrong passwords. Wait a few minutes, then try again."
+              : error === "CredentialsSignin" ? "Wrong username or password." : "Sign-in did not complete. Try again."}
           </p>
         )}
-        <form action={google} className="mt-8">
-          <button className="glass inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-xl text-base font-semibold text-ink transition-transform duration-300 hover:-translate-y-px"
+        <form action={login} className="mt-8 space-y-4">
+          <label className="block text-[0.9375rem] text-ink-2">
+            Username
+            <input name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40}
+              className="glass mt-1.5 h-12 w-full rounded-xl px-4 text-base text-ink outline-none" />
+          </label>
+          <label className="block text-[0.9375rem] text-ink-2">
+            Password
+            <input name="password" type="password" required autoComplete="current-password" maxLength={256}
+              className="glass mt-1.5 h-12 w-full rounded-xl px-4 text-base text-ink outline-none" />
+          </label>
+          <button className="glass inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-xl text-base font-semibold text-ink transition-transform duration-300 hover:-translate-y-px"
             type="submit">
-            <svg aria-hidden height="18" viewBox="0 0 24 24" width="18">
-              <path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" />
-              <path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" />
-              <path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14z" fill="#FBBC05" />
-              <path d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 6 12 6z" fill="#EA4335" />
-            </svg>
-            Continue with Google
+            Sign in
           </button>
         </form>
       </div>

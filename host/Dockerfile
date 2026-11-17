@@ -18,11 +18,12 @@ RUN pip install --no-cache-dir httpx==0.28.1 asyncpg==0.32.0 \
  && useradd --uid 10001 --create-home dashboard && mkdir -p /data && chown dashboard /data
 WORKDIR /app
 COPY host/server.py host/server.py
+COPY pyfac_fog/__init__.py pyfac_fog/accounts.py pyfac_fog/
 COPY host/samples host/samples
 COPY --from=ui /ui/dist ui
 COPY --from=kit /kit /app/kit
 USER dashboard
-ENV PYTHONUNBUFFERED=1 UI_DIR=/app/ui SAMPLES_DIR=/app/host/samples KIT=/app/kit/pyfac-fog-class.zip \
+ENV PYTHONUNBUFFERED=1 PYTHONPATH=/app UI_DIR=/app/ui SAMPLES_DIR=/app/host/samples KIT=/app/kit/pyfac-fog-class.zip \
     JOBS_FILE=/data/jobs.json CA_PATH=/orchestrator/pki/ca.crt PUBLIC_PORT=7900 DASHBOARD_PORT=7999
 EXPOSE 7900 7999
 HEALTHCHECK --interval=10s --timeout=4s --start-period=10s \

@@ -9,7 +9,10 @@ On the class network: POST /api/join, which classmates' join.ps1 / join.sh call 
 with what joining needs (the orchestrator's address, its certificate name and CA, one enrollment token per worker),
 so a laptop joins with one short command. GET /join explains that command to anyone who opens it in a browser.
 
-The orchestrator's API stays on 127.0.0.1 with its key; this server is the only thing that calls it."""
+The orchestrator's API stays on 127.0.0.1 with its key; this server is the only thing that calls it.
+
+For the fog's admin app and recruiting site (apps/), on the dashboard's port only (never the class network's): POST
+/internal/auth/verify, their sign-in by username and password (pyfac_fog/accounts.py), with FOG_AUTH_SECRET."""
 from __future__ import annotations
 
 import hmac
@@ -47,6 +50,7 @@ CONFIG = {
     "kit": Path(os.environ.get("KIT", HERE / "run" / "kit" / "pyfac-fog-class.zip")),   # laptop side, no secrets     # the built pages (ui/: npm run build)
     "db": os.environ.get("CLASS_DB", ""),        # read-only queries for the orchestrator's view (/admin)
     "invites_only": bool(os.environ.get("INVITES_ONLY")),   # joining only with an invite (host.ps1 invite), no code
+    "auth_secret": os.environ.get("FOG_AUTH_SECRET", ""),   # what the apps send to check a sign-in; empty: no sign-in
 }
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
@@ -54,6 +58,32 @@ MAX_UPLOAD = 8 * 1024 * 1024
 
 _lock = threading.Lock()
 _failures: dict[str, list[float]] = {}           # wrong class codes per address, for a small rate limit
+_throttle = None                                 # wrong passwords (pyfac_fog.accounts.Throttle), made on first use
+
+
+def auth_verify(body: dict, secret: str) -> tuple[int, dict]:
+    """A sign-in to the admin app or the recruiting site: the account's identity, or why not. Only for the apps
+    (FOG_AUTH_SECRET); `client` is the browser's address as the app saw it, for the throttle."""
+    global _throttle
+    from pyfac_fog import accounts
+    if not CONFIG["auth_secret"] or not hmac.compare_digest(secret.encode(), CONFIG["auth_secret"].encode()):
+        return 403, {"error": "forbidden"}
+    if not CONFIG["db"]:
+        return 503, {"error": "no database"}
+    with _lock:
+        _throttle = _throttle or accounts.Throttle()
+    username = accounts.normalize(str(body.get("username", "")))[:64]
+    client = str(body.get("client", "")).strip()[:64]      # empty: the app didn't see the browser's address
+    wait = _throttle.retry_after(username, client)
+    if wait > 0:
+        return 429, {"error": "too many attempts", "retry_after_s": int(wait) + 1}
+    import asyncio
+    found = asyncio.run(accounts.verify(CONFIG["db"], username, str(body.get("password", ""))[:256]))
+    if not found:
+        _throttle.failed(username, client)
+        return 401, {"error": "wrong username or password"}
+    _throttle.succeeded(username)
+    return 200, found
 
 
 # One client for every call: a new one each time costs seconds on Windows (TLS setup and the proxy lookup), and the
@@ -383,6 +413,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlparse(self.path)
+        if url.path == "/internal/auth/verify" and not self.join_only:
+            try:
+                body = json.loads(self.body(4096) or b"{}")
+            except ValueError:
+                return self.send(400, {"error": "bad request"})
+            return self.send(*auth_verify(body, self.headers.get("X-Fog-Auth-Secret", "")))
         if url.path == "/api/join":
             try:
                 body = json.loads(self.body(4096) or b"{}")

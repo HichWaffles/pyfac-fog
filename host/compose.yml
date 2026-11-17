@@ -131,6 +131,8 @@ services:
       API_URL: http://orchestrator:8080
       API_KEY: ${API_KEY:?run host.ps1}
       CLASS_DB: postgresql://resume:${POSTGRES_PASSWORD:?run host.ps1}@postgres:5432/pyfac_class
+      # The apps' sign-in check (POST /internal/auth/verify, pyfac_fog/accounts.py); empty: nobody can sign in.
+      FOG_AUTH_SECRET: ${FOG_AUTH_SECRET:-}
       CLASS_CODE: ${CLASS_CODE:-}
       INVITES_ONLY: ${INVITES_ONLY:-}
       HOST_IP: ${HOST_IP:?run host.ps1}
