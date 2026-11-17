@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta-sans);
+  --font-display: var(--font-space-grotesk);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+}
+
+/* The PYFAC site's blue glass, in daylight: the same glass recipe (white-tinted gradient, blue hairline, backdrop blur)
+   over a pale blue page with a soft aurora and a faint tech grid. Navy text; one royal blue accent for what acts or
+   matches (the main buttons, a matched skill, a chosen filter, focus). Light only: recruiters read it at a desk. */
+:root {
+  color-scheme: light;
+  --page: #edf3fd;
+  --paper: #ffffff;
+  --ink: #0b1a33;          /* 15:1 on the page */
+  --ink-2: #33476b;        /* 8.6:1 */
+  --ink-3: #56688a;        /* 5.4:1 */
+  --rule: rgb(37 99 235 / 0.13);
+  --rule-strong: rgb(37 99 235 / 0.28);
+  --accent: #1d4ed8;       /* 6.3:1 */
+  --accent-hover: #2b5ee6;
+  --accent-soft: #dce8ff;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  background-color: var(--page);
+  background-image:
+    radial-gradient(1100px 560px at 92% -12%, rgb(96 165 250 / 0.28), transparent 62%),
+    radial-gradient(900px 520px at -8% 108%, rgb(129 140 248 / 0.16), transparent 60%),
+    radial-gradient(700px 420px at 40% 40%, rgb(255 255 255 / 0.55), transparent 70%);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-jakarta-sans), ui-sans-serif, sans-serif;
+  min-height: 100dvh;
+}
+
+/* The tech grid: hairlines every 48px, fading out from the top. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(37 99 235 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(37 99 235 / 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent 70%);
+}
+
+.display {
+  font-family: var(--font-space-grotesk), ui-sans-serif, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.num {
+  font-family: var(--font-space-grotesk), ui-sans-serif, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small caps labels, the site's cyan caps meta in daylight blue. Never under 12px. */
+.caption {
+  font-family: var(--font-space-grotesk), ui-sans-serif, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* The site's glass panel (pyfac/components/pyfac/PyfacEffects.tsx `glass`), light. */
+.glass {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.55));
+  border: 1px solid rgb(59 130 246 / 0.16);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 22px 44px -26px rgb(30 64 175 / 0.28);
+}
+.glass-quiet {
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.35));
+  border: 1px solid rgb(59 130 246 / 0.12);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--accent-soft);
+  }
+}
+
+/* One orchestrated entrance: the header, then the rows one after another. Transform and opacity only. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.rise {
+  animation: rise 480ms var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: none; }
+}
+
+/* A result row: a blue wash and the name's underline drawing in on hover or focus. */
+.row-link {
+  transition: background-color 450ms var(--ease);
+}
+.row-link:hover,
+.row-link:focus-visible,
+.row-link:has(a:focus-visible) {
+  background-color: rgb(59 130 246 / 0.06);
+}
+.row-link .row-name {
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 100% / 0 1.5px;
+  transition: background-size 450ms var(--ease);
+}
+.row-link:hover .row-name,
+.row-link:focus-visible .row-name,
+.row-link:has(a:focus-visible) .row-name {
+  background-size: 100% 1.5px;
+}
+.row-link .row-go {
+  transition: transform 450ms var(--ease), opacity 450ms var(--ease);
+  opacity: 0.35;
+}
+.row-link:hover .row-go,
+.row-link:focus-visible .row-go,
+.row-link:has(a:focus-visible) .row-go {
+  transform: translateX(3px);
+  opacity: 1;
+}
+
+/* Filters: a rounded square that fills with the accent when chosen. */
+.tick {
+  appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.8);
+  display: grid;
+  place-content: center;
+  transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
+  cursor: pointer;
+}
+.tick::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.28rem;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 200ms var(--ease);
+}
+.tick:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tick:checked::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}

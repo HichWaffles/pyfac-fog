@@ -1,0 +1,40 @@
+{
+  "name": "pyfac-admin",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.14.0",
+    "@azure/storage-queue": "^12.32.0",
+    "d3-hierarchy": "^3.1.2",
+    "graphology": "^0.26.0",
+    "next": "16.4.2",
+    "next-auth": "^5.0.0-beta.32",
+    "pg": "^8.23.1",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "server-only": "^0.0.1",
+    "sigma": "^3.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/d3-hierarchy": "^3.1.7",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.2",
+    "graphology-types": "^0.24.8",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5"
+  }
+}

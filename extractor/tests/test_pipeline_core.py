@@ -802,6 +802,24 @@ def test_academic_status_comes_from_the_degree_still_being_studied():
     assert academic_status([], today) == (None, None)
 
 
+def test_an_engineering_cycle_studied_alongside_a_master_is_the_only_one_the_filters_read():
+    from core.merge import academic_status, study_year
+    from core.schemas.education import Education
+    today = date(2026, 10, 15)
+    both = [Education(institution="École Exemple", degree_level="engineering", start_date="2024", end_date="2027"),
+            Education(institution="Université Exemple", degree_level="master", start_date="2025", end_date="2027")]
+    assert academic_status(both, today) == ("engineering_cycle", "École Exemple")
+    assert academic_status(both[::-1], today) == ("engineering_cycle", "École Exemple")
+    assert study_year(both, today) == 3
+    undated = [Education(institution="Université Exemple", degree_level="master"),
+               Education(institution="École Exemple", degree_level="engineering")]
+    assert academic_status(undated, today) == ("engineering_cycle", "École Exemple")
+    # A finished engineering diploma doesn't hide a master studied after it.
+    after = [Education(institution="École Exemple", degree_level="engineering", start_date="2021", end_date="2024"),
+             Education(institution="Université Exemple", degree_level="master", start_date="2025", end_date="2027")]
+    assert academic_status(after, today) == ("master", "Université Exemple")
+
+
 def test_study_year_is_written_or_counted_from_the_start_of_the_degree():
     from core.merge import study_year, written_year
     from core.schemas.education import Education

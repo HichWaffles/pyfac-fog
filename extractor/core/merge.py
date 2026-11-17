@@ -572,14 +572,18 @@ def _ended(e: Education, education: list[Education], today: date) -> bool:
 def current_degree(education: list[Education], today: date) -> Education | None:
     """The degree being studied: the latest-started entry that hasn't ended (or "en cours"); else one written without
     dates whose level comes after every dated entry's ("Cycle ingénieur" under a prépa that ended), the highest when no
-    entry has dates (most of the pool are students; the site's own status, the student's word, overrides it)."""
+    entry has dates (most of the pool are students; the site's own status, the student's word, overrides it). An
+    engineering cycle studied alongside a master (a double diploma) is the one taken, whichever started later: the
+    filters (status, year, school) read only the engineering diploma (the user, 2026-11-06)."""
     ongoing = [e for e in education if (e.start_date or e.end_date) and not _ended(e, education, today)]
     if ongoing:
-        return max(ongoing, key=lambda e: e.start_date or "")
+        engineering = [e for e in ongoing if _level(e) == "engineering"]
+        return max(engineering or ongoing, key=lambda e: e.start_date or "")
     dated = [_RANK.get(_level(e), -1) for e in education if e.start_date or e.end_date]
     undated = [e for e in education if not (e.start_date or e.end_date) and _level(e) in _RANK]
     above = [e for e in undated if not dated or _RANK[_level(e)] > max(dated)]   # no dates at all: the highest
-    return max(above, key=lambda e: _RANK[_level(e)]) if above else None
+    # The highest; engineering over a master of the same rank.
+    return max(above, key=lambda e: (_RANK[_level(e)], _level(e) == "engineering")) if above else None
 
 
 def academic_status(education: list[Education], today: date) -> tuple[str | None, str | None]:

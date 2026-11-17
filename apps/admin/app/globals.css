@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta-sans);
+  --font-display: var(--font-space-grotesk);
+}
+
+/* The site's night palette: the admin app is always dark, like pyfac/. */
+:root {
+  color-scheme: dark;
+  --page: #02040a;
+  --ink: #e6edf7;
+  --muted: rgb(191 219 254 / 0.62);
+  --line: rgb(147 197 253 / 0.12);
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgb(56 189 248 / 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgb(99 102 241 / 0.07), transparent 60%),
+    var(--page);
+  color: var(--ink);
+  font-family: var(--font-jakarta-sans), sans-serif;
+  min-height: 100dvh;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-space-grotesk), sans-serif;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

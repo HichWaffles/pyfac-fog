@@ -11,3 +11,5 @@ pyfac_fog/status.html
 host/.env
 host/invites/
 *.invite
+apps/*/node_modules/
+apps/*/.next/
