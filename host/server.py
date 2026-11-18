@@ -25,7 +25,7 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
@@ -222,6 +222,20 @@ def job_graph(job_id: str) -> dict:
     return {"job": j, "tasks": tasks, "now": time.time()}
 
 
+def task_payload(task_id: str) -> dict:
+    """What one step was given and what it gave back (task_payloads), for the job graph's step window. Kept until the
+    raw-data retention purge (30 days); internal steps (on the host) build their input from earlier steps' outputs,
+    so theirs is empty."""
+    rows = db_fetch("""SELECT t.id, t.type, t.kind, t.status, p.input, p.output, p.task_id IS NOT NULL AS kept
+        FROM tasks t LEFT JOIN task_payloads p ON p.task_id = t.id WHERE t.id = $1""", task_id)
+    if not rows:
+        raise KeyError("no such step")
+    r = rows[0]
+    parse = lambda v: json.loads(v) if isinstance(v, str) else v  # noqa: E731  (jsonb comes back as text here)
+    return {"id": r["id"], "type": r["type"], "kind": r["kind"], "status": r["status"], "kept": r["kept"],
+            "input": parse(r["input"]), "output": parse(r["output"])}
+
+
 def admin_state() -> dict:
     out: dict = {}
     for key, path in (("overview", "/admin/overview"), ("nodes", "/admin/nodes"), ("decisions", "/admin/decisions?limit=40")):
@@ -405,6 +419,12 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             try:
                 return self.send(200, job_graph(m.group(1)))
+            except (KeyError, ValueError) as exc:
+                return self.send(404, {"error": str(exc)})
+        m = re.fullmatch(r"/api/admin/tasks/([^/]{1,300})/payload", url.path)
+        if m:
+            try:
+                return self.send(200, task_payload(unquote(m.group(1))))
             except (KeyError, ValueError) as exc:
                 return self.send(404, {"error": str(exc)})
         if url.path == "/api/samples":

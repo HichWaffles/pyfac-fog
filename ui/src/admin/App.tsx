@@ -8,6 +8,7 @@ import { colorOf, Dispatch, Empty, getJson, knownColors, Notice, Panel, Pill, Re
 import type { AdminState, Graph, LiveNode, Task } from "../types";
 import { JobGraph } from "./flow";
 import { Timeline } from "./graph";
+import { StepModal } from "./StepModal";
 
 const LABEL: Record<string, string> = { clamav: "ClamAV (virus scan)", database: "Database", ontology: "Skill index" };
 const label = (k: string) => LABEL[k] || k;
@@ -171,11 +172,13 @@ function TaskDetail({ t, graph }: { t: Task; graph: Graph }) {
 
 function JobView({ id }: { id: string }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);        // the step whose input and output are on screen
+  const choose = (step: string) => { setPicked(step); setOpen(step); };
   const [graph, setGraph] = useState<Graph | null>(null);
   const [gone, setGone] = useState(false);
   useEffect(() => {
     let stop = false, timer: ReturnType<typeof setTimeout>;
-    setGraph(null); setPicked(null); setGone(false);
+    setGraph(null); setPicked(null); setOpen(null); setGone(false);
     const load = async () => {
       try {
         const r = await fetch(`/api/admin/jobs/${encodeURIComponent(id)}/graph`, { cache: "no-store" });
@@ -192,18 +195,20 @@ function JobView({ id }: { id: string }) {
   if (gone) return <Panel title="Job graph"><Empty>Job erased.</Empty></Panel>;
   if (!graph) return <Panel title="Job graph"><Empty>Loading…</Empty></Panel>;
   graph.tasks.forEach((t) => t.attempts.forEach((a) => colorOf(a.laptop)));
-  const j = graph.job, task = graph.tasks.find((t) => t.id === picked);
+  const j = graph.job, task = graph.tasks.find((t) => t.id === picked), opened = graph.tasks.find((t) => t.id === open);
   return (
     <Panel title={<>Job graph <span className="ml-2 text-sm font-normal text-muted">{j.file || j.id.slice(0, 8)}</span></>}
       meta={<span className="inline-flex items-center gap-2"><Pill status={j.status} />{j.phase}{j.error_code && <span className="text-red-300">{j.error_code}</span>}</span>}>
+      <p className="mb-2 text-sm text-blue-200/75">Click a step to see what it was given and what it gave back.</p>
       <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {Object.entries(knownColors()).map(([n, c]) => <span key={n} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: c }} />{n}</span>)}
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-slate-400" />host</span>
       </div>
-      <div className="overflow-hidden rounded-xl border border-blue-300/10 bg-black/25"><JobGraph graph={graph} picked={picked} onPick={setPicked} /></div>
+      <div className="overflow-hidden rounded-xl border border-blue-300/10 bg-black/25"><JobGraph graph={graph} picked={picked} onPick={choose} /></div>
       <h3 className="mb-2 mt-6 flex justify-between text-base font-medium text-blue-50">Timeline</h3>
-      <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/20"><Timeline graph={graph} onPick={setPicked} /></div>
+      <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/20"><Timeline graph={graph} onPick={choose} /></div>
       {task && <TaskDetail t={task} graph={graph} />}
+      {opened && <StepModal task={opened} graph={graph} onClose={() => setOpen(null)} onPick={choose} />}
     </Panel>
   );
 }
