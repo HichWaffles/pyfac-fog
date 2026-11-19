@@ -1,4 +1,4 @@
-/** pyfac-12's palette (pyfac/DESIGN.md) as CSS variables (src/styles.css), plus Tailwind's blue/cyan/sky scales it uses. */
+/** PYFAC 12's palette as CSS variables (src/styles.css), plus Tailwind's blue/cyan/sky scales it uses. */
 export default {
   content: ["./pages/*.html", "./src/**/*.{ts,tsx}"],
   theme: {

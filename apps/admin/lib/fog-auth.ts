@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 
-// The fog's sign-in (pyfac-fog: a patch over pyfac-12's app): a username and password instead of Google, which can't
+// The fog's sign-in: a username and password instead of Google, which can't
 // send people back to a classroom address. The host's dashboard server checks them (pyfac_fog/accounts.py) and
 // answers with the account's identity: the email-style name this app already decides on (its admin list, the
 // recruiters). So an account only proves who someone is; what they may do is unchanged.

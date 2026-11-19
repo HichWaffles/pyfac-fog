@@ -1,5 +1,5 @@
 """The fog's planner (pyfac_fog/planner.py) over the extractor's, without a database: the decisions it changes, and
-that what it relies on in extractor/ is still there after a sync."""
+that what it relies on in extractor/ is still there."""
 from __future__ import annotations
 
 import json

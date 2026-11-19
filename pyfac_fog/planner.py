@@ -1,5 +1,5 @@
 """The fog's planner: resume_extractor's pipeline with two steps taken off a CV's critical path. Fog only: the
-extractor's own planner (extractor/, the snapshot, and what the site runs) is untouched; this wraps it at start.
+extractor's own planner (extractor/orchestrator/pipeline.py) is untouched; this wraps it at start.
 
 1. Merge runs on the host, as an internal step like link_prepare. It calls no model, but as a laptop task it waited
    for a free slot behind other CVs' model calls, and its input (every section's extraction) crossed the network
@@ -16,7 +16,7 @@ After:   merge(host)   → link ×4 → summaries+place → vectors → persist
                        ↘ cleanup (beside linking)
 
 Installed with install(): the host's orchestrator container runs `python /fog/planner.py` (host/compose.yml), the
-harness calls install() unless FOG_PLANNER=off. tests/test_planner.py fails if a sync of extractor/ changes what this
+harness calls install() unless FOG_PLANNER=off. tests/test_planner.py fails if a change to extractor/ breaks what this
 relies on."""
 from __future__ import annotations
 

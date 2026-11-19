@@ -1,4 +1,4 @@
-﻿/* pyfac-12's design system (pyfac/DESIGN.md): dark only, one hue family (blue, sky, cyan), light as glows and
+﻿/* PYFAC 12's design system: dark only, one hue family (blue, sky, cyan), light as glows and
    1 px highlights, frosted glass over a faint dot matrix, Space Grotesk light for display, Plus Jakarta Sans for the
    rest. The fonts are bundled (latin only) rather than fetched from Google: the class Wi-Fi may be offline, and the
    pages' CSP allows no other origin. */

@@ -1,7 +1,7 @@
-// The building blocks of every page, after pyfac-12's admin (admin/components/ui.tsx, Shell.tsx): glass panels,
+// The building blocks of every page, after the admin app's (apps/admin/components/ui.tsx, Shell.tsx): glass panels,
 // glowing status dots that always carry a word for screen readers, light figures in Space Grotesk.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-// pyfac-12's logo (pyfac/public/brand/pf12-white.svg), as its nav bar shows it; inlined into each page by the build.
+// The PYFAC 12 logo (pf12-white.svg), as the site's nav bar shows it; inlined into each page by the build.
 import logo from "../assets/pf12-white.svg";
 
 export type Tone = "ok" | "warn" | "bad" | "run" | "idle";
@@ -102,7 +102,7 @@ export function Shell({ area, current, wide = false, right, children }: {
   );
 }
 
-/** A page title with its cyan meta line, as every pyfac-12 section opens. */
+/** A page title with its cyan meta line, as every PYFAC 12 section opens. */
 export function Title({ children, meta, aside }: { children: ReactNode; meta?: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-10 flex flex-wrap items-end justify-between gap-6">

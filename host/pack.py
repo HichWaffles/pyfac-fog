@@ -4,7 +4,7 @@ images from (they aren't public on GHCR).
     python host/pack.py      → host/run/kit/pyfac-fog-class.zip
 
 Inside: this repo's laptop side (join, fog, compose, the worker's status page, extractor/ without its tests and
-specs; not host/, harness/, tools/ or tests/). No keys, no certificate, no .env: the certificate and the tokens come
+specs; not host/, harness/ or tests/). No keys, no certificate, no .env: the certificate and the tokens come
 from the host in class (join -Class)."""
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FOG = HERE.parent
-SKIP_TOP = {"host", "harness", "tests", "tools", ".github"}
+SKIP_TOP = {"host", "harness", "tests", ".github"}
 SKIP_EXTRACTOR = {"tests", "specs", "examples", "scripts"}
 
 
@@ -50,7 +50,7 @@ def add(z: zipfile.ZipFile, path: Path, name: str) -> None:
 
 def main() -> None:
     if not (FOG / "extractor" / "node" / "Dockerfile").exists():
-        sys.exit("no extractor/: run python tools/sync_extractor.py first")
+        sys.exit("no extractor/node/Dockerfile: the checkout is incomplete")
     out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else HERE / "run" / "kit" / "pyfac-fog-class.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     root = "pyfac-fog"

@@ -4,7 +4,7 @@ Turns a CV (PDF or DOCX) into one structured, searchable candidate profile. The 
 
 **CV extraction for PYFAC, distributed across the team's laptops.** It was inspired by [TalentMatch](https://github.com/AymenBenJdidia/talent-matcher) (Aymen's system; cloned at `../talent-matcher`), which runs every stage on one machine: parse, extract, link to ESCO, then match students to job offers and PFE books. This project does the extraction part on its own terms: the laptops act as fog nodes coordinated by an orchestrator, so CV processing isn't bound to one machine's GPU. Its output is our own `CandidateProfile` (with ESCO links and search vectors); TalentMatch is not a dependency, and an optional export (§13) converts a profile into TalentMatch's file formats for anyone who wants to run its later phases.
 
-It lives in the `pyfac-12` repository but runs as its own project, with its own Docker images, database schema and API. It replaces the earlier `resume_parser/`, `resume_service/` and `extractor-demo/` prototypes.
+In pyfac-fog it lives in `extractor/` and runs as its own project, with its own Docker images, database schema and API.
 
 > **Status:** design + first code. The file → text code, evidence matching and schemas exist and are tested (§22). The rest of this README is the specification the code will follow.
 >
