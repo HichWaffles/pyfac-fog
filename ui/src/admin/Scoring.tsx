@@ -35,40 +35,57 @@ function heat(w: number) {
   return { background: `rgba(56,189,248,${Math.min(0.55, w * 1.6)})`, color: w >= 0.2 ? "#fff" : "rgb(191 219 254 / 0.85)" };
 }
 
-function Formula() {
-  return (
-    <div className="rounded-2xl border border-cyan-300/15 bg-black/30 px-5 py-6 text-center">
-      <div className="font-display text-xl font-light text-white md:text-3xl">
-        score(laptop, task) = <span className="text-cyan-200">Σ</span><sub className="text-sm text-cyan-200/80">k</sub> w<sub className="text-sm">k</sub>(kind of step) · f<sub className="text-sm">k</sub>
-        <span className="text-blue-200/80"> + explore + affinity − penalty</span>
-      </div>
-      <p className="mx-auto mt-3 max-w-3xl text-[15px] leading-relaxed text-blue-100/80">
-        Each candidate laptop gets a score; the highest takes the task. The nine factors f<sub>k</sub> are each between 0 and 1,
-        and the weights w<sub>k</sub> say how much each matters for this kind of step: they add up to 1.
-      </p>
-    </div>
-  );
+// The seven rules a laptop must pass to be scored at all: each is one term of the eligible set in the formula.
+function rules(s: ScoringT): { term: ReactNode; name: string; plain: string }[] {
+  return [
+    { term: <>¬paused(L)</>, name: "Not paused", plain: "by its owner (its page, or fog pause), and not stopping" },
+    { term: <>free(L) &gt; 0</>, name: "A free slot", plain: "fewer tasks running than it accepts at once" },
+    { term: <>type(t) ∈ runs(L)</>, name: "Runs this kind of step", plain: "with the right model build: another build of the embedding model, or an unvalidated quantisation of the LLM, rules it out of those steps" },
+    { term: <>¬cooling(L, type(t))</>, name: "Not cooling down", plain: "2 failures in a row on a kind of step: none of it for 30 s, then 1, 2, 4… minutes, up to 30" },
+    { term: <>L ∉ tried(t)</>, name: "Not tried on this task", plain: "a task that failed on a laptop goes to another one" },
+    { term: <>CV(t) ⇒ trusted(L)</>, name: "Trusted, for CV text", plain: "only laptops from a trusted invite see a CV's content" },
+    { term: <>plugged(L) ∨ battery(L) ≥ {s.min_battery} %</>, name: "Charged enough", plain: `unplugged and below ${s.min_battery} % battery: no work` },
+  ];
 }
 
-function Rules({ s }: { s: ScoringT }) {
-  const rules: [string, ReactNode][] = [
-    ["Not paused", "by its owner (its page or fog pause), and not stopping"],
-    ["A free slot", "fewer tasks running than it accepts at once"],
-    ["Runs this kind of step", "its workers say which steps they run; a different build of the embedding model, or an unvalidated quantisation of the LLM, rules it out of those"],
-    ["Not cooling down", "2 failures in a row on a kind of step: none of it for 30 s, then 1, 2, 4… minutes, up to 30"],
-    ["Not tried before on this task", "a task that failed on a laptop goes to another one"],
-    ["Trusted, for CV text", "only laptops from a trusted invite see a CV's content"],
-    ["Charged enough", `unplugged and below ${s.min_battery} % battery: no work`],
-  ];
+function Formula({ s }: { s: ScoringT }) {
+  const r = rules(s);
+  const n = (i: number) => <sup className="ml-0.5 text-[11px] font-medium text-cyan-300">{i + 1}</sup>;
   return (
-    <ol className="grid gap-2 sm:grid-cols-2">
-      {rules.map(([t, d], i) => (
-        <li key={t} className="flex gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-3">
-          <span className="font-display text-lg font-light text-cyan-300/70">{i + 1}</span>
-          <div><div className="font-medium text-blue-50">{t}</div><div className="text-sm text-blue-200/75">{d}</div></div>
-        </li>
-      ))}
-    </ol>
+    <div className="rounded-2xl border border-cyan-300/15 bg-black/30 px-5 py-6">
+      <div className="space-y-5 text-center font-display font-light text-white">
+        <div className="text-xl md:text-3xl">
+          laptop(t) = <span className="text-cyan-200">argmax</span><sub className="text-sm text-cyan-200/80">L ∈ E(t)</sub> score(L, t)
+        </div>
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-1.5 gap-y-2 text-base md:text-xl">
+          <span>E(t) = {"{"} L <span className="text-blue-200/70">|</span></span>
+          {r.map((x, i) => (
+            <span key={i} className="inline-flex items-center gap-1.5">
+              <span className="whitespace-nowrap rounded-md bg-white/[0.06] px-1.5 py-0.5">{x.term}{n(i)}</span>
+              {i < r.length - 1 && <span className="text-cyan-200">∧</span>}
+            </span>
+          ))}
+          <span>{"}"}</span>
+        </div>
+        <div className="text-xl md:text-3xl">
+          score(L, t) = <span className="text-cyan-200">Σ</span><sub className="text-sm text-cyan-200/80">k</sub> w<sub className="text-sm">k</sub>(kind of t) · f<sub className="text-sm">k</sub>(L, t)
+          <span className="text-blue-200/80"> + explore + affinity − penalty</span>
+        </div>
+      </div>
+      <p className="mx-auto mt-4 max-w-3xl text-center text-[15px] leading-relaxed text-blue-100/80">
+        Only the laptops in E(t), those passing all seven rules, are scored; the highest score takes task t. If none passes,
+        the task waits. The nine factors f<sub>k</sub> are each between 0 and 1, and the weights w<sub>k</sub> say how much each
+        matters for this kind of step: they add up to 1.
+      </p>
+      <ol className="mt-5 grid gap-x-6 gap-y-2 border-t border-white/[0.07] pt-4 text-sm sm:grid-cols-2">
+        {r.map((x, i) => (
+          <li key={i} className="flex gap-2.5">
+            <span className="w-4 shrink-0 text-right font-medium text-cyan-300">{i + 1}</span>
+            <span><b className="font-medium text-blue-50">{x.name}</b> <span className="text-blue-200/75">{x.plain}</span></span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -188,8 +205,7 @@ export function ScoringTab({ decisions }: { decisions: Decision[] }) {
   if (!s) return <Panel title="How a laptop is chosen"><Empty>Loading…</Empty></Panel>;
   return (
     <div className="space-y-6">
-      <Panel title="How a laptop is chosen" meta="orchestrator/qos.py"><Formula /></Panel>
-      <Panel title="First: who may take it" meta="a laptop failing any of these isn't scored"><Rules s={s} /></Panel>
+      <Panel title="How a laptop is chosen" meta="orchestrator/qos.py"><Formula s={s} /></Panel>
       <Panel title="The factors"><Factors s={s} /></Panel>
       <Panel title="The weights, by kind of step" meta="each row adds up to 1"><Weights s={s} /></Panel>
       <Panel title="The latest decision, worked through" meta="from the scheduler, live"><Worked s={s} decisions={decisions} /></Panel>
