@@ -1,6 +1,7 @@
 // The building blocks of every page, after the admin app's (apps/admin/components/ui.tsx, Shell.tsx): glass panels,
 // glowing status dots that always carry a word for screen readers, light figures in Space Grotesk.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 // The PYFAC 12 logo (pf12-white.svg), as the site's nav bar shows it; inlined into each page by the build.
 import logo from "../assets/pf12-white.svg";
 
@@ -151,10 +152,52 @@ export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** The drop zone and sample buttons that send a CV (the class page and the orchestrator page). */
+/** "student_fr.pdf" → "student · French": the samples' names end with their language. */
+const sampleTitle = (s: string) => s.replace(/\.pdf$/, "").replace(/_(fr|en)$/, (m) => (m === "_fr" ? " · French" : " · English")).replace(/_/g, " ");
+
+/** A sample CV, shown before it's sent: the PDF itself, then send it or not. */
+function SamplePreview({ name, onSend, onClose }: { name: string; onSend: () => void; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    close.current?.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
+    document.addEventListener("keydown", key);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; prev?.focus?.(); };
+  }, []);
+  const url = `/api/samples/${encodeURIComponent(name)}`;
+  // On <body>: inside a panel, its glass blur (backdrop-filter) would confine a fixed window to the panel.
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(2,4,10,0.72)] p-3 backdrop-blur-sm sm:p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="sample-title" onClick={(e) => e.stopPropagation()}
+        className="glass glass-card flex h-[min(92vh,64rem)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-6 py-4">
+          <div className="min-w-0">
+            <div className="text-[11px] uppercase tracking-[0.22em] text-cyan-300/80">Sample CV · fictional</div>
+            <h2 id="sample-title" className="mt-0.5 truncate text-2xl capitalize text-white">{sampleTitle(name)}</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <a className="btn" href={url} target="_blank" rel="noreferrer">Open in a tab</a>
+            <button ref={close} className="btn" onClick={onClose}>Cancel <kbd className="text-[10px] text-blue-300/60">Esc</kbd></button>
+            <button className="btn-primary" onClick={onSend}>Send this CV to the fleet</button>
+          </div>
+        </header>
+        <iframe title={`${sampleTitle(name)}: the PDF`} src={url} className="min-h-0 w-full flex-1 bg-white" />
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function Dispatch({ onSent }: { onSent?: (id: string, name: string) => void }) {
   const [over, setOver] = useState(false);
   const [samples, setSamples] = useState<string[]>([]);
   const [msg, setMsg] = useState<ReactNode>(null);
+  const [preview, setPreview] = useState<string | null>(null);     // a sample on screen, before sending it
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { getJson<{ samples: string[] }>("/api/samples").then((s) => setSamples(s.samples)).catch(() => {}); }, []);
 
@@ -187,13 +230,15 @@ export function Dispatch({ onSent }: { onSent?: (id: string, name: string) => vo
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs uppercase tracking-[0.2em] text-cyan-300/80">Samples</span>
           {samples.map((s) => (
-            <button key={s} type="button" className="btn" onClick={() => send(s, JSON.stringify({ name: s }), "/api/sample")}>
-              {s.replace(/\.pdf$/, "").replace(/_/g, " ")}
+            <button key={s} type="button" className="btn" onClick={() => setPreview(s)} title="See it, then send it">
+              {sampleTitle(s)}
             </button>
           ))}
         </div>
       )}
       <div className="mt-2 min-h-[1.25em] text-xs text-muted" aria-live="polite">{msg}</div>
+      {preview && <SamplePreview name={preview} onClose={() => setPreview(null)}
+        onSend={() => { const s = preview; setPreview(null); send(s, JSON.stringify({ name: s }), "/api/sample"); }} />}
     </div>
   );
 }

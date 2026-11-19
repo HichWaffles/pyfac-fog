@@ -435,6 +435,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": str(exc)})
         if url.path == "/api/samples":
             return self.send(200, {"samples": sorted(p.name for p in CONFIG["samples"].glob("*.pdf"))})
+        m = re.fullmatch(r"/api/samples/([A-Za-z0-9._-]{1,120}\.pdf)", url.path)
+        if m:                                             # a sample CV itself, to look at before sending it
+            path = CONFIG["samples"] / Path(unquote(m.group(1))).name
+            if not path.is_file():
+                return self.send(404, {"error": "no such sample"})
+            return self.send(200, path.read_bytes(), "application/pdf")
         return self.send(404, {"error": "not found"})
 
     def do_POST(self):
