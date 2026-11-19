@@ -33,6 +33,7 @@ from orchestrator.blobs import blob_store
 from orchestrator.crypto import Vault
 from orchestrator.settings import Settings
 from orchestrator.store import TERMINAL, insert_tasks
+from orchestrator.traffic import Traffic
 
 log = logging.getLogger("orchestrator")
 
@@ -102,6 +103,7 @@ class App:
         self.llm, self.embedder, self.pki = llm, embedder, pki
         self.nodes: dict[str, LiveNode] = {}
         self.decisions: deque = deque(maxlen=1000)
+        self.traffic = Traffic()                  # what comes in and goes out (orchestrator/traffic.py)
         self.internal_sem = asyncio.Semaphore(4)
         self.local_sem = asyncio.Semaphore(settings.local_concurrency)
         self.local_busy = 0

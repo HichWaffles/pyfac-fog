@@ -5,9 +5,10 @@ import datetime as dt
 import hashlib
 import logging
 import secrets
+import time
 import uuid
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -32,6 +33,29 @@ def build_api(app: App) -> FastAPI:
         # Constant-time, so response timing says nothing about how much of a guessed key was right.
         if expected and not secrets.compare_digest((authorization or "").encode(), f"Bearer {expected}".encode()):
             raise HTTPException(401, "invalid API key")
+
+    # Every call, for the Requests tab: the route (not its ids), who called (X-Caller, else the address), the status and
+    # how long it took. The dashboard's own polling and health checks are marked routine, so the page can hide them.
+    POLLING = ("/readyz", "/admin/nodes", "/admin/overview", "/admin/decisions", "/admin/traffic", "/admin/scoring",
+               "/healthz")
+
+    @api.middleware("http")
+    async def record(request: Request, call_next):
+        started = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            route = request.scope.get("route")
+            path = getattr(route, "path", None) or request.url.path
+            if path != "/admin/traffic":
+                caller = request.headers.get("x-caller") or (request.client.host if request.client else "?")
+                size = int(request.headers.get("content-length") or 0) or None
+                app.traffic.note("in", "http", caller, f"{request.method} {path}", status=status,
+                                 ms=(time.perf_counter() - started) * 1000, size=size,
+                                 routine=request.method == "GET" and path in POLLING)
 
     @api.get("/healthz")
     async def healthz():
@@ -148,6 +172,22 @@ def build_api(app: App) -> FastAPI:
                                       "cooldown": bool(s.cooldown_until and s.cooldown_until > dt.datetime.now().timestamp())}
                                   for t, s in v.stats.items()}})
         return out
+
+    @api.get("/admin/traffic", dependencies=[Depends(require_key)])
+    async def traffic(after: int = 0, limit: int = 600):
+        """What came in and went out since event `after` (orchestrator/traffic.py)."""
+        return app.traffic.since(after, min(limit, 2000))
+
+    @api.get("/admin/scoring", dependencies=[Depends(require_key)])
+    async def scoring():
+        """How a laptop is chosen for a task (orchestrator/qos.py), with the numbers this orchestrator runs on."""
+        return {"weights": qos.WEIGHTS, "prior_weight": qos.PRIOR_WEIGHT, "half_life_s": qos.HALF_LIFE_S,
+                "quant_speed": qos.QUANT_SPEED, "explore_c": settings.explore_c, "affinity_bonus": settings.affinity_bonus,
+                "min_battery": 30.0, "hedge_types": [t.strip() for t in settings.hedge_types.split(",") if t.strip()],
+                "hedge_min_s": settings.hedge_min_s, "max_attempts": settings.max_attempts,
+                "classes": {t: qos.weight_class(t) for t in ("ingest", "segment", "one_shot", "extract.experience",
+                                                             "link_skills", "summarize.profile", "review", "cleanup",
+                                                             "place", "merge", "embed.segment", "link_embed")}}
 
     @api.get("/admin/decisions", dependencies=[Depends(require_key)])
     async def decisions(limit: int = 50):

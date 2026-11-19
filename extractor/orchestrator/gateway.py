@@ -49,6 +49,8 @@ class EnrollmentService(pbg.EnrollmentServicer):
     async def Enroll(self, request: pb.EnrollRequest, context: grpc.aio.ServicerContext) -> pb.EnrollResponse:
         token_hash = hashlib.sha256(request.token.encode()).digest()
         caps = json.loads(request.capabilities_json or b"{}")
+        peer = (context.peer() or "?").split(":")[1] if ":" in (context.peer() or "") else "?"
+        self.app.traffic.note("in", "enroll", peer, "Enroll", detail="a laptop asks to join, with a one-time token")
         async with self.app.pool.acquire() as conn, conn.transaction():
             tok = await conn.fetchrow("""SELECT * FROM enrollment_tokens WHERE token_hash=$1 AND used_at IS NULL
                 AND expires_at > now() FOR UPDATE""", token_hash)
@@ -69,6 +71,8 @@ class EnrollmentService(pbg.EnrollmentServicer):
             await conn.execute("UPDATE enrollment_tokens SET used_at=now(), used_by_node=$2 WHERE id=$1", tok["id"], node_id)
             await conn.execute("INSERT INTO node_events(node_id, kind, actor) VALUES($1,'enrolled','system')", node_id)
         log.info("enrolled node %s (%s, %s)", node_id, tok["display_name"], tok["trust_tier"])
+        self.app.traffic.note("out", "enroll", tok["display_name"], "Certificate", status="ok",
+                              detail="its signed certificate and the orchestrator's keys")
         return pb.EnrollResponse(node_id=str(node_id), cert_pem=cert.public_bytes(serialization.Encoding.PEM).decode(),
                                  ca_pem=self.app.pki.ca_pem.decode(), orchestrator_signing_keys=[self.app.pki.signing_public_pem],
                                  heartbeat_interval_s=self.app.settings.heartbeat_interval_s)
@@ -106,6 +110,7 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
 
     async def Renew(self, request: pb.RenewRequest, context: grpc.aio.ServicerContext) -> pb.RenewResponse:
         node = await self._authenticate(context)
+        self.app.traffic.note("in", "renew", node["display_name"], "Renew", detail="a new certificate before the old one expires")
         cert = self.app.pki.issue_node_cert(request.csr_pem.encode(), node["id"])
         async with self.app.pool.acquire() as conn:
             await conn.execute("""UPDATE nodes SET cert_serial=$2, cert_sha256=$3, cert_not_after=$4, public_key_der=$5
@@ -117,6 +122,7 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
 
     async def FetchSource(self, request: pb.FetchSourceRequest, context: grpc.aio.ServicerContext):
         node = await self._authenticate(context)
+        self.app.traffic.note("in", "source", node["display_name"], "FetchSource", detail="the scanned file of a task it runs")
         async with self.app.pool.acquire() as conn:
             row = await conn.fetchrow("""SELECT j.blob_key, j.content_type, j.source_sha256 FROM task_attempts a
                 JOIN tasks t ON t.id = a.task_id JOIN jobs j ON j.id = t.job_id
@@ -178,6 +184,8 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
         # Registered only after reconciliation: an attempt assigned in between would be failed as lost.
         self.app.nodes[node_id] = live
         log.info("node %s (%s) connected: %s", node["display_name"], node_id[:8], caps.get("task_types"))
+        self.app.traffic.note("in", "session", live.name, "Hello", detail=f"session opened; runs {', '.join(caps.get('task_types') or [])}")
+        self.app.traffic.note("out", "session", live.name, "Welcome", detail="accepted")
         yield pb.OrchestratorMessage(id=str(uuid.uuid4()), welcome=pb.Welcome(
             node_id=node_id, heartbeat_interval_s=self.app.settings.heartbeat_interval_s, cancel=sorted(listed - active)))
         self.app.wake.set()
@@ -189,12 +197,18 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
                 if kind == "abort":
                     return
                 if kind == "assign":
-                    yield self._assign(*payload)
+                    message = self._assign(*payload)
+                    self.app.traffic.note("out", "session", live.name, "Assign", task=payload[1]["type"],
+                                          size=len(message.assign.input_json), detail=f"attempt {payload[0][:8]}, signed")
+                    yield message
                 elif kind == "cancel":
+                    self.app.traffic.note("out", "session", live.name, "Cancel", detail=f"attempt {payload[0][:8]}: {payload[1]}")
                     yield pb.OrchestratorMessage(id=str(uuid.uuid4()), cancel=pb.Cancel(attempt_id=payload[0], reason=payload[1]))
                 elif kind == "ping":
+                    self.app.traffic.note("out", "session", live.name, "Ping", routine=True)
                     yield pb.OrchestratorMessage(id=str(uuid.uuid4()), ping=pb.Ping(nonce=payload))
                 elif kind == "drain":
+                    self.app.traffic.note("out", "session", live.name, "Drain", detail="finish what you run, take nothing new")
                     yield pb.OrchestratorMessage(id=str(uuid.uuid4()), drain=pb.Drain())
                 elif kind == "closed":
                     return
@@ -202,6 +216,7 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
             reader.cancel()
             pinger.cancel()
             live.closed = True
+            self.app.traffic.note("in", "session", live.name, "Session ended")
             self.app.end_session(live)
             if self.app.nodes.get(node_id) is live:
                 live.status = "suspect"
@@ -235,16 +250,25 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
                     if hb.HasField("battery"):
                         live.view.battery_level, live.view.charging = hb.battery.level, hb.battery.charging
                     await self.app.heartbeat(node_id, list(hb.in_flight))
+                    self.app.traffic.note("in", "session", live.name, "Heartbeat", routine=True,
+                                          detail=f"{hb.free_slots} free, {len(hb.in_flight)} running{', paused' if hb.paused else ''}")
                     self.app.wake.set()
                 elif which == "ack":
+                    self.app.traffic.note("in", "session", live.name, "Ack", detail=f"attempt {msg.ack.attempt_id[:8]} started")
                     await self.app.ack(node_id, msg.ack.attempt_id)
                 elif which == "pong":
                     sent = live.ping_sent.pop(msg.pong.nonce, None)
                     if sent:
                         live.view.rtt_ms = qos.ewma(live.view.rtt_ms, (time.perf_counter() - sent) * 1000, 0.3)
+                    self.app.traffic.note("in", "session", live.name, "Pong", routine=True,
+                                          ms=(time.perf_counter() - sent) * 1000 if sent else None)
                 elif which == "result":
+                    self.app.traffic.note("in", "session", live.name, "Result", size=len(msg.result.output_json),
+                                          ms=msg.result.usage.duration_ms or None, detail=f"attempt {msg.result.attempt_id[:8]}, signed")
                     await self._result(msg.result, live, node_id)
                 elif which == "fail":
+                    self.app.traffic.note("in", "session", live.name, "Fail", status=msg.fail.code,
+                                          detail=f"attempt {msg.fail.attempt_id[:8]}")
                     await self.app.fail(msg.fail.attempt_id, msg.fail.code, msg.fail.detail)
                 live.last_seen = time.time()
         except (grpc.aio.AioRpcError, asyncio.CancelledError):

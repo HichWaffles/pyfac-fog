@@ -88,7 +88,7 @@ def auth_verify(body: dict, secret: str) -> tuple[int, dict]:
 
 # One client for every call: a new one each time costs seconds on Windows (TLS setup and the proxy lookup), and the
 # API is on this laptop, so no proxy applies anyway.
-_client = httpx.Client(timeout=20, trust_env=False)
+_client = httpx.Client(timeout=20, trust_env=False, headers={"X-Caller": "dashboard"})   # named in the Requests log
 
 
 def api(method: str, path: str, **kw) -> httpx.Response:
@@ -356,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
             pass                                  # a browser that reloaded mid-answer
 
     def log_message(self, fmt, *args):            # one line per request, without the noise of the 2 s refresh
-        if not self.path.startswith(("/api/state", "/api/admin/state", "/api/admin/jobs/")):
+        if not self.path.startswith(("/api/state", "/api/admin/state", "/api/admin/jobs/", "/api/admin/traffic")):
             super().log_message(fmt, *args)
 
     @property
@@ -421,6 +421,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, job_graph(m.group(1)))
             except (KeyError, ValueError) as exc:
                 return self.send(404, {"error": str(exc)})
+        if url.path in ("/api/admin/traffic", "/api/admin/scoring"):
+            try:                                          # the orchestrator's request log, and how it picks a laptop
+                r = api("GET", url.path.replace("/api", "", 1) + (f"?{url.query}" if url.query else ""))
+                return self.send(r.status_code, r.json())
+            except (httpx.HTTPError, ValueError) as exc:
+                return self.send(502, {"error": f"the orchestrator doesn't answer ({type(exc).__name__})"})
         m = re.fullmatch(r"/api/admin/tasks/([^/]{1,300})/payload", url.path)
         if m:
             try:

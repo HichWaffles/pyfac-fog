@@ -33,7 +33,21 @@ export interface Overview {
   nodes: { id: string; name: string; agent_version: string; last_seen_s: number | null; connected: boolean }[];
   health: Record<string, Check>;
 }
-export interface Ranked { node: string; name?: string; score: number; expected_ms: number; base: number }
+export interface Ranked {
+  node: string; name?: string; score: number; expected_ms: number; base: number; explore?: number; affinity?: number; penalty?: number;
+  R?: number; S?: number; L?: number; A?: number; N?: number; Q?: number; F?: number; C?: number; D?: number;
+}
+/** One thing that came into the orchestrator or went out of it (extractor/orchestrator/traffic.py). */
+export interface TrafficEvent {
+  seq: number; at: number; dir: "in" | "out"; channel: string; peer: string; what: string; status: string | number | null;
+  ms: number | null; bytes: number | null; task: string | null; detail: string | null; routine: boolean;
+}
+/** How a laptop is chosen (GET /admin/scoring: orchestrator/qos.py and the settings it runs on). */
+export interface Scoring {
+  weights: Record<string, Record<string, number>>; prior_weight: number; half_life_s: number; quant_speed: Record<string, number>;
+  explore_c: number; affinity_bonus: number; min_battery: number; hedge_types: string[]; hedge_min_s: number; max_attempts: number;
+  classes: Record<string, string>;
+}
 export interface Decision { at: number; task: string; type: string; chosen: string; chosen_name?: string; hedge_of?: string; ranked: Ranked[] }
 export interface AdminJob {
   id: string; file?: string | null; source: string; status: string; phase: string; error_code: string | null;
