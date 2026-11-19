@@ -34,6 +34,7 @@ function Show($s) {
     "connecting" { "connecting to $($s.orchestrator)" }
     "pulling_models" { "downloading the model (first start)" }
     "refused" { "REFUSED by the orchestrator: $($s.last_error)" }
+    "expired" { "EXPIRED: $($s.last_error)" }
     default { $s.state }
   }
   $battery = ""; if ($s.battery) { $battery = "  battery $($s.battery.level) %$(if ($s.battery.charging) { ' charging' })" }

@@ -34,6 +34,7 @@ each() {  # each status|pause|resume
       reconnecting) what="can't reach the orchestrator, retrying ($(echo "$s" | field last_error))" ;;
       pulling_models) what="downloading the model (first start)" ;;
       refused) what="REFUSED by the orchestrator: $(echo "$s" | field last_error)" ;;
+      expired) what="EXPIRED: this laptop's certificate expired (offline more than a day): ask the host for a new invite, then run ./fog.sh leave and join again" ;;
       *) what="$state" ;;
     esac
     printf '%-22s %s\n%-22s done %s, failed %s\n' "$name" "$what" "" "$(echo "$s" | field done)" "$(echo "$s" | field failed)"

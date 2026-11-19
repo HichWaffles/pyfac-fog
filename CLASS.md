@@ -56,11 +56,12 @@ it off again; `-NewCode` changes it.
 
 | What you see | Why, and what to do |
 |---|---|
-| Friends get "no answer" from the host | The firewall rule wasn't added (rerun `.\host.ps1`, accept the prompt), or the Wi-Fi keeps devices apart (many school networks do). Then turn on your phone's hotspot, everyone joins it, rerun `.\host.ps1`, and friends rerun their join command: their identity is kept, so no new invite is needed |
+| Friends get "no answer" from the host | The firewall rule wasn't added (rerun `.\host.ps1`, accept the prompt), or the Wi-Fi keeps devices apart (many school networks do). Then turn on your phone's hotspot, everyone joins it, rerun `.\host.ps1`, and friends rerun their join command: their identity is kept, so no new invite is needed (unless the laptop was offline more than a day, below) |
 | The address looks wrong (`10.147…` is often a VPN) | `.\host.ps1 -HostIp <your Wi-Fi address>` (`ipconfig` shows it) |
 | CVs stay "waiting for a laptop" | No CV reader connected: someone with an NVIDIA GPU joins, or a strong laptop joins with `-CpuLlm` (minutes per CV) |
 | A laptop "gets no work" | Its reason is on the orchestrator view: usually another build of a model. On that laptop: `docker compose down`, then the join command again |
 | "refused by the orchestrator" on a friend's laptop | Their invite was already used, expired or revoked: make a new one |
+| A friend's laptop says its certificate expired; the orchestrator logs `CERTIFICATE_VERIFY_FAILED: certificate has expired` | It was offline more than a day: laptop certificates last 24 hours and renew only while connected. Make them a new invite; joining with it, the worker enrolls again by itself (a new laptop on the orchestrator view; the old one stays offline) |
 | The start says the setup (init) failed | Its log is printed; often the model download for the skill index was cut off. Rerun `.\host.ps1` |
 
 ## After class

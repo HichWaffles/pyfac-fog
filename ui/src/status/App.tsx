@@ -15,6 +15,7 @@ function describe(w: Worker): [Tone, string, string] {
   if (!w.ok || !w.data) return ["bad", "Not running", "Start it with: fog start"];
   const s = w.data, run = s.running;
   if (s.state === "refused") return ["bad", "The orchestrator refused this worker", `Its invite was already used, or it was revoked. Ask the host for a new invite, then run fog leave and join again. ${s.last_error || ""}`];
+  if (s.state === "expired") return ["bad", "This laptop's certificate expired", s.last_error || "It was offline more than a day. Ask the host for a new invite, then run fog leave and join again."];
   if (s.state === "stopping") return ["warn", "Stopping", ""];
   if (s.state === "pulling_models") return ["warn", "Downloading the model", "First start only; this takes a few minutes."];
   if (s.state === "enrolling" || s.state === "starting") return ["warn", "Joining the fleet", ""];

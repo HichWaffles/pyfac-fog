@@ -8,7 +8,8 @@
 # Options: --workers auto|llm|embed|both (auto: the LLM worker on an NVIDIA GPU with 4 GB or more, or on the laptop's
 # own Ollama on macOS; the embedding worker always), --cpu-llm (LLM on the CPU: slow), --max-concurrency N,
 # --tls-name NAME (the orchestrator's certificate name, when reaching it by IP).
-# Rerunning it on a laptop that already joined keeps its identity: tokens are then ignored.
+# Rerunning it on a laptop that already joined keeps its identity. Its tokens are then used only when a worker's
+# certificate has expired (the laptop was offline more than a day): the worker enrolls again with them as it starts.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -139,6 +140,9 @@ if ! $PREPARE; then
   if $RUN_EMBED && [ -z "$EMBED_TOKEN" ] && ! enrolled embed; then
     [ "$WORKERS" = auto ] && { echo "    No embedding token: skipping the embedding worker"; RUN_EMBED=false; } || fail "The embedding worker needs --embed-token."
   fi
+  kept="keeps its identity from an earlier join; if its certificate expired (offline more than a day), it enrolls again with this token when it starts."
+  if $RUN_LLM && [ -n "$LLM_TOKEN" ] && enrolled llm; then echo "    The LLM worker $kept"; fi
+  if $RUN_EMBED && [ -n "$EMBED_TOKEN" ] && enrolled embed; then echo "    The embedding worker $kept"; fi
   $RUN_LLM || $RUN_EMBED || fail "Nothing to run: give at least one token (--llm-token and/or --embed-token)."
 fi
 
@@ -255,7 +259,7 @@ step "Waiting for the orchestrator to accept this laptop (a first start also dow
 deadline=$(( $(date +%s) + 1200 ))
 last=""                                   # port=state pairs already shown (bash 3 on macOS: no associative arrays)
 while [ "$(date +%s)" -lt "$deadline" ]; do
-  connected=0 refused=false
+  connected=0 refused=false expired=false
   for port in "${PEERS[@]}"; do
     s=$(curl -fsS -m 3 "http://127.0.0.1:$port/status" 2>/dev/null || true)
     state=$(echo "$s" | sed -n 's/.*"state": *"\([a-z_]*\)".*/\1/p')
@@ -269,6 +273,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     fi
     [ "$state" = connected ] && connected=$((connected + 1))
     [ "$state" = refused ] && refused=true
+    [ "$state" = expired ] && expired=true
   done
   if [ "$connected" -eq "${#PEERS[@]}" ]; then
     printf '\n\033[32mThis laptop is in the fleet.\033[0m\n'
@@ -276,6 +281,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     (command -v open >/dev/null && open "http://127.0.0.1:7800") || (command -v xdg-open >/dev/null && xdg-open "http://127.0.0.1:7800") || true
     exit 0
   fi
+  $expired && fail "This laptop's certificate expired (offline more than a day): ask the host for a new invite, then run ./fog.sh leave and join again."
   $refused && fail "The orchestrator refused a worker: its token was already used, expired or revoked. Run ./fog.sh leave, then join again."
   sleep 5
 done

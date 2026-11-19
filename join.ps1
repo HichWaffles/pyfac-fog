@@ -19,7 +19,8 @@
   Elsewhere, with tokens from the admin app (Laptops page) and the orchestrator's ca.crt:
     .\join.ps1 -Orchestrator extract.pyfac.com -Name ali -LlmToken <token> -EmbedToken <token> -Ca .\ca.crt
 
-  Rerunning it on a laptop that already joined keeps its identity: tokens are then ignored.
+  Rerunning it on a laptop that already joined keeps its identity. Its tokens are then used only when a worker's
+  certificate has expired (the laptop was offline more than a day): the worker enrolls again with them as it starts.
 
 .PARAMETER Workers
   auto (default): the LLM worker on an NVIDIA GPU with at least 4 GB, plus the embedding worker; without such a GPU,
@@ -170,6 +171,11 @@ if (-not $Prepare) {
     if ($Workers -eq "auto") { Write-Host "    No embedding token: skipping the embedding worker"; $runEmbed = $false }
     else { Fail "The embedding worker needs -EmbedToken (admin app, Laptops page)." }
   }
+  foreach ($w in @(@("llm", $runLlm, $LlmToken, "LLM"), @("embed", $runEmbed, $EmbedToken, "embedding"))) {
+    if ($w[1] -and $w[2] -and (Enrolled $w[0])) {
+      Write-Host "    The $($w[3]) worker keeps its identity from an earlier join; if its certificate expired (offline more than a day), it enrolls again with this token when it starts."
+    }
+  }
   if (-not $runLlm -and -not $runEmbed) { Fail "Nothing to run: give at least one token (-LlmToken and/or -EmbedToken)." }
 }
 
@@ -300,6 +306,9 @@ while ((Get-Date) -lt $deadline) {
     Write-Host "Status page: http://127.0.0.1:7800   Control it with: .\fog.ps1 status | pause | resume | stop | start"
     Start-Process "http://127.0.0.1:7800"
     exit 0
+  }
+  if ($states -contains "expired") {
+    Fail "This laptop's certificate expired (offline more than a day): ask the host for a new invite, then run .\fog.ps1 leave and join again."
   }
   if ($states -contains "refused") {
     Fail "The orchestrator refused a worker: its token was already used, expired or revoked. Run .\fog.ps1 leave, then join again."

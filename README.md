@@ -68,8 +68,10 @@ On macOS and Linux: `./host.sh …` and `./fog.sh …`. More detail and troubles
 | `harness/`, `tests/` | The orchestrator with simulated laptops, and the tests (see below) |
 
 **Security.** Each laptop makes its own key, which never leaves it. The orchestrator signs a certificate for it, and
-every connection is mutual TLS; results and tasks are signed both ways. An invite carries one-time tokens (the host
-stores only their hashes) and the host's certificate, so nothing secret crosses the Wi-Fi. Every laptop that joins
+every connection is mutual TLS; results and tasks are signed both ways. Certificates last 24 hours and renew while
+connected: a laptop away longer joins again with a new invite, and its workers enroll again by themselves. An invite
+carries one-time tokens (the host stores only their hashes) and the host's certificate, so nothing secret crosses the
+Wi-Fi. Every laptop that joins
 sees the CVs' text: send only fictional samples, or CVs whose owners agreed. Account passwords are stored as scrypt
 hashes; after 5 wrong ones for a username (or 20 from one browser) in 10 minutes, sign-in waits 1 minute, then 2, 4,
 up to 15.

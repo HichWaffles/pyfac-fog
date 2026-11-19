@@ -9,7 +9,9 @@ It runs the unchanged agent from resume_extractor (enrollment, mutual TLS, signe
   The orchestrator sees a pause through the heartbeat (free_slots 0, paused), so nothing changes on its side;
 - what the orchestrator scores it by: the laptop's hardware (from join.ps1 / join.sh, which see the real machine
   rather than Docker's VM) and the exact build of each model it holds (quantisation and digest, from Ollama), in its
-  capabilities; and how busy the laptop is with other things, in each heartbeat."""
+  capabilities; and how busy the laptop is with other things, in each heartbeat;
+- a way back for a laptop that stayed offline more than a day (its 24-hour certificate expired, so it can't renew):
+  it enrolls again with the token of a new invite, or stops in the state "expired" saying what to do."""
 from __future__ import annotations
 
 import asyncio
@@ -20,6 +22,7 @@ import signal
 import time
 from pathlib import Path
 
+import grpc
 import httpx
 
 from node.agent import AGENT_VERSION, Agent, NodeRefused, parser
@@ -28,6 +31,18 @@ from pyfac_fog import FOG_VERSION
 from pyfac_fog.control import serve
 
 log = logging.getLogger("fog")
+
+# A laptop's certificate lasts 24 hours and renews only over a live session, so one that stayed offline longer can't
+# connect again. Its identity (in the worker's Docker volume) is replaced with a fresh enrollment when an invite's
+# token is at hand; otherwise the worker stops with this message.
+EXPIRED_MESSAGE = ("This laptop's certificate expired (offline more than a day): ask the host for a new invite, "
+                   "then run fog leave and join again.")
+EXPIRY_MARGIN_S = 300                      # a certificate this close to its end is treated as expired
+IDENTITY_FILES = ("node.crt", "node.key", "keys.json", "ca.crt")
+
+
+class IdentityExpired(NodeRefused):
+    """This worker's certificate expired and no token could enroll it again."""
 
 
 class FogAgent(Agent):
@@ -118,12 +133,70 @@ class FogAgent(Agent):
         msg.heartbeat.util.cpu, msg.heartbeat.util.ram = self._util
         return msg
 
+    # ── identity ─────────────────────────────────────────────────────────────────────────────────────────
     async def enroll(self) -> None:
+        await self._replace_expired_identity()
         if not (self.dir / "node.crt").exists():
             self._set("enrolling")
         await super().enroll()
 
+    def _cert_lapsed(self) -> bool:
+        return (not self.args.insecure_dev and (self.dir / "node.crt").exists()
+                and self._cert_expires_in_h() * 3600 < EXPIRY_MARGIN_S)
+
+    async def _replace_expired_identity(self) -> None:
+        """An expired certificate (or one with minutes left) can't open a session, so it can never renew: enroll again
+        with ENROLLMENT_TOKEN (from a new invite), keeping the old identity as *.expired. The old identity is put back
+        when enrollment fails, so the next start tries again. Without a token, or when the orchestrator refuses it,
+        IdentityExpired: the worker stops and says what to do. A certificate with a few minutes left is kept in those
+        cases instead: a session may still renew it."""
+        if not self._cert_lapsed():
+            return
+        still_valid = self._cert_expires_in_h() > 0
+        if not self.args.enroll_token:
+            if still_valid:
+                return
+            log.error("the certificate expired %.1f h ago and no enrollment token is set", -self._cert_expires_in_h())
+            raise IdentityExpired(EXPIRED_MESSAGE)
+        log.warning("the certificate %s: enrolling again with the invite's token",
+                    "expires in minutes" if still_valid else f"expired {-self._cert_expires_in_h():.1f} h ago")
+        moved = self._set_identity_aside()
+        self._set("enrolling")
+        try:
+            await Agent.enroll(self)
+        except grpc.aio.AioRpcError as exc:
+            self._restore_identity(moved)
+            if exc.code() not in (grpc.StatusCode.UNAUTHENTICATED, grpc.StatusCode.PERMISSION_DENIED):
+                self._set("reconnecting", f"enrolling again: {exc.code().name} {exc.details()}")
+                raise                                     # the host unreachable: retried like any lost session
+            log.error("enrolling again was refused (%s %s): the token was already used, expired or revoked",
+                      exc.code().name, exc.details())
+            if still_valid:
+                return
+            raise IdentityExpired(EXPIRED_MESSAGE) from exc
+        except BaseException:
+            self._restore_identity(moved)
+            raise
+
+    def _set_identity_aside(self) -> list[str]:
+        moved = []
+        for name in IDENTITY_FILES:
+            path = self.dir / name
+            if path.exists():
+                os.replace(path, self.dir / f"{name}.expired")
+                moved.append(name)
+        return moved
+
+    def _restore_identity(self, moved: list[str]) -> None:
+        for name in IDENTITY_FILES:
+            if name in moved:
+                os.replace(self.dir / f"{name}.expired", self.dir / name)
+            else:
+                (self.dir / name).unlink(missing_ok=True)       # half-written by the failed enrollment
+
     async def session(self) -> None:
+        # A laptop that slept for more than a day comes back with an expired certificate while the worker runs.
+        await self._replace_expired_identity()
         if not self.builds:                                         # PULL_MODELS=false skips ensure_models
             await self._read_builds()
         self._set("connecting" if self.state in ("starting", "pulling_models", "enrolling") else "reconnecting",
@@ -250,7 +323,7 @@ async def _main(args) -> None:
     try:
         await agent.run()
     except NodeRefused as exc:
-        agent._set("refused", str(exc))
+        agent._set("expired" if isinstance(exc, IdentityExpired) else "refused", str(exc))
         log.error("%s", exc)
         # Keep the status page up so the laptop's owner can read why, until the container is stopped.
         await agent.stopping.wait()

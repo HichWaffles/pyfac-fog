@@ -221,6 +221,8 @@ class Agent:
                 backoff = 1.0
                 if self.stopping.is_set():
                     return
+            except NodeRefused:
+                raise                                    # e.g. an identity a subclass found unusable: no retrying
             except grpc.aio.AioRpcError as exc:
                 if exc.code() in (grpc.StatusCode.PERMISSION_DENIED, grpc.StatusCode.UNAUTHENTICATED):
                     raise NodeRefused(f"orchestrator refused this node: {exc.code().name} {exc.details()}") from exc
