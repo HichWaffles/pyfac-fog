@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Runs the class fog on this macOS or Linux laptop, all in Docker: one command (Windows: host.ps1).
-#   ./host.sh                   start (or restart) everything, then open the dashboard
+#   ./host.sh                   start (or restart) everything, then open the dashboard. The images are the stable
+#                               build on GHCR, and the updater keeps the host on it (every push to main)
 #   ./host.sh invite ali        ali's invite, host/invites/ali.invite: hand it over yourself; works once, for 24 hours
 #   ./host.sh account add ali   an account for the admin app and the recruiting site; its password is shown once
 #                               (also: account reset|disable|enable|remove <name>, account list). The first start
 #                               makes the owner, "admin" (admin@fog.local), and shows its password.
 #   ./host.sh status | logs | stop
 # Options for start: --allow-code (a class code anyone who sees the screen can use; default: invites only),
-# --invites-only, --new-code, --host-ip ADDRESS, --index-ollama URL (build the skill index through another machine's
+# --build (the images built from this folder; updates off), --invites-only, --new-code, --host-ip ADDRESS, --index-ollama URL (build the skill index through another machine's
 # Ollama), --local-index (through an Ollama container here). By default the index is copied from the dev database
 # when it's on this machine (resume_extractor's dev Postgres: only the ontology tables, no CV): the host runs no model.
 set -euo pipefail
@@ -20,7 +21,7 @@ fail() { printf '\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
 
 CMD=${1:-start}; [ $# -gt 0 ] && shift
 ACTION=""
-ALLOW=false ONLY=false NEW=false HOST_IP_ARG="" NAME="" INDEX_OLLAMA="" LOCAL_INDEX=false
+BUILD=false ALLOW=false ONLY=false NEW=false HOST_IP_ARG="" NAME="" INDEX_OLLAMA="" LOCAL_INDEX=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --allow-code) ALLOW=true; shift ;;
@@ -29,6 +30,7 @@ while [ $# -gt 0 ]; do
     --host-ip) HOST_IP_ARG="$2"; shift 2 ;;
     --index-ollama) INDEX_OLLAMA="$2"; shift 2 ;;
     --local-index) LOCAL_INDEX=true; shift ;;
+    --build) BUILD=true; shift ;;
     -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
     *) if [ "$CMD" = account ] && [ -z "$ACTION" ]; then ACTION="$1"; else NAME="$1"; fi; shift ;;
   esac
@@ -72,10 +74,16 @@ case "$CMD" in
     printf '# Made by host.sh: this laptop'"'"'s class secrets and address. Never share or commit.\nPOSTGRES_PASSWORD=%s\nAPI_KEY=%s\nDATA_ENCRYPTION_KEY=%s\nCLASS_CODE=%s\nINVITES_ONLY=%s\nHOST_IP=%s\n' \
       "$PG" "$API" "$FERNET" "$CODE" "$ONLY_VAL" "$IP" > "$ENV_FILE"
     printf 'INDEX_OLLAMA_URL=%s\nCOMPOSE_PROFILES=%s\nFOG_AUTH_SECRET=%s\n' "$INDEX_OLLAMA" "$PROFILES" "$AUTH" >> "$ENV_FILE"
+    if $BUILD; then echo "UPDATES=off" >> "$ENV_FILE"; else echo "UPDATES=on" >> "$ENV_FILE"; fi
     # The dev database holds the skill index init copies (the ontology tables only): started when it's on this machine.
     [ -n "$(docker ps -a -q --filter 'name=^resume_extractor-postgres-1$')" ] && docker start resume_extractor-postgres-1 >/dev/null 2>&1 || true
-    step "Building and starting (the first time: images, ClamAV's signatures and the skill index, 10 to 15 minutes)"
-    "${COMPOSE[@]}" up -d --build --remove-orphans || { "${COMPOSE[@]}" logs --tail 30 init orchestrator; fail "Starting failed (errors above)."; }
+    step "Getting the images and starting (the first time: images, ClamAV's signatures and the skill index, 10 to 15 minutes)"
+    if $BUILD; then UP=(up -d --build --remove-orphans); else
+      # The stable build from GHCR; what can't be downloaded (no internet, packages still private) is built here.
+      "${COMPOSE[@]}" pull --ignore-pull-failures --quiet || true
+      UP=(up -d --remove-orphans)
+    fi
+    "${COMPOSE[@]}" "${UP[@]}" || { "${COMPOSE[@]}" logs --tail 30 init orchestrator; fail "Starting failed (errors above)."; }
     shown=""
     for _ in $(seq 300); do
       s=$(state); [ -n "$s" ] && echo "$s" | grep -q '"orchestrator": {' && break

@@ -11,3 +11,5 @@ config
 .env
 .env.bak
 extractor/tests
+host/.env
+host/invites

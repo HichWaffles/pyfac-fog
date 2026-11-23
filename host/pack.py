@@ -1,5 +1,5 @@
 """Builds the class kit: one zip for classmates' laptops, with what joining needs and extractor/ to build the worker
-images from (they aren't public on GHCR).
+images from when GHCR's can't be downloaded (packages still private, no internet).
 
     python host/pack.py      → host/run/kit/pyfac-fog-class.zip
 

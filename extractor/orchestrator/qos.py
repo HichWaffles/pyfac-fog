@@ -258,6 +258,18 @@ def hardware_factor(caps: dict, task_type: str) -> float:
     return max(0.05, min(2.0, f * QUANT_SPEED.get(quant, 1.0)))
 
 
+def release_compatible(caps: dict, ours: str) -> tuple[dict, str | None]:
+    """A laptop on another release (commit) than the orchestrator's gets no task at all (it's marked `outdated`, which
+    `supports` honours): with every push to main deployed, laptop and orchestrator always run the same commit. With
+    no release of our own (a local build, development), nothing is checked."""
+    theirs = str(caps.get("release") or "")
+    if not ours or theirs == ours:
+        return caps, None
+    why = (f"outdated: runs release {theirs[:7] or 'unknown'}, the host runs {ours[:7]}; "
+           "it gets no work until its updater brings it to the new release")
+    return caps | {"outdated": why}, why
+
+
 def llm_compatible(caps: dict, allowed: set[str]) -> tuple[dict, str | None]:
     """A node whose LLM quantisation is not one we validated gets no LLM task. A node that declares none (agents
     before pyfac-fog) runs the default tag, Q4_K_M."""
@@ -296,6 +308,8 @@ def supports(node: NodeView, task: TaskView) -> bool:
     if node.capabilities.get("no_embedding") and is_embed_type(task.type):
         return False
     if node.capabilities.get("no_llm") and uses_llm(task.type):
+        return False
+    if node.capabilities.get("outdated"):
         return False
     types = node.capabilities.get("task_types", [])
     return any(task.type == t or (t.endswith("*") and task.type.startswith(t[:-1])) for t in types)

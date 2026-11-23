@@ -10,6 +10,10 @@
 #                  TLS, for the laptops; its API stays inside this compose network
 #   dashboard      the join desk on 7900 for the class network (join page, kit, code joins), and the class page and
 #                  the orchestrator view on 127.0.0.1:7901 for this laptop only
+#   updater        follows the `stable` build on GHCR (every push to main): it swaps the dashboard, then the
+#                  orchestrator, which finishes its own steps first; laptops deliver theirs when it's back
+#                  (pyfac_fog/updater.py). UPDATES=off in host/.env turns it off
+# The images come from GHCR (ghcr.io/hichwaffles/…:stable); host.ps1 builds them here when it can't download them.
 # Ports: 7900, 8443, 8444 and 127.0.0.1:7901 unless DESK_PORT, SESSION_PORT, ENROLL_PORT, DASHBOARD_PORT say otherwise
 # (a second host on one machine, for testing: laptops then get the ports from their invite).
 name: pyfac-class
@@ -65,9 +69,9 @@ services:
 
   init:
     build: &orchestrator-build
-      context: ../extractor
-      dockerfile: orchestrator/Dockerfile
-    image: pyfac-class-orchestrator:latest
+      context: ..
+      dockerfile: host/orchestrator.Dockerfile
+    image: &orchestrator-image ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-class-orchestrator:${FOG_IMAGE_TAG:-stable}
     environment:
       <<: *orchestrator-env
       OLLAMA_URL: ${INDEX_OLLAMA_URL:-http://ollama-embed:11434}
@@ -78,7 +82,6 @@ services:
     entrypoint: ["python", "/init/init.py"]
     command: []
     volumes:
-      - ./init.py:/init/init.py:ro
       - ../extractor/data/ontology/esco:/app/data/ontology/esco:ro     # ESCO zips, if you have them (optional)
     depends_on:
       postgres:
@@ -88,8 +91,11 @@ services:
   orchestrator:
     <<: *hardened
     build: *orchestrator-build
-    image: pyfac-class-orchestrator:latest
+    image: *orchestrator-image
     restart: unless-stopped
+    # On stop (an update, host.ps1 stop) it takes no new step, drains the laptops and lets its own steps finish
+    # (STOP_WAIT_S, 90 s): the grace is above that.
+    stop_grace_period: 120s
     environment:
       <<: *orchestrator-env
       MODE: fog
@@ -105,12 +111,9 @@ services:
       INBOX_BACKEND: none
       SKILL_LINKS_AUTO_RUN: "false"
       LLM_QUANTIZATIONS: Q4_K_M,Q8_0
-    # The fog's planner over the extractor's: merge on the host, cleanup beside skill linking (pyfac_fog/planner.py).
-    entrypoint: ["python", "/fog/planner.py"]
-    command: []
+    # The image runs the fog's planner over the extractor's: merge on the host, cleanup beside skill linking.
     volumes:
       - orchestrator:/data                   # the PKI (the class CA: back it up, never share ca.key) and the CV files
-      - ../pyfac_fog/planner.py:/fog/planner.py:ro
     ports:
       - "${SESSION_PORT:-8443}:8443"         # laptops' sessions (mutual TLS)
       - "${ENROLL_PORT:-8444}:8444"          # enrollment (TLS, a one-time token)
@@ -125,7 +128,7 @@ services:
     build:
       context: ..
       dockerfile: host/Dockerfile
-    image: pyfac-class-dashboard:latest
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-class-dashboard:${FOG_IMAGE_TAG:-stable}
     restart: unless-stopped
     environment:
       API_URL: http://orchestrator:8080
@@ -148,6 +151,25 @@ services:
     depends_on:
       orchestrator:
         condition: service_healthy
+
+  updater:
+    build:
+      context: ..
+      dockerfile: docker/updater.Dockerfile
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-updater:${FOG_IMAGE_TAG:-stable}
+    restart: unless-stopped
+    environment:
+      UPDATES: ${UPDATES:-on}                # off: it only says so, and changes nothing
+      UPDATE_PROJECT: pyfac-class
+      UPDATE_SERVICES: dashboard,orchestrator
+      UPDATE_STOP_S: dashboard=10,orchestrator=110
+      UPDATE_INTERVAL_S: ${UPDATE_INTERVAL_S:-120}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock    # the Docker engine: it can swap containers (root on this machine)
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
 volumes:
   pgdata:

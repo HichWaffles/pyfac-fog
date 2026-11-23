@@ -33,16 +33,21 @@ function problems(s: AdminState): string[] {
   if (by.stalled) out.push(`${by.stalled} stalled job(s): fix the cause, then Retry in the jobs table.`);
   if ((o.jobs.oldest_queued_s || 0) > 300) out.push(`A CV has waited ${ago(o.jobs.oldest_queued_s)} to start.`);
   for (const n of s.nodes || []) {
-    if (n.excluded) out.push(`${n.name}: gets no work (${n.excluded}).`);
+    if (n.outdated) out.push(`${n.name} runs release ${short(n.release)}, the host ${short(o.release)}: no work until its updater brings it along (or on it: fog update).`);
+    else if (n.excluded) out.push(`${n.name}: gets no work (${n.excluded}).`);
     if (n.status === "suspect") out.push(`${n.name}: not answering (missed heartbeats or failing).`);
   }
   for (const f of o.jobs.failures_7d || []) if (!f.student) out.push(`${f.n} job(s) failed on our side: ${f.code}.`);
   return out;
 }
 
+/** A release (commit) as people read it: its first 7 characters; none = a local build. */
+const short = (r?: string | null) => (r ? r.slice(0, 7) : "local build");
+
 function nodeTone(n: LiveNode): [Tone, string] {
   if (n.status === "revoked") return ["bad", "revoked"];
   if (n.status !== "active") return ["warn", n.status];
+  if (n.outdated) return ["bad", "outdated"];
   if (n.paused) return ["warn", "paused"];
   return n.active ? ["run", `working (${n.active}/${n.max_concurrency})`] : ["ok", "waiting"];
 }
@@ -71,6 +76,7 @@ function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }) {
                   <span className="border-l-4 pl-2 font-medium text-blue-50" style={{ borderColor: colorOf(n.name) }}>{n.name}</span>
                   <span className="small mt-1">{n.tier} · {(n.task_types || []).join(", ")}</span>
                   <span className="small">agent {o?.agent_version || "?"} · seen {ago(o?.last_seen_s)} ago</span>
+                  <span className={`small font-mono ${n.outdated ? "!text-red-300" : ""}`}>release {short(n.release)}{n.outdated ? " (outdated)" : ""}</span>
                 </td>
                 <td>
                   <Status tone={tone} text={word} showWord />
@@ -81,7 +87,7 @@ function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }) {
                   <span className="font-mono text-xs text-blue-100">{modelText(n.model)}</span>
                   {n.model && typeof n.model === "object" && <span className="small">{[n.model.parameters, n.model.digest && `build ${n.model.digest.slice(0, 12)}`].filter(Boolean).join(" · ")}</span>}
                   <span className="small">{machine(n.hardware, true)}</span>
-                  {n.excluded && <span className="small !text-red-300">no work: {n.excluded}</span>}
+                  {n.excluded && !n.outdated && <span className="small !text-red-300">no work: {n.excluded}</span>}
                 </td>
                 <td>{n.util != null ? `${Math.round(n.util * 100)} %` : "-"}</td>
                 <td><span className="font-display text-xl font-light text-blue-50">{sc.reliability ?? "—"}</span>
@@ -264,7 +270,7 @@ function App() {
           <span className="inline-flex items-center gap-3"><Status tone={!s ? "idle" : issues.length ? "warn" : "ok"} />
             {!s ? "Loading…" : issues.length ? `${issues.length} ${issues.length > 1 ? "things need" : "thing needs"} attention` : "Everything is working"}</span>
         </h1>
-        <div className="text-sm text-muted"><Refreshed at={at} />{o ? ` · ${o.mode} mode · ${o.pipeline_version}` : ""}</div>
+        <div className="text-sm text-muted"><Refreshed at={at} />{o ? ` · ${o.mode} mode · ${o.pipeline_version} · release ${short(o.release)}` : ""}</div>
       </div>
       {issues.length > 0 && <ul className="mb-6 space-y-1 rounded-xl border border-amber-300/20 bg-amber-300/5 px-5 py-3 text-sm text-amber-100">{issues.map((i) => <li key={i}>{i}</li>)}</ul>}
 

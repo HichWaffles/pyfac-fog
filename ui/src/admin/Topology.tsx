@@ -49,6 +49,7 @@ const ABOUT: Record<string, { title: string; text: ReactNode }> = {
   clam: { title: "Orchestrator → ClamAV", text: "clamd on 3310, inside the host: every file is scanned for viruses before anything opens it." },
   session: { title: "Laptop worker ⇄ orchestrator: the session", text: "gRPC on 8443 with mutual TLS: both sides prove who they are with certificates from the fog's own CA. One long-lived two-way stream per worker. Down: tasks (Assign, signed by the orchestrator), cancels, pings. Up: acknowledgements, results (signed by the laptop's key), failures, heartbeats every 10 s with free slots, battery and load. See it live in Requests." },
   enroll: { title: "Laptop → enrollment (once)", text: "gRPC on 8444 with server TLS: a new worker sends its one-time token from the invite and a certificate request; the key never leaves the laptop. It comes back with its certificate and joins the session port." },
+  update: { title: "GitHub → the updaters: new releases", text: "HTTPS to GitHub's registry (GHCR), every two minutes or so: every push to main is tested, built and tagged stable. The host's updater swaps the dashboard, then the orchestrator, which first finishes the steps it runs (laptops keep theirs and deliver them when it's back). Each laptop has its own updater: it pauses a worker, waits for its tasks, swaps it and resumes it. A laptop on another release than the host's gets no work until then (Overview shows each one's release)." },
   ollama: { title: "Worker → its model server", text: "HTTP on 11434, inside the laptop: the worker asks its own Ollama (qwen3 4B to read CVs, qwen3-embedding to make vectors). Models never run on the host." },
 };
 
@@ -75,7 +76,10 @@ function build(nodes: LiveNode[]) {
   N.push({ id: "you", type: "box", position: { x: 0, y: 40 }, data: { title: "Your browser", sub: "dashboard, orchestrator view", tone: "outside" } });
   N.push({ id: "class", type: "box", position: { x: 0, y: 250 }, data: { title: "Classmates' browsers", sub: "join page, kit, class code", tone: "outside" } });
   // the host
-  N.push({ id: "host", type: "zone", position: { x: 300, y: 0 }, data: { label: "Host laptop · Docker network", w: 560, h: 520 }, zIndex: -1, selectable: false });
+  N.push({ id: "host", type: "zone", position: { x: 300, y: 0 }, data: { label: "Host laptop · Docker network", w: 560, h: 640 }, zIndex: -1, selectable: false });
+  N.push({ id: "ghcr", type: "box", position: { x: 0, y: 520 }, data: { title: "GitHub registry (GHCR)", sub: "every push to main, tagged stable", tone: "outside" } });
+  N.push({ id: "upd", type: "box", position: { x: 320, y: 520 }, data: { title: "Updater", sub: "swaps the dashboard, then the orchestrator", ports: ["Docker engine"], tone: "host" } });
+  edge("update", "ghcr", "upd", "HTTPS · pulls stable", { dashed: true, color: "rgba(148,163,184,0.55)" });
   N.push({ id: "dash", type: "box", position: { x: 320, y: 40 }, data: { title: "Dashboard server", sub: "pages, join desk, invites, accounts", ports: [":7901 (127.0.0.1)", ":7900 (network)"], tone: "host" } });
   N.push({ id: "orch", type: "box", position: { x: 610, y: 150 }, data: { title: "Orchestrator", sub: "pipeline, scheduler, gateway", ports: [":8080 API", ":8443 sessions", ":8444 enroll"], tone: "host" } });
   N.push({ id: "pg", type: "box", position: { x: 320, y: 360 }, data: { title: "Postgres + pgvector", sub: "class database (pyfac_class)", ports: [":5432"], tone: "store" } });
@@ -101,7 +105,8 @@ function build(nodes: LiveNode[]) {
       const wy = y + 40 + i * 170;
       const role = (w.task_types || []).every((t) => t.startsWith("embed") || t === "link_embed") ? "search vectors" : "reads CVs";
       const live = w.status === "active";
-      N.push({ id: `w:${w.id}`, type: "box", position: { x: X + 20, y: wy }, data: { title: w.name, sub: `${role} · ${live ? (w.paused ? "paused" : w.active ? `working (${w.active})` : "waiting") : w.status}`, ports: [":7800 its page (127.0.0.1)"], tone: "laptop", color, dim: !live } });
+      const release = `${w.outdated ? "outdated: " : "release "}${w.release ? w.release.slice(0, 7) : "local build"}`;
+      N.push({ id: `w:${w.id}`, type: "box", position: { x: X + 20, y: wy }, data: { title: w.name, sub: `${role} · ${live ? (w.outdated ? "outdated, no work" : w.paused ? "paused" : w.active ? `working (${w.active})` : "waiting") : w.status}`, ports: [":7800 its page (127.0.0.1)", release], tone: "laptop", color, dim: !live } });
       N.push({ id: `o:${w.id}`, type: "box", position: { x: X + 310, y: wy }, data: { title: "Ollama", sub: modelText(w.model) || "its model", ports: [":11434 (on the laptop)"], tone: "laptop", color, dim: !live } });
       edge(`session:${w.id}`, "orch", `w:${w.id}`, `gRPC · mTLS · :8443${w.rtt_ms != null && live ? ` · ${Math.round(w.rtt_ms)} ms` : ""}`,
         { color: live ? color : "rgba(148,163,184,0.35)", animated: live && w.active > 0, both: true });
@@ -112,7 +117,7 @@ function build(nodes: LiveNode[]) {
   // Joining happens once per worker, before its session: one line for it, from a laptop that's joining.
   N.push({ id: "joining", type: "box", position: { x: X + 20, y: Math.max(y, 260) }, data: { title: "A laptop joining", sub: "its invite's one-time token", ports: [":8444 enrollment"], tone: "outside", dim: true } });
   edge("enroll", "joining", "orch", "TLS · :8444 · once", { dashed: true, color: "rgba(148,163,184,0.55)", sourceHandle: "lo", targetHandle: "t" });
-  return { nodes: N, edges: E, height: Math.max(560, Math.max(y, 260) + 120) };
+  return { nodes: N, edges: E, height: Math.max(680, Math.max(y, 260) + 120) };
 }
 
 export function TopologyTab({ nodes }: { nodes: LiveNode[] }) {

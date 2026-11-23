@@ -12,7 +12,7 @@ reading with their GPU. Everything runs in Docker: the only thing to install is
 .\host.ps1                       # Windows    (macOS, Linux: ./host.sh)
 ```
 
-First run: 10 to 15 minutes (images, virus signatures, skill index). It opens the dashboard,
+First run: 10 to 15 minutes (downloading the images, virus signatures, skill index). It opens the dashboard,
 <http://127.0.0.1:7901>; the orchestrator view (each CV as a graph of its steps) is <http://127.0.0.1:7901/admin>.
 On Windows, accept the administrator prompt once: it opens ports 7900, 8443 and 8444 to the network.
 
@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File .\join.ps1 -Invite .\ali.invite      # 
 ./join.sh --invite ./ali.invite                                                # macOS, Linux
 ```
 
-It builds the images and downloads the models the first time (about 3.5 GB with an NVIDIA GPU, 1 GB without; run
+It downloads the images and the models the first time (about 3.5 GB with an NVIDIA GPU, 1 GB without; run
 `join.ps1 -Prepare` beforehand to do that at home), then opens the laptop's own page, <http://127.0.0.1:7800>, with a
 Pause button.
 
@@ -44,6 +44,17 @@ Pause button.
 |---|---|
 | `.\host.ps1 status` · `logs` · `stop` | `.\fog.ps1 status` · `pause` · `resume` · `stop` · `leave` |
 | `.\host.ps1 -AllowCode`: a join code on the dashboard instead of invites (anyone who sees it can join) | `.\join.ps1 -Class <host> -Code <code> -Name <name>` with that code |
+
+**Updates** come by themselves. Every push to main is tested, built and tagged `stable` on GHCR (see Deployment
+below). An updater on the host and on each laptop checks every couple of minutes and swaps in the new release
+without cutting work short:
+
+- A laptop pauses its worker, waits for the worker's tasks, swaps the worker and resumes it.
+- The host's orchestrator finishes its own steps first. Laptops keep their results and deliver them when it's back.
+
+A laptop on another release than the host's gets no work until it catches up. Overview and Topology show each one's
+release, marked *outdated* when it's behind. By hand: `.\fog.ps1 update` on a laptop, or `.\host.ps1 -Build` for a
+host built from this folder (development; updates are off then).
 
 **Accounts** for the admin app and the recruiting site: a username and password each, not Google (which can't
 send anyone back to a classroom address). The host's first start makes the owner, `admin`, and shows its password
@@ -87,4 +98,28 @@ python -m harness.run            # the real orchestrator with simulated laptops:
 cd ui && npm run dev             # the pages with hot reload, against a running host
 ```
 
-`.github/workflows/` runs the tests and builds the laptop images on every push.
+## Deployment
+
+`.github/workflows/deploy.yml`, on every push to main:
+
+1. **Tests.** `tests.yml` runs them, against Postgres.
+2. **Images.** Every image is built with the commit baked in (`FOG_BUILD`) and pushed as `sha-<commit>`:
+   - `pyfac-class-orchestrator`: the orchestrator, with the fog's planner and the host's setup inside.
+   - `pyfac-class-dashboard`.
+   - `pyfac-fog-llm` and `pyfac-fog-embed`: the laptop workers.
+   - `pyfac-fog-status`: a laptop's page.
+   - `pyfac-fog-updater`.
+3. **Release.** Only once every image is built, each one is tagged `stable` (and `latest`).
+
+The updaters follow `stable` (`pyfac_fog/updater.py`):
+
+- They talk to the machine's Docker engine and pull only the images their own containers name.
+- Each new container gets its old container's settings: ports, volumes, GPU and networks.
+- A release that isn't healthy within four minutes is rolled back to the previous one.
+
+The newest push wins: an older run never moves `stable` back. Layers are cached between runs, so a small commit means
+a small download.
+
+**Once, by hand:** make each `pyfac-*` package public. On GitHub, open the package, then **Package settings → Change
+visibility → Public**. Laptops and the host can then download the images without logging in. Until then, `host` and
+`join` build the images themselves from the folder, and the updaters just log that they can't pull.

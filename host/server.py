@@ -119,7 +119,7 @@ def state() -> dict:
     """Everything the dashboard shows, in one call."""
     out: dict = {"code": "" if CONFIG["invites_only"] else CONFIG["code"], "invites_only": CONFIG["invites_only"],
                  "host_ip": CONFIG["host_ip"], "port": CONFIG["port"],
-                 "nodes": [], "jobs": [], "orchestrator": None}
+                 "nodes": [], "jobs": [], "orchestrator": None, "release": os.environ.get("FOG_BUILD") or None}
     try:
         out["orchestrator"] = api("GET", "/readyz").json()
         out["nodes"] = api("GET", "/admin/nodes").json()

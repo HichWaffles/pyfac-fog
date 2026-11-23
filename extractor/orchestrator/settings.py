@@ -84,6 +84,11 @@ class Settings(BaseSettings):
     # that build, since another quantisation gives slightly different vectors; empty = read it from Ollama at start
     # when embeddings run there, else not checked.
     llm_quantizations: str = "Q4_K_M,Q8_0"
+    # The build this orchestrator runs (the commit its image was built from, FOG_BUILD, set by CI). A laptop on another
+    # build gets no work until it updates (its updater follows the same release). Empty: no check (development).
+    fog_build: str = ""
+    # On shutdown (an update, docker stop), how long to let the steps running on the host itself finish first.
+    stop_wait_s: float = 90.0
     embed_digest: str = ""
     review_profiles: bool = False                 # an LLM checks each profile against its CV (an extra call per CV)
     relink_max_active: int = 4                    # relink jobs at a time (spec 01 §6.6); 0 turns relinking off

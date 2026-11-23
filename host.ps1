@@ -3,8 +3,11 @@
   Runs the fog's host on this laptop, all in Docker: one command.
 
 .DESCRIPTION
-  .\host.ps1                     start (or restart) everything, then open the dashboard. The first time: builds the
-                                 images, ClamAV downloads its signatures (5 to 10 minutes), the skill index is built.
+  .\host.ps1                     start (or restart) everything, then open the dashboard. The first time: downloads
+                                 the images (the stable build on GHCR), ClamAV downloads its signatures (5 to 10
+                                 minutes), the skill index is built. Then the updater keeps the host on the stable
+                                 build: every push to main reaches it within minutes, without cutting a CV short.
+  .\host.ps1 -Build              the images built from this folder instead (development); updates are then off
   .\host.ps1 invite -Name ali    ali's invite, host\invites\ali.invite: hand it over yourself (USB, AirDrop, in
                                  person). Ali runs: .\join.ps1 -Invite .\ali.invite. Works once, for 24 hours.
   .\host.ps1 account -Name ali   an account for the admin app and the recruiting site (username and password):
@@ -35,7 +38,8 @@ param(
   [switch] $InvitesOnly,
   [switch] $NewCode,
   [string] $IndexOllama = "",
-  [switch] $LocalIndex
+  [switch] $LocalIndex,
+  [switch] $Build
 )
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -117,6 +121,7 @@ switch ($Command) {
     $v.HOST_IP = Lan-Ip
     if ($IndexOllama) { $v.INDEX_OLLAMA_URL = $IndexOllama }
     $v.COMPOSE_PROFILES = $(if ($LocalIndex) { "local-index" } else { "" })
+    $v.UPDATES = $(if ($Build) { "off" } else { "on" })     # a local build would be swapped for the stable one otherwise
     Save-Env $v
     Ensure-Firewall
 
@@ -124,8 +129,14 @@ switch ($Command) {
     if (Native { docker ps -a -q --filter "name=^resume_extractor-postgres-1$" }) {
       $null = Native { docker start resume_extractor-postgres-1 }
     }
-    Step "Building and starting (the first time: images, ClamAV's signatures and the skill index, 10 to 15 minutes)"
-    Loud { docker @Compose up -d --build --remove-orphans }
+    Step "Getting the images and starting (the first time: images, ClamAV's signatures and the skill index, 10 to 15 minutes)"
+    if ($Build) {
+      Loud { docker @Compose up -d --build --remove-orphans }
+    } else {
+      # The stable build from GHCR; what can't be downloaded (no internet, packages still private) is built here.
+      Loud { docker @Compose pull --ignore-pull-failures --quiet }
+      Loud { docker @Compose up -d --remove-orphans }
+    }
     if ($LASTEXITCODE -ne 0) {
       Loud { docker @Compose logs --tail 30 init orchestrator }
       Fail "Starting failed. The errors are above; everything: .\host.ps1 logs"

@@ -1,0 +1,118 @@
+# Continuous deployment: every push to main is tested, built and released to every machine of the fog.
+#
+#   1. tests      the whole suite (tests.yml)
+#   2. images     every image, built with the commit baked in (FOG_BUILD) and pushed as sha-<commit>:
+#                   ghcr.io/<owner>/pyfac-class-orchestrator   host/orchestrator.Dockerfile  (the host's orchestrator)
+#                   ghcr.io/<owner>/pyfac-class-dashboard      host/Dockerfile               (dashboard, join desk, kit)
+#                   ghcr.io/<owner>/pyfac-fog-llm              extractor/node/Dockerfile + docker/Dockerfile
+#                   ghcr.io/<owner>/pyfac-fog-embed            extractor/node/Dockerfile.embed + docker/Dockerfile
+#                   ghcr.io/<owner>/pyfac-fog-status           docker/status-ui.Dockerfile   (a laptop's own page)
+#                   ghcr.io/<owner>/pyfac-fog-updater          docker/updater.Dockerfile
+#   3. release    only once all of them are built: each sha-<commit> is tagged `stable` (and `latest`). The updaters on
+#                 the host and on every laptop follow `stable` (pyfac_fog/updater.py): within a few minutes everyone
+#                 runs this commit, and the orchestrator gives work only to laptops on its own build.
+#
+# The layers are cached between runs (GitHub's cache), so a commit that changes little makes laptops download little.
+# Once, by hand: make each package public (GitHub → the package → Package settings → Change visibility → Public), so
+# laptops and the host download them without logging in. Until then they build the images themselves.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# The newest push wins: an older run never moves `stable` back.
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  images:
+    needs: tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: pyfac-class-orchestrator
+            dockerfile: host/orchestrator.Dockerfile
+          - image: pyfac-class-dashboard
+            dockerfile: host/Dockerfile
+          - image: pyfac-fog-status
+            dockerfile: docker/status-ui.Dockerfile
+          - image: pyfac-fog-updater
+            dockerfile: docker/updater.Dockerfile
+          - image: pyfac-fog-llm
+            dockerfile: docker/Dockerfile
+            base: extractor/node/Dockerfile
+          - image: pyfac-fog-embed
+            dockerfile: docker/Dockerfile
+            base: extractor/node/Dockerfile.embed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Names
+        id: names
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "image=ghcr.io/$owner/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          echo "base=ghcr.io/$owner/${{ matrix.image }}-base" >> "$GITHUB_OUTPUT"
+      # A laptop worker is the extractor's node image with the fog's layer on it: the node image first (its own
+      # package, never pulled by laptops), then the layer, FROM it.
+      - name: The node image
+        if: matrix.base
+        uses: docker/build-push-action@v6
+        with:
+          context: extractor
+          file: ${{ matrix.base }}
+          push: true
+          tags: ${{ steps.names.outputs.base }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}-base
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-base
+      - name: The image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.names.outputs.image }}:sha-${{ github.sha }}
+          build-args: |
+            FOG_BUILD=${{ github.sha }}
+            ${{ matrix.base && format('NODE_IMAGE={0}:sha-{1}', steps.names.outputs.base, github.sha) || '' }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  release:
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag this commit stable
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for image in pyfac-class-orchestrator pyfac-class-dashboard pyfac-fog-status pyfac-fog-updater pyfac-fog-llm pyfac-fog-embed; do
+            name="ghcr.io/$owner/$image"
+            docker buildx imagetools create -t "$name:stable" -t "$name:latest" "$name:sha-${GITHUB_SHA}"
+          done
+          echo "Released ${GITHUB_SHA::7}: the host and the laptops pick it up within a few minutes." >> "$GITHUB_STEP_SUMMARY"

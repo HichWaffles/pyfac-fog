@@ -19,7 +19,7 @@ agreed.
    ./join.sh --prepare
    ```
 
-   It looks at your GPU, builds the images and downloads the models: about 3.5 GB with an NVIDIA GPU (4 GB or more),
+   It looks at your GPU, downloads the images and the models: about 3.5 GB with an NVIDIA GPU (4 GB or more),
    about 1 GB without. It ends with **Ready**.
 
    On a Mac with Apple silicon, install Ollama first (<https://ollama.com>) so the CV reader uses the Mac's GPU;
@@ -47,6 +47,9 @@ laptop is doing. **Pause** there any time you need it; it finishes what it start
 .\fog.ps1 pause      # no new work
 .\fog.ps1 resume
 ```
+
+Your laptop **updates itself** while it's in the fleet: when a new release comes out, it pauses, finishes the
+tasks it's running, switches to the new release and takes work again. Nothing to do. Your page shows the release.
 
 ## After
 

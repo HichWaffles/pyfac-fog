@@ -10,6 +10,8 @@ export interface LiveNode {
   id: string; name: string; status: string; tier: string; active: number; max_concurrency: number; rtt_ms: number | null;
   paused: boolean; battery: { level: number; charging: boolean } | null; util: number | null; task_types: string[];
   model: Model | null; hardware: Hardware | null; excluded: string | null; scores: Scores; stats: Record<string, TypeStats>;
+  /** The commit its image was built from; outdated: not the host's, so it gets no work until its updater catches up. */
+  release?: string | null; outdated?: boolean;
 }
 
 export interface Step { type: string; status: string; laptop: string | null; ms: number | null }
@@ -20,12 +22,12 @@ export interface ClassJob {
 }
 export interface ClassState {
   code: string; invites_only?: boolean; host_ip: string; port: number; nodes: LiveNode[]; jobs: ClassJob[]; error?: string;
-  orchestrator: { ready: boolean } | null;
+  orchestrator: { ready: boolean; release?: string | null } | null; release?: string | null;
 }
 
 export interface Check { ok: boolean; ms?: number | null; detail?: string | null; model?: string; backend?: string; revision?: number | null }
 export interface Overview {
-  mode: string; pipeline_version: string; workers_available: boolean;
+  mode: string; pipeline_version: string; workers_available: boolean; release?: string | null;
   jobs: { by_status: Record<string, number>; oldest_queued_s: number | null; oldest_running_s: number | null;
     last_24h: { completed: number; failed: number; last_hour: number; median_minutes: number | null };
     failures_7d: { code: string; n: number; student: boolean }[] };
@@ -78,5 +80,5 @@ export interface WorkerStatus {
   battery?: { level: number; charging: boolean } | null; min_battery: number; cert_expires_in_h?: number | null;
   model?: string; embed_model?: string; build?: { quantization?: string } | null;
   recent?: { type: string; outcome: string; seconds: number; ago_seconds: number }[];
-  agent_version?: string; fog_version?: string; peers?: number[];
+  agent_version?: string; fog_version?: string; peers?: number[]; release?: string | null;
 }

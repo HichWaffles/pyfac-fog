@@ -207,7 +207,7 @@ EOF
 get_images() {
   step "Getting the images (first time: a few minutes)"
   docker compose pull --ignore-buildable --quiet || fail "Couldn't download the model server image. Check the internet connection and rerun."
-  WORKER_SERVICES+=(status-ui)
+  WORKER_SERVICES+=(status-ui updater)
   docker compose pull --quiet "${WORKER_SERVICES[@]}" 2>/dev/null && return 0
   # The worker images aren't public: build them here, from extractor/ (this repo's copy of the extractor).
   [ -f extractor/node/Dockerfile ] || \

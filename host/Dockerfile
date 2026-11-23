@@ -28,4 +28,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONPATH=/app UI_DIR=/app/ui SAMPLES_DIR=/app/host/samp
 EXPOSE 7900 7999
 HEALTHCHECK --interval=10s --timeout=4s --start-period=10s \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:7900/join', timeout=3).status == 200 else 1)"
+# The commit this image was built from (CI sets it). Last, so a new commit changes only this.
+ARG FOG_BUILD=""
+ENV FOG_BUILD=${FOG_BUILD}
 CMD ["python", "host/server.py"]

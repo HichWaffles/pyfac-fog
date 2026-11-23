@@ -13,11 +13,24 @@ You need Docker Desktop. Everything else comes in the images.
 ./host.sh             # macOS, Linux
 ```
 
-That's the whole setup. The first time it builds the images, ClamAV downloads its signatures and the skill index is
+That's the whole setup. The first time it downloads the images (the `stable` release on GHCR), ClamAV downloads its signatures and the skill index is
 built: 10 to 15 minutes. On Windows it also opens ports 7900, 8443 and 8444 in the firewall (Windows asks for
 administrator rights, once). Later starts take seconds. It opens the dashboard, <http://127.0.0.1:7901>: put it on the
 projector. The orchestrator's view is <http://127.0.0.1:7901/admin>: health, the queue, every laptop in detail, the
 scheduler's decisions, and each CV as a graph of its steps with where each one ran.
+
+## Updates
+
+Every push to main reaches the host and the laptops within a few minutes, during class too. Nothing to do:
+
+- The host's updater swaps the dashboard, then the orchestrator.
+- The orchestrator stops handing out work. It finishes the steps it runs itself and comes back on the new release.
+  Laptops keep their running tasks and deliver the results once it's back.
+- A laptop's updater pauses each worker, waits for its tasks, swaps it and resumes it.
+
+A laptop on an older release gets no work until it has updated. The orchestrator view shows each laptop's release,
+in red when it's outdated. A release that doesn't start healthy is rolled back to the previous one.
+`.\host.ps1 -Build` runs images built from this folder instead (development); updates are then off.
 
 ## Let friends in
 
@@ -60,6 +73,7 @@ it off again; `-NewCode` changes it.
 | The address looks wrong (`10.147…` is often a VPN) | `.\host.ps1 -HostIp <your Wi-Fi address>` (`ipconfig` shows it) |
 | CVs stay "waiting for a laptop" | No CV reader connected: someone with an NVIDIA GPU joins, or a strong laptop joins with `-CpuLlm` (minutes per CV) |
 | A laptop "gets no work" | Its reason is on the orchestrator view: usually another build of a model. On that laptop: `docker compose down`, then the join command again |
+| A laptop shows **outdated** | It runs an older release than the host. Its updater brings it along within minutes. If it stays outdated (no internet, updates off), run `.\fog.ps1 update` on that laptop |
 | "refused by the orchestrator" on a friend's laptop | Their invite was already used, expired or revoked: make a new one |
 | A friend's laptop says its certificate expired; the orchestrator logs `CERTIFICATE_VERIFY_FAILED: certificate has expired` | It was offline more than a day: laptop certificates last 24 hours and renew only while connected. Make them a new invite; joining with it, the worker enrolls again by itself (a new laptop on the orchestrator view; the old one stays offline) |
 | The start says the setup (init) failed | Its log is printed; often the model download for the skill index was cut off. Rerun `.\host.ps1` |

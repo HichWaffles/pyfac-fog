@@ -9,6 +9,10 @@
 #   nvidia  LLM on the NVIDIA GPU     cpu     LLM on the CPU (works anywhere, slow)
 #   neither nvidia nor cpu: the laptop's own Ollama at OLLAMA_URL=http://host.docker.internal:11434 (macOS, AMD).
 #
+# Updates: the images come from GHCR, tag `stable` (every push to main). The updater checks every couple of minutes;
+# on a new build it pauses a worker, waits for its tasks, swaps it and resumes it (pyfac_fog/updater.py). A worker on
+# an older build gets no work from the orchestrator. UPDATES=off in .env turns the updater off (`fog update` by hand).
+#
 # Status page: http://127.0.0.1:7800 (status-ui: every worker on one page; each worker also serves it on 7801, 7802).
 # The ports are published on 127.0.0.1 only: nothing outside the laptop can reach them.
 name: pyfac-fog
@@ -33,7 +37,7 @@ services:
       dockerfile: docker/Dockerfile
       args:
         NODE_IMAGE: ${NODE_IMAGE_LLM:-ghcr.io/hichwaffles/resume-node-llm:${NODE_IMAGE_TAG:-latest}}
-    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-llm:${FOG_IMAGE_TAG:-latest}
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-llm:${FOG_IMAGE_TAG:-stable}
     environment:
       NODE_NAME: ${NODE_NAME:-laptop}-llm
       FOG_ROLE: llm
@@ -55,7 +59,7 @@ services:
       dockerfile: docker/Dockerfile
       args:
         NODE_IMAGE: ${NODE_IMAGE_EMBED:-ghcr.io/hichwaffles/resume-node-embed:${NODE_IMAGE_TAG:-latest}}
-    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-embed:${FOG_IMAGE_TAG:-latest}
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-embed:${FOG_IMAGE_TAG:-stable}
     environment:
       NODE_NAME: ${NODE_NAME:-laptop}-embed
       FOG_ROLE: embed
@@ -76,10 +80,31 @@ services:
     build:
       context: .
       dockerfile: docker/status-ui.Dockerfile
-    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-status:${FOG_IMAGE_TAG:-latest}
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-status:${FOG_IMAGE_TAG:-stable}
     restart: unless-stopped
     ports:
       - "127.0.0.1:7800:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  # Keeps the services above on the stable build: see the top of this file.
+  updater:
+    build:
+      context: .
+      dockerfile: docker/updater.Dockerfile
+    image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-updater:${FOG_IMAGE_TAG:-stable}
+    restart: unless-stopped
+    environment:
+      UPDATES: ${UPDATES:-on}           # off: it only says so, and changes nothing
+      UPDATE_PROJECT: pyfac-fog
+      UPDATE_SERVICES: status-ui,worker-embed,worker-llm
+      UPDATE_DRAIN: worker-llm=http://worker-llm:7801,worker-embed=http://worker-embed:7802
+      UPDATE_STOP_S: worker-llm=20,worker-embed=20,status-ui=5
+      UPDATE_INTERVAL_S: ${UPDATE_INTERVAL_S:-120}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # the Docker engine: it can swap containers (root on this laptop)
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

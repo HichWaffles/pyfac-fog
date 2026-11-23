@@ -154,9 +154,17 @@ class App:
             await asyncio.sleep(5 if starting else self.settings.health_snapshot_s)
 
     async def stop(self) -> None:
-        self.stopping = True
+        self.stopping = True                       # the scheduler hands out nothing more
         for live in self.nodes.values():
-            live.queue.put_nowait(("drain", None))
+            live.queue.put_nowait(("drain", None))  # laptops finish what they run; they deliver it on reconnecting
+        # The steps running on the host itself (scan, merge, linking lookups, saving) finish before it goes: an update
+        # (docker stop, with a grace period above this) then cuts nothing short. Past stop_wait_s, what's left is redone
+        # at the next start (_recover), at no attempt's cost.
+        deadline = time.time() + self.settings.stop_wait_s
+        while self._mine and time.time() < deadline:
+            await asyncio.sleep(0.25)
+        if self._mine:
+            log.warning("stopping with %d host step(s) still running: they run again at the next start", len(self._mine))
         for t in self._loops:
             t.cancel()
         await self._flush_stats()

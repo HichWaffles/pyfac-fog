@@ -13,3 +13,6 @@ FROM nginxinc/nginx-unprivileged:1.27.3-alpine
 COPY docker/status-ui.nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=ui /ui/dist/status.html /usr/share/nginx/html/index.html
 EXPOSE 8080
+# The commit this image was built from (CI sets it). Last, so a new commit changes only this.
+ARG FOG_BUILD=""
+ENV FOG_BUILD=${FOG_BUILD}

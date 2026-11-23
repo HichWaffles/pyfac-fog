@@ -100,7 +100,8 @@ function App() {
                 <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-blue-300/10 pt-4 text-sm">
                   {[["Done", s.done], ["Failed", s.failed], s.connected_seconds != null && ["Connected for", secs(s.connected_seconds)],
                     s.battery && ["Battery", `${Math.round(s.battery.level)} %${s.battery.charging ? ", charging" : ""}`],
-                    s.cert_expires_in_h != null && ["Certificate renews in", secs(Math.round(s.cert_expires_in_h * 3600))]]
+                    s.cert_expires_in_h != null && ["Certificate renews in", secs(Math.round(s.cert_expires_in_h * 3600))],
+                    ["Release", s.release ? s.release.slice(0, 7) : "local build"]]
                     .filter(Boolean).map((f) => { const [k, val] = f as [string, string | number]; return <div key={k}><dt className="inline text-blue-200/65">{k} </dt><dd className="tabular inline font-medium text-white">{val}</dd></div>; })}
                 </dl>
               )}

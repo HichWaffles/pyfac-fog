@@ -19,4 +19,7 @@ COPY --from=ui /ui/dist/status.html /app/pyfac_fog/status.html
 ENV STATUS_PORT=7801
 EXPOSE 7801
 
+# The commit this image was built from (CI sets it). Last, so a new commit changes only this.
+ARG FOG_BUILD=""
+ENV FOG_BUILD=${FOG_BUILD}
 ENTRYPOINT ["python", "-m", "pyfac_fog.agent"]

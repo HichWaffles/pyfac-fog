@@ -110,7 +110,9 @@ class FogAgent(Agent):
                                   "ram_mb": int(env("FOG_RAM_MB") or 0) or ram, "os": env("FOG_OS")}.items() if v}
 
     def capabilities(self) -> dict:
-        caps = super().capabilities() | {"hardware": self.hardware()}
+        # release: the commit this image was built from (FOG_BUILD, set by CI): the orchestrator gives work only to
+        # laptops on its own release, and the updater (pyfac_fog/updater.py) keeps this one on the latest.
+        caps = super().capabilities() | {"hardware": self.hardware(), "release": os.environ.get("FOG_BUILD", "")}
         if "llm" in caps:
             caps["llm"] = caps["llm"] | self.builds.get(self.args.model, {})
         if "embedder" in caps:
@@ -216,6 +218,11 @@ class FogAgent(Agent):
         # Started by the agent when the orchestrator's Welcome arrives: from here the laptop is connected.
         self.connected_since = time.time()
         self._set("connected")
+        # A drain from the orchestrator (it was stopping: an update, a restart) lasts until this new session; a pause
+        # the laptop's owner set stays. Without this, every laptop would sit paused after each update of the host.
+        if self.paused and not self.paused_by_laptop and not self.stopping.is_set():
+            self.paused = False
+            log.info("the orchestrator is back: taking work again")
         if self._sampler is None:
             try:
                 import psutil  # noqa: F401
@@ -299,7 +306,7 @@ class FogAgent(Agent):
             "build": self.builds.get(self.args.model if self.runs_llm() else self.args.embed_model),
             "hardware": self.hardware(),
             "cert_expires_in_h": round(self._cert_expires_in_h(), 1) if (self.dir / "node.crt").exists() else None,
-            "agent_version": AGENT_VERSION, "fog_version": FOG_VERSION,
+            "agent_version": AGENT_VERSION, "fog_version": FOG_VERSION, "release": os.environ.get("FOG_BUILD") or None,
         }
 
 

@@ -140,7 +140,7 @@ async def overview(app) -> dict:
                       "task_types": caps.get("task_types") or [], "power": caps.get("power"),
                       "last_seen_s": _age_s(r["last_seen_at"]), "enrolled_at": r["enrolled_at"].isoformat()})
     return {
-        "mode": s.mode, "pipeline_version": s.pipeline_version, "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "mode": s.mode, "pipeline_version": s.pipeline_version, "release": s.fog_build or None, "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "workers_available": app.workers_available(),
         "jobs": {"by_status": status, "oldest_queued_s": _age_s(oldest["queued"]),
                  "oldest_running_s": _age_s(oldest["running"]), "relinks_active": relinks,

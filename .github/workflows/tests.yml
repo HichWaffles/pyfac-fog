@@ -4,7 +4,9 @@ name: tests
 
 on:
   push:
+    branches-ignore: [main]     # main: deploy.yml runs these first, then builds and releases
   pull_request:
+  workflow_call:
 
 jobs:
   test:

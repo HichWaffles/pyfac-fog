@@ -66,7 +66,7 @@ def build_api(app: App) -> FastAPI:
         from orchestrator.ontology import index_status
         status = await index_status(app.pool, settings.embed_model)
         return {"ready": status["ready"], "ontology": status, "nodes": sum(1 for n in app.nodes.values() if n.status == "active"),
-                "mode": settings.mode}
+                "mode": settings.mode, "release": settings.fog_build or None}
 
     @api.post("/v1/jobs", status_code=202, dependencies=[Depends(require_key)])
     async def submit(file: UploadFile = File(...), priority: int = Form(5), profile: str = Form("staged"),
@@ -165,7 +165,8 @@ def build_api(app: App) -> FastAPI:
                         "battery": None if v.battery_level is None else {"level": v.battery_level, "charging": v.charging},
                         "util": round(v.util, 2), "task_types": caps.get("task_types", []),
                         "model": caps.get("llm") or caps.get("embedder"), "hardware": caps.get("hardware"),
-                        "excluded": caps.get("no_llm") or caps.get("no_embedding"),
+                        "excluded": caps.get("outdated") or caps.get("no_llm") or caps.get("no_embedding"),
+                        "release": caps.get("release") or None, "outdated": bool(caps.get("outdated")),
                         "scores": qos.node_scores(v, [n.view for n in app.nodes.values()]),
                         "stats": {t: {"reliability": round(s.reliability, 3), "throughput": s.throughput,
                                       "assignments": s.assignments, "consecutive_failures": s.consecutive_failures,

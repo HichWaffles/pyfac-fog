@@ -239,7 +239,7 @@ function Get-Images {
   docker compose pull --ignore-buildable --quiet
   if ($LASTEXITCODE -ne 0) { Fail "Couldn't download the model server image. Check the internet connection and rerun." }
   $workers = @(); if ($runLlm) { $workers += "worker-llm" }; if ($runEmbed) { $workers += "worker-embed" }
-  $workers += "status-ui"
+  $workers += "status-ui", "updater"
   $null = Native { docker compose pull --quiet @workers }
   if ($LASTEXITCODE -eq 0) { return }
   # The worker images aren't public: build them here, from extractor\ (this repo's copy of the extractor).

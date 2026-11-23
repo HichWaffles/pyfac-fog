@@ -8,6 +8,7 @@ import type { ClassJob, ClassState, LiveNode } from "../types";
 
 function laptopState(n: LiveNode): [Tone, string, string] {
   if (n.status === "revoked") return ["bad", "revoked", ""];
+  if (n.outdated) return ["bad", "outdated", `release ${n.release ? n.release.slice(0, 7) : "local build"}: updating, no work until then`];
   if (n.excluded) return ["bad", "gets no work", n.excluded];
   if (n.status === "offline") return ["bad", "not reachable", ""];
   if (n.status === "suspect") return ["warn", "not answering", ""];
