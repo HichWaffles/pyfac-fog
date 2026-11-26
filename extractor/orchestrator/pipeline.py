@@ -87,7 +87,7 @@ class Fail:
     detail: str
 
 
-# ── Planning ───────────────────────────────────────────────────────────
+# Planning
 
 
 def _by_type(tasks: list[asyncpg.Record]) -> dict[str, list[asyncpg.Record]]:
@@ -658,7 +658,7 @@ def segment_embed_text(seg: dict) -> str:
     return "\n".join(p for p in parts if p)[:2000] or "(empty)"
 
 
-# ── Internal steps ─────────────────────────────────────────────────────
+# Internal steps
 
 
 async def run_scan(app, conn: asyncpg.Connection, job: asyncpg.Record) -> dict:

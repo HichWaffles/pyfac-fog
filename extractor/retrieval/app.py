@@ -1131,7 +1131,7 @@ def create_app(
     async def healthz():
         return {"ok": True}
 
-    # ── the recruit app ──
+    # the recruit app
 
     recruit = [Depends(caller_secret(recruit_secret))]
 
@@ -1737,7 +1737,7 @@ def create_app(
             },
         )
 
-    # ── the data API's matching for other teams ──
+    # the data API's matching for other teams
 
     query_vectors: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()
 
@@ -1867,7 +1867,7 @@ def create_app(
             for s in page
         ]
 
-    # ── offers: job postings and PFE books (core/offers.py in the orchestrator; migration 0015) ──
+    # offers: job postings and PFE books (core/offers.py in the orchestrator; migration 0015)
     # A book is read by the orchestrator (scan, text, split into offers, one reading each, vectors); this service
     # submits it, lists a sponsor's books and offers, keeps a recruiter's corrections, and ranks the sponsor's pool
     # against an offer with the same search as the search box (must-haves first, then the fused channels).
@@ -2295,7 +2295,7 @@ def create_app(
             "year": {"kept": years, "preset": preset, "counts": year_counts, "unknown": unknown},
         }
 
-    # ── one student's most relevant sponsors and offers (the data API's GET /v1/resumes/{job_id}/relevant) ──
+    # one student's most relevant sponsors and offers (the data API's GET /v1/resumes/{job_id}/relevant)
     # The reverse of a pool and of an offer's ranking, scored the same way: 0.7 × cosine + 0.3 × skills covered.
 
     CURRENT_SPONSORS_SQL = """SELECT s.sponsor_id, s.name, s.tier, s.description, s.description_vec, s.vec_model,
@@ -2425,7 +2425,7 @@ def create_app(
         offers.sort(key=lambda x: (-x["score"], x["title"]))
         return {"sponsors": sponsors[:limit], "offers": offers[:limit]}
 
-    # ── the PFE books students see (the site's dashboard, through the data API: MATCH_SECRET; migration 0030) ──
+    # the PFE books students see (the site's dashboard, through the data API: MATCH_SECRET; migration 0030)
 
     PUBLIC_BOOKS_SQL = """SELECT b.*, s.name AS sponsor_name FROM recruit_offer_books b
                           LEFT JOIN recruit_sponsors s ON s.sponsor_id = b.sponsor_id
@@ -2527,7 +2527,7 @@ def create_app(
             },
         )
 
-    # ── a team's own posting or resume (retrieval/custom.py), and how similar two things are ──
+    # a team's own posting or resume (retrieval/custom.py), and how similar two things are
 
     async def read(kind: str, text: str, caller: str):
         try:
@@ -2676,7 +2676,7 @@ def create_app(
             "b": b.kind,
         }
 
-    # ── the admin app ──
+    # the admin app
 
     admin = [Depends(caller_secret(admin_secret))]
 

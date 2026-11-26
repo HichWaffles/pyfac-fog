@@ -135,7 +135,7 @@ class Updater:
         self.drain_max_s, self.healthy_s, self.sleep = drain_max_s, healthy_s, sleep
         self.control = control or httpx.Client(timeout=10, trust_env=False)
 
-    # ── the workers' own control API (pyfac_fog/control.py: localhost Host header, X-Fog on POSTs) ──────────────────
+    # the workers' own control API (pyfac_fog/control.py: localhost Host header, X-Fog on POSTs)
     def _ctl(self, method: str, url: str, path: str):
         port = url.rsplit(":", 1)[-1]
         r = self.control.request(method, url + path, headers={"Host": f"127.0.0.1:{port}", "X-Fog": "1"})
@@ -178,7 +178,7 @@ class Updater:
                 self.sleep(2)
         log.warning("%s: couldn't resume it; it stays paused (fog resume)", svc)
 
-    # ── the docker side ───────────────────────────────────────────────────────────────────────────────────────────
+    # the docker side
     def containers(self) -> dict[str, dict]:
         rows = self.d.get(
             "/containers/json", all="1", filters=json.dumps({"label": [f"{COMPOSE_PROJECT}={self.project}"]})

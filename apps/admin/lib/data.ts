@@ -361,7 +361,7 @@ export async function wakeExtractor(): Promise<void> {
   }
 }
 
-// ── pyfac-data-api keys (migration 0009): made and revoked here, as pyfac_admin ──
+// pyfac-data-api keys (migration 0009): made and revoked here, as pyfac_admin
 
 export type ApiKey = {
   id: string;

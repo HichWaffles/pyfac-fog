@@ -133,7 +133,7 @@ class App:
         self._mine: set[str] = set()
         self.stopping = False
 
-    # ── lifecycle ─────────────────────────────────────────────────────
+    # lifecycle
     async def start(self) -> None:
         await self._load_nodes()
         if self.settings.mode == "fog" and not self.embed_digest:
@@ -279,7 +279,7 @@ class App:
         for j in jobs:
             await self.advance(j)
 
-    # ── engine ────────────────────────────────────────────────────────
+    # engine
     async def advance(self, job_id) -> None:
         try:
             await self._advance(job_id)
@@ -531,7 +531,7 @@ class App:
         await self.notify_status(job["id"], "failed", conn=conn, error_code=code)
         return [(str(r["node_id"]), str(r["id"])) for r in rows if r["node_id"]]
 
-    # ── site integration (spec 01 §16.0, §17.2) ───────────────────────
+    # site integration (spec 01 §16.0, §17.2)
     async def notify_status(
         self, job_id, status: str, *, conn=None, error_code: str | None = None, prefill: dict | None = None
     ) -> None:
@@ -763,7 +763,7 @@ class App:
             except Exception:
                 log.exception("sweep failed")
 
-    # ── scheduler ─────────────────────────────────────────────────────
+    # scheduler
     async def _scheduler_loop(self) -> None:
         while True:
             try:
@@ -984,7 +984,7 @@ class App:
                     str(attempt_id), "dispatch_failed", "node connection gone", outcome="failed", count_qos=False
                 )
 
-    # ── executors ─────────────────────────────────────────────────────
+    # executors
     async def _run_internal(self, attempt_id: str, task) -> None:
         async with self.internal_sem:
             started = time.perf_counter()
@@ -1030,7 +1030,7 @@ class App:
             self.local_busy -= 1
             self.wake.set()
 
-    # ── results (spec 01 §14) ─────────────────────────────────────────
+    # results (spec 01 §14)
     def _validate(self, task_type: str, output: dict, job) -> tuple[dict, list[str]]:
         if task_type in INTERNAL:
             return output, []
@@ -1289,7 +1289,7 @@ class App:
                     qos.node_scores(v, views),
                 )
 
-    # ── leases and liveness ───────────────────────────────────────────
+    # leases and liveness
     async def _lease_loop(self) -> None:
         while True:
             await asyncio.sleep(1)
@@ -1299,13 +1299,12 @@ class App:
                         FROM task_attempts WHERE outcome='active' AND executor='node' AND (
                           (acked_at IS NULL AND ack_deadline < now()) OR lease_expires_at < now() OR exec_deadline < now())""")
                 for r in rows:
-                    reason = (
-                        "no_ack"
-                        if r["acked_at"] is None and r["ack_deadline"] < utcnow()
-                        else "exec_deadline"
-                        if r["exec_deadline"] < utcnow()
-                        else "lease_expired"
-                    )
+                    if r["acked_at"] is None and r["ack_deadline"] < utcnow():
+                        reason = "no_ack"
+                    elif r["exec_deadline"] < utcnow():
+                        reason = "exec_deadline"
+                    else:
+                        reason = "lease_expired"
                     if r["node_id"]:
                         self.send(str(r["node_id"]), "cancel", (str(r["id"]), reason))
                     await self.fail(str(r["id"]), reason, reason)
@@ -1346,7 +1345,7 @@ class App:
                     live.status = new
                     log.info("node %s → %s", live.view.id, new)
 
-    # ── node messages ─────────────────────────────────────────────────
+    # node messages
     def send(self, node_id: str | None, kind: str, payload) -> bool:
         live = self.nodes.get(str(node_id)) if node_id else None
         if live is None or live.status == "offline":

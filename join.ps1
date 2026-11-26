@@ -58,7 +58,7 @@ function Fail($text) { Write-Host $text -ForegroundColor Red; exit 1 }
 # otherwise). Returns its output; $LASTEXITCODE is set as usual.
 function Native([scriptblock] $command) { $ErrorActionPreference = "Continue"; & $command 2>$null }
 
-# ── Docker ──────────────────────────────────────────────────────────────────────────────────────────────
+# Docker
 Step "Checking Docker"
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
   Fail "Docker isn't installed. Install Docker Desktop (https://www.docker.com/products/docker-desktop/), start it, and rerun."
@@ -77,7 +77,7 @@ if ($LASTEXITCODE -ne 0) {
 $null = Native { docker compose version }
 if ($LASTEXITCODE -ne 0) { Fail "This Docker has no 'docker compose'. Update Docker Desktop and rerun." }
 
-# ── Invite: everything joining needs, handed over by the host (host script: invite <name>) ─────────────────
+# Invite: everything joining needs, handed over by the host (host script: invite <name>)
 if ($Invite) {
   if (-not (Test-Path $Invite)) { Fail "-Invite: $Invite not found." }
   $lines = Get-Content $Invite
@@ -99,14 +99,14 @@ if ($Invite) {
   Write-Host "    Invite for $Name, host $Orchestrator"
 }
 
-# ── Name ────────────────────────────────────────────────────────────────────────────────────────────────
+# Name
 if (-not $Prepare) {
   if (-not $Name) { Fail "-Name is required (letters, digits and dashes, e.g. ali-laptop)." }
   if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,40}$') { Fail "-Name: letters, digits and dashes only (e.g. ali-laptop)." }
   if (-not $Class -and -not $Orchestrator) { Fail "Give -Class <host> -Code <code> (in class), or -Orchestrator <host> with tokens." }
 }
 
-# ── GPU, machine and workers ────────────────────────────────────────────────────────────────────────────
+# GPU, machine and workers
 Step "Looking at the GPU"
 $gpuName = ""; $gpuMb = 0
 if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
@@ -137,7 +137,7 @@ if ($runLlm -and -not $goodGpu -and -not $CpuLlm) {
 }
 function Enrolled($role) { [bool](Native { docker volume ls -q --filter "name=pyfac-fog_identity-$role" }) }
 
-# ── In class: tokens, address and certificate from the host ─────────────────────────────────────────────
+# In class: tokens, address and certificate from the host
 if ($Class -and -not $Prepare) {
   Step "Asking the class host for this laptop's tokens"
   $hostPart = if ($Class -match ':') { $Class } else { "${Class}:7900" }
@@ -185,7 +185,7 @@ if ($runEmbed) { $profiles += "embed" }
 $peers = @(); if ($runLlm) { $peers += "7801" }; if ($runEmbed) { $peers += "7802" }
 Write-Host "    Workers: $(if ($runLlm) { 'LLM (' + $(if ($goodGpu) { 'GPU' } else { 'CPU' }) + ')' }) $(if ($runEmbed) { 'embeddings (CPU)' })"
 
-# ── ca.crt ──────────────────────────────────────────────────────────────────────────────────────────────
+# ca.crt
 New-Item -ItemType Directory -Force config | Out-Null
 if ($Ca) {
   Step "Copying the orchestrator's certificate"
@@ -198,7 +198,7 @@ if (-not $Prepare) {
   if (-not (Select-String -Quiet -Path config\ca.crt -Pattern "BEGIN CERTIFICATE")) { Fail "config\ca.crt isn't a PEM certificate." }
 }
 
-# ── .env ────────────────────────────────────────────────────────────────────────────────────────────────
+# .env
 # Base images built here from the bundled source (Get-Images) are kept across reruns.
 $nodeImages = ""
 if (Test-Path .env) { $nodeImages = (Get-Content .env | Where-Object { $_ -match '^NODE_IMAGE_(LLM|EMBED)=' }) -join "`n" }
@@ -233,7 +233,7 @@ $script:portLines
   [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot ".env"), $envText)
 }
 
-# ── Images ──────────────────────────────────────────────────────────────────────────────────────────────
+# Images
 function Get-Images {
   Step "Getting the images (first time: a few minutes)"
   docker compose pull --ignore-buildable --quiet
@@ -268,7 +268,7 @@ Step "Writing .env"
 Write-Env
 Get-Images
 
-# ── Prepare: the models too, then stop ──────────────────────────────────────────────────────────────────
+# Prepare: the models too, then stop
 if ($Prepare) {
   $servers = @()
   if ($runLlm) { $servers += , @($(if ($goodGpu) { "ollama" } else { "ollama-cpu" }), $Model) }
@@ -286,12 +286,12 @@ if ($Prepare) {
   exit 0
 }
 
-# ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
+# Start
 Step "Starting"
 docker compose up -d --remove-orphans
 if ($LASTEXITCODE -ne 0) { Fail "docker compose up failed. See the errors above." }
 
-# ── Wait until accepted ─────────────────────────────────────────────────────────────────────────────────
+# Wait until accepted
 Step "Waiting for the orchestrator to accept this laptop (a first start also downloads the models)"
 $deadline = (Get-Date).AddMinutes(20); $last = @{}
 while ((Get-Date) -lt $deadline) {

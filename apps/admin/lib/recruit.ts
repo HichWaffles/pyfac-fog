@@ -206,7 +206,7 @@ export async function setSeatCap(sponsorId: number, cap: number | null, by: stri
   ]);
 }
 
-// ── The admin app's own audit trail ──
+// The admin app's own audit trail
 
 /** Who changed access or settings. Never throws: an audit row that can't be written is logged instead. */
 export async function audit(
@@ -228,7 +228,7 @@ export async function audit(
   }
 }
 
-// ── pyfac-retrieval ──
+// pyfac-retrieval
 
 export type PoolPreview = {
   total: number;

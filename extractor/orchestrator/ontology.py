@@ -368,7 +368,7 @@ async def index_status(pool: asyncpg.Pool, model: str) -> dict:
     }
 
 
-# ── Linking lookups (spec 01 §6.5) ─────────────────────────────────────
+# Linking lookups (spec 01 §6.5)
 
 
 @dataclass

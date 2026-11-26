@@ -492,7 +492,7 @@ def choose(
     return best, ranked
 
 
-# ── per-laptop scores (admin app) ───────────────────────────────────────────────────────────────────────────────
+# per-laptop scores (admin app)
 
 
 def _geomean(pairs: list[tuple[float, float]]) -> float | None:

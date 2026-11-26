@@ -39,7 +39,7 @@ def all_done(check: Checks, states: dict) -> None:
     check(done == len(states), f"every CV completed ({done}/{len(states)})")
 
 
-# ── scenarios: each sets up laptops, drives events, and checks the outcome ─────────────────────────────────
+# scenarios: each sets up laptops, drives events, and checks the outcome
 async def steady(fleet: Fleet, cvs: int, check: Checks) -> list:
     for name in ("amel", "badr", "chiraz"):
         await fleet.add(Laptop(name))
@@ -133,7 +133,7 @@ SCENARIOS = {
 }
 
 
-# ── report ─────────────────────────────────────────────────────────────────────────────────────────────────
+# report
 async def report(name: str, fleet: Fleet, jobs: list, check: Checks) -> str:
     attempts = await fleet.attempts(jobs)
     seconds = await fleet.job_seconds(jobs)

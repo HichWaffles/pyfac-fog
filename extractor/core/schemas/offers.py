@@ -130,7 +130,7 @@ class OfferLLM(BaseModel):
     )
 
 
-# ── tasks ────────────────────────────────────────────────────────────────
+# tasks
 
 
 class OfferSplitInput(BaseModel):

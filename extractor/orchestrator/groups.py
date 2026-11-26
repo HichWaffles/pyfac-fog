@@ -63,7 +63,7 @@ GROUP_PREFIX = "custom:group:"
 TOOL_PREFIX = "custom:tool:"
 
 
-# ── the model's answers ────────────────────────────────────────────────
+# the model's answers
 
 
 class ToolAnswer(BaseModel):
@@ -119,7 +119,7 @@ def slug(label: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", normalize_label(label)).strip("-")[:60]
 
 
-# ── tools ──────────────────────────────────────────────────────────────
+# tools
 
 
 async def unlinked(conn, limit: int) -> list[dict]:
@@ -304,7 +304,7 @@ async def review_tools(app, limit: int = 100) -> dict:
     return {"tools_approved": approved, "tools_rejected": rejected}
 
 
-# ── groups ─────────────────────────────────────────────────────────────
+# groups
 
 
 async def ungrouped(conn, limit: int) -> list[dict]:

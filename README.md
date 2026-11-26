@@ -69,10 +69,10 @@ On macOS and Linux: `./host.sh …` and `./fog.sh …`. More detail and troubles
 
 | | |
 |---|---|
-| `host.ps1`, `host.sh`, `host/` | The host: `host/compose.yml` (database, ClamAV, orchestrator, dashboard), `host/dashboard/` (dashboard, join desk, invites) |
+| `host.ps1`, `host.sh`, `host/` | The host: `host/compose.yml` (database, ClamAV, orchestrator, dashboard, updater), `host/dashboard/` (the dashboard server: class page, orchestrator view, join desk, invites) |
 | `join.ps1`, `join.sh`, `fog.ps1`, `fog.sh`, `docker-compose.yml` | A friend's laptop: the workers and their page on 7800 |
 | `ui/` | Every page: React, Vite, Tailwind, in PYFAC 12's design. Built inside Docker |
-| `pyfac_fog/` | The laptop worker: resume_extractor's agent plus pause and a status API |
+| `pyfac_fog/` | The laptop worker (resume_extractor's agent plus pause and a status API), and the updater every machine runs |
 | `extractor/` | The extractor (`resume_extractor`: orchestrator, pipeline, agent, recruiting service), the fog's own code; `pyfac_fog/` layers sit on it |
 | `apps/` | The admin app and the recruiting site, signing in by username and password (`lib/fog-auth.ts`) |
 | `pyfac_fog/planner.py`, `pyfac_fog/accounts.py` | The fog's planner over the extractor's (merge on the host, cleanup beside linking); the accounts |
@@ -96,6 +96,13 @@ Postgres (`docker compose -f extractor/docker-compose.dev.yml up -d postgres`).
 python -m pytest                 # laptop side, join desk, every fog scenario (Postgres on 127.0.0.1:55432, or HARNESS_PG)
 python -m harness.run            # the real orchestrator with simulated laptops: slow, flaky, unplugged, paused, dropped
 cd ui && npm run dev             # the pages with hot reload, against a running host
+```
+
+**Style.** One formatter per language, checked in CI before the tests:
+
+```bash
+pip install ruff==0.8.4 && ruff check --fix . && ruff format .     # Python, configured in pyproject.toml
+npm install && npm run format                                     # TypeScript in ui/ and apps/ (Prettier)
 ```
 
 ## Deployment

@@ -318,7 +318,7 @@ export async function skillSuggestions(email: string, prefix: string): Promise<s
   return res ? ((await res.json()) as { skills: string[] }).skills : [];
 }
 
-// ── offers: job postings and PFE books (pyfac-retrieval /internal/recruit/offers) ──
+// offers: job postings and PFE books (pyfac-retrieval /internal/recruit/offers)
 
 export type Requirement = { skill: string; level: "must" | "nice"; quote: string; concept_uri: string | null };
 

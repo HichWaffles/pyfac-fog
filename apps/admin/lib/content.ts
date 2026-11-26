@@ -44,7 +44,7 @@ const q = <T>(sql: string, params: unknown[] = []) => run<T>("CONTENT_DATABASE_U
 /** Students. */
 const sq = <T>(sql: string, params: unknown[] = []) => run<T>("STUDENT_DATABASE_URL", sql, params);
 
-// ── Sponsors ─────────────────────────────────────────────────────────
+// Sponsors
 
 export const TIERS = ["PLATINUM", "GOLD", "SILVER", "BRONZE"] as const;
 export type Tier = (typeof TIERS)[number];
@@ -158,7 +158,7 @@ export async function logoInUse(url: string): Promise<boolean> {
   return (await q(`SELECT 1 FROM pyfac.sponsors WHERE logo_url = $1 LIMIT 1`, [url])).length > 0;
 }
 
-// ── Event settings (pyfac.site_settings; the site falls back to its defaults for a missing key) ──
+// Event settings (pyfac.site_settings; the site falls back to its defaults for a missing key)
 
 // resume_skip: "on" lets students skip the resume and fill in their profile by hand (off by default: no row).
 export const SETTING_KEYS = ["event_start", "event_end", "tagline", "resume_skip"] as const;
@@ -184,7 +184,7 @@ export async function saveSetting(key: SettingKey, value: string): Promise<void>
   }
 }
 
-// ── Students ─────────────────────────────────────────────────────────
+// Students
 
 export type StudentRow = {
   // name: as on their profile (what the dashboard and sponsors show), else their Google account's.

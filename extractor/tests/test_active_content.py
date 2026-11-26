@@ -48,7 +48,7 @@ def pdf_with(build) -> bytes:
     return data
 
 
-# ── DOCX ────────────────────────────────────────────────────────────────
+# DOCX
 
 
 def test_plain_docx_and_hyperlinks_are_fine():
@@ -99,7 +99,7 @@ def test_extract_refuses_active_docx_before_reading_text():
     assert err.value.code == "active_content"
 
 
-# ── PDF ─────────────────────────────────────────────────────────────────
+# PDF
 
 
 def test_plain_pdf_and_uri_links_are_fine():

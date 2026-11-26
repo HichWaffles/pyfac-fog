@@ -24,7 +24,7 @@ service NodeGateway {
   rpc FetchSource(FetchSourceRequest) returns (stream SourceChunk);
 }
 
-// ── Enrollment and renewal ─────────────────────────────────────────────
+// Enrollment and renewal
 
 message EnrollRequest {
   string token = 1;              // single-use enrollment token
@@ -50,7 +50,7 @@ message RenewResponse {
   google.protobuf.Timestamp not_after = 2;
 }
 
-// ── Session: node → orchestrator ───────────────────────────────────────
+// Session: node → orchestrator
 
 message NodeMessage {
   string id = 1;                 // uuid, for logs and dedup
@@ -122,7 +122,7 @@ message Pong {
   string nonce = 1;
 }
 
-// ── Session: orchestrator → node ───────────────────────────────────────
+// Session: orchestrator → node
 
 message OrchestratorMessage {
   string id = 1;
@@ -167,7 +167,7 @@ message Drain {}
 
 message RenewNeeded {}
 
-// ── Source file transfer ───────────────────────────────────────────────
+// Source file transfer
 
 message FetchSourceRequest {
   string attempt_id = 1;

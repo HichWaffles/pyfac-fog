@@ -122,7 +122,7 @@ class Agent:
             }
         return caps
 
-    # ── identity ──────────────────────────────────────────────────────
+    # identity
     def _key(self) -> ec.EllipticCurvePrivateKey:
         path = self.dir / "node.key"
         if not path.exists():
@@ -194,7 +194,7 @@ class Agent:
             ("x-node-name", self.args.name),
         )
 
-    # ── session ───────────────────────────────────────────────────────
+    # session
     async def ensure_models(self) -> None:
         """Waits for Ollama and pulls missing models, so a fresh laptop container is ready without manual steps."""
         async with httpx.AsyncClient(base_url=self.args.ollama_url.rstrip("/"), timeout=None) as http:

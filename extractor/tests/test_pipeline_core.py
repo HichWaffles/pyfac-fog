@@ -72,7 +72,7 @@ def split(**overrides) -> SplitLLM:
     return SplitLLM(**base)
 
 
-# ── split check and segmentation ───────────────────────────────────────
+# split check and segmentation
 
 
 def test_ranges_are_derived_from_starts_and_cover_every_line():
@@ -150,7 +150,7 @@ def test_small_sections_are_batched_and_big_ones_are_not():
     ]
 
 
-# ── dates and skill facts ──────────────────────────────────────────────
+# dates and skill facts
 
 
 @pytest.mark.parametrize(
@@ -231,7 +231,7 @@ def test_spoken_languages_linked_as_skills_move_to_languages():
     assert [(l.language, l.raw) for l in languages] == [("English", "B2"), ("Arabic", "maternel")]
 
 
-# ── handlers: only literal evidence survives ───────────────────────────
+# handlers: only literal evidence survives
 
 
 def test_invented_skills_are_dropped():
@@ -443,7 +443,7 @@ def test_link_batches_fit_the_small_context():
     assert len(link_batches([dict(small, key=f"s{i}") for i in range(20)], 8, 4000)) == 3, "the count cap still applies"
 
 
-# ── Output-quality regressions found on a real run (2026-10-13) ────────
+# Output-quality regressions found on a real run (2026-10-13)
 
 
 class _Scripted:
@@ -1171,7 +1171,7 @@ def test_contact_location_keeps_only_the_parts_the_header_writes():
     assert (loc.city, loc.state_or_region, loc.country, loc.country_code) == ("Sousse", None, None, "TN")
 
 
-# ── activities, personal details, references, search vectors (2026-10-14) ──
+# activities, personal details, references, search vectors (2026-10-14)
 
 STUDENT_CV = "\n".join(
     [

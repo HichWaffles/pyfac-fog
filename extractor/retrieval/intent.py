@@ -92,13 +92,11 @@ class Spoken(BaseModel):
     @property
     def label(self) -> str:
         """How the page names it: "English C1", "French (fluent)", "German"."""
-        return (
-            f"{self.language} {self.cefr}"
-            if self.cefr
-            else f"{self.language} ({self.proficiency})"
-            if self.proficiency
-            else self.language
-        )
+        if self.cefr:
+            return f"{self.language} {self.cefr}"
+        if self.proficiency:
+            return f"{self.language} ({self.proficiency})"
+        return self.language
 
     def sent(self) -> str:
         """As the page sends it back with an edited reading: its label, after its code ("en:English C1")."""

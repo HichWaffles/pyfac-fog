@@ -43,6 +43,11 @@ EXPIRY_MARGIN_S = 300  # a certificate this close to its end is treated as expir
 IDENTITY_FILES = ("node.crt", "node.key", "keys.json", "ca.crt")
 
 
+def present(d: dict) -> dict:
+    """The entries that have a value."""
+    return {k: v for k, v in d.items() if v}
+
+
 class IdentityExpired(NodeRefused):
     """This worker's certificate expired and no token could enroll it again."""
 
@@ -67,7 +72,7 @@ class FogAgent(Agent):
         self._util = (0.0, 0.0)  # cpu, ram: the laptop's load besides our tasks
         self._sampler: asyncio.Task | None = None
 
-    # ── state ────────────────────────────────────────────────────────────────────────────────────────────
+    # state
     def _set(self, state: str, error: str = "") -> None:
         if state != self.state:
             self.state, self.state_since = state, time.time()
@@ -81,26 +86,24 @@ class FogAgent(Agent):
     async def _read_builds(self) -> None:
         """Which build of each model Ollama holds: a floating tag like qwen3:4b moves to another build when Ollama
         republishes it, and the orchestrator compares laptops (and accepts embeddings) per build."""
-        wanted = ([self.args.model] if self.runs_llm() else []) + (
-            [self.args.embed_model] if self.runs_embeddings() else []
-        )
+        wanted = [self.args.model] if self.runs_llm() else []
+        if self.runs_embeddings():
+            wanted.append(self.args.embed_model)
         try:
             async with httpx.AsyncClient(base_url=self.args.ollama_url.rstrip("/"), timeout=10) as http:
                 tags = {m["name"]: m for m in (await http.get("/api/tags")).json().get("models", [])}
                 for name in wanted:
                     tag = tags.get(name) or tags.get(f"{name}:latest") or {}
-                    details = tag.get("details") or (await http.post("/api/show", json={"model": name})).json().get(
-                        "details", {}
-                    )
-                    self.builds[name] = {
-                        k: v
-                        for k, v in {
+                    details = tag.get("details")
+                    if not details:
+                        details = (await http.post("/api/show", json={"model": name})).json().get("details", {})
+                    self.builds[name] = present(
+                        {
                             "quantization": (details.get("quantization_level") or "").upper(),
                             "parameters": details.get("parameter_size"),
                             "digest": tag.get("digest"),
-                        }.items()
-                        if v
-                    }
+                        }
+                    )
         except (httpx.HTTPError, ValueError, KeyError) as exc:
             log.warning(
                 "couldn't read the models' builds from Ollama (%s): the orchestrator may send no embedding work", exc
@@ -117,25 +120,21 @@ class FogAgent(Agent):
             ram = psutil.virtual_memory().total // 2**20
         except Exception:
             ram = None
-        gpu = {
-            k: v
-            for k, v in {
+        gpu = present(
+            {
                 "vendor": env("FOG_GPU_VENDOR"),
                 "name": env("FOG_GPU_NAME"),
                 "vram_mb": int(env("FOG_GPU_MB") or 0) or None,
-            }.items()
-            if v
-        }
-        return {
-            k: v
-            for k, v in {
+            }
+        )
+        return present(
+            {
                 "gpu": gpu,
                 "cpu_cores": int(env("FOG_CPU_CORES") or 0) or os.cpu_count(),
                 "ram_mb": int(env("FOG_RAM_MB") or 0) or ram,
                 "os": env("FOG_OS"),
-            }.items()
-            if v
-        }
+            }
+        )
 
     def capabilities(self) -> dict:
         # release: the commit this image was built from (FOG_BUILD, set by CI): the orchestrator gives work only to
@@ -164,7 +163,7 @@ class FogAgent(Agent):
         msg.heartbeat.util.cpu, msg.heartbeat.util.ram = self._util
         return msg
 
-    # ── identity ─────────────────────────────────────────────────────────────────────────────────────────
+    # identity
     async def enroll(self) -> None:
         await self._replace_expired_identity()
         if not (self.dir / "node.crt").exists():
@@ -283,7 +282,7 @@ class FogAgent(Agent):
         self._set("stopping")
         super().request_stop()
 
-    # ── tasks ────────────────────────────────────────────────────────────────────────────────────────────
+    # tasks
     def _accept(self, a, stub) -> None:
         super()._accept(a, stub)
         if a.attempt_id in self.running:
@@ -294,16 +293,17 @@ class FogAgent(Agent):
         outcome = "handed back"
         try:
             await super()._execute(a, inp, stub)
-            outcome = (
-                "done" if self.stats["done"] > done else "failed" if self.stats["failed"] > failed else "handed back"
-            )
+            if self.stats["done"] > done:
+                outcome = "done"
+            elif self.stats["failed"] > failed:
+                outcome = "failed"
         finally:
             task_type, t0 = self.started.pop(a.attempt_id, (a.type, time.time()))
             self.recent.appendleft(
                 {"type": task_type, "outcome": outcome, "seconds": round(time.time() - t0, 1), "at": time.time()}
             )
 
-    # ── laptop controls ──────────────────────────────────────────────────────────────────────────────────
+    # laptop controls
     def pause(self) -> None:
         self.paused_by_laptop = True
         self.paused = True
@@ -324,6 +324,13 @@ class FogAgent(Agent):
         if self.connected_since is not None:
             self.out.put_nowait(self._heartbeat_message())  # free slots and the paused flag, now
 
+    def paused_by(self) -> str | None:
+        if not self.paused:
+            return None
+        if self.paused_by_laptop:
+            return "laptop"
+        return "stopping" if self.stopping.is_set() else "orchestrator"
+
     def status(self) -> dict:
         now = time.time()
         battery = self._battery()
@@ -334,13 +341,7 @@ class FogAgent(Agent):
             "state_seconds": round(now - self.state_since),
             "last_error": self.last_error,
             "paused": self.paused,
-            "paused_by": None
-            if not self.paused
-            else "laptop"
-            if self.paused_by_laptop
-            else "stopping"
-            if self.stopping.is_set()
-            else "orchestrator",
+            "paused_by": self.paused_by(),
             "orchestrator": f"{self.args.orchestrator}:{self.args.port}",
             "connected_seconds": round(now - self.connected_since) if self.connected_since else None,
             "last_heartbeat_seconds": round(now - self.last_heartbeat_at) if self.last_heartbeat_at else None,

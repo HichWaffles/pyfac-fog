@@ -65,7 +65,7 @@ export function whatItDoes(type: string): string {
   return "A step of the pipeline.";
 }
 
-// ── reading a value ─────────────────────────────────────────────────────────────────────────────────────────────
+// reading a value
 const NUMBERED = /^L\d{2,4}: /m;
 const human = (k: string) =>
   k

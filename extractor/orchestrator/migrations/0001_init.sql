@@ -162,7 +162,7 @@ CREATE TABLE node_events (
   detail    jsonb NOT NULL DEFAULT '{}'
 );
 
--- ── Ontology (spec 01 §5.1) ────────────────────────────────────────────
+-- Ontology (spec 01 §5.1)
 CREATE TABLE ontology_revisions (
   id           serial PRIMARY KEY,
   sources      jsonb NOT NULL,
@@ -230,7 +230,7 @@ CREATE TABLE link_decisions (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 
--- ── Results ────────────────────────────────────────────────────────────
+-- Results
 CREATE TABLE profiles (
   job_id             uuid PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
   profile            jsonb NOT NULL,

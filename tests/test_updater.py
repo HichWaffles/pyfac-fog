@@ -260,7 +260,7 @@ def test_healthy_waits_for_a_steady_run():
     assert u.healthy("c-old", steady_s=0) is False
 
 
-# ── the orchestrator's side: a laptop on another release gets no work ──────────────────────────────────────────────
+# the orchestrator's side: a laptop on another release gets no work
 def test_release_gate():
     from orchestrator import qos
 
@@ -276,7 +276,7 @@ def test_release_gate():
     assert qos.supports(qos.NodeView(id="n", trust_tier="trusted", capabilities=caps, max_concurrency=1), task) is True
 
 
-# ── a laptop: a drain from a stopping orchestrator ends with the next session ────────────────────────────────────
+# a laptop: a drain from a stopping orchestrator ends with the next session
 async def test_drain_ends_when_the_orchestrator_is_back(tmp_path, monkeypatch):
     from test_control import make_agent
 

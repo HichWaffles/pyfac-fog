@@ -67,7 +67,7 @@ NOT_EXTRACTED = ("page_furniture", "personal", "references")
 ENTRY_EMBED_MATTERS = ("experience", "education", "projects", "certifications", *ACTIVITY_MATTERS)
 
 
-# ── What the LLM returns ────────────────────────────────────────────────
+# What the LLM returns
 
 
 class LLMSkill(BaseModel):
@@ -479,7 +479,7 @@ class OneShotLLM(BaseModel):
     skills: list[LLMSkill] = Field(default_factory=list)
 
 
-# ── Task inputs and outputs (what travels to and from nodes) ────────────
+# Task inputs and outputs (what travels to and from nodes)
 
 
 class Segment(BaseModel):
@@ -595,7 +595,7 @@ class OneShotInput(BaseModel):
     numbered_text: str
 
 
-# ── merge: every segment result → one profile (a node task, no model call) ──
+# merge: every segment result → one profile (a node task, no model call)
 
 
 class MergeInput(BaseModel):
@@ -617,7 +617,7 @@ class MergeOutput(BaseModel):
     today: str
 
 
-# ── review: an LLM checks the extracted profile against the CV (a node task like any other) ──
+# review: an LLM checks the extracted profile against the CV (a node task like any other)
 
 
 class ReviewInput(BaseModel):
@@ -631,7 +631,7 @@ class ReviewLLM(BaseModel):
     verdict: Literal["ok", "minor", "major"]
 
 
-# ── cleanup: the contact and school fields tidied, the school mapped to the pyfac site's list (core/cleanup.py) ──
+# cleanup: the contact and school fields tidied, the school mapped to the pyfac site's list (core/cleanup.py)
 
 
 class CleanupFields(BaseModel):
@@ -666,7 +666,7 @@ class CleanupOutput(BaseModel):
     changed: list[str] = Field(default_factory=list, description="The fields the model's answer changed")
 
 
-# ── place: where a technology the CV only lists was likely used (core/placement.py, advice for the student) ──
+# place: where a technology the CV only lists was likely used (core/placement.py, advice for the student)
 
 
 class PlaceEntry(BaseModel):

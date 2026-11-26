@@ -1,9 +1,9 @@
-r"""A fog on one machine: the real orchestrator (in fog mode, real gRPC and mutual TLS, real Postgres) and simulated
+"""A fog on one machine: the real orchestrator (in fog mode, real gRPC and mutual TLS, real Postgres) and simulated
 laptops, each a FogAgent with its own identity, status page and behaviour. Models are resume_extractor's test fakes,
 so no Ollama is needed; what's under test is the fog: who gets which task, and what happens when laptops are slow,
 flaky, unplugged, paused, stopped or drop off the network.
 
-Needs this repo's venv (host\host.ps1 setup) and the dev Postgres on 127.0.0.1:55432
+Needs the repo's dev install (README, Development) and the dev Postgres on 127.0.0.1:55432
 (docker compose -f extractor/docker-compose.dev.yml up -d postgres). PYFAC_EXTRACTOR=path uses another extractor.
 """
 
@@ -157,7 +157,7 @@ class Fleet:
         if self.pool:
             await self.pool.close()
 
-    # ── laptops ──────────────────────────────────────────────────────────────────────────────────────────
+    # laptops
     async def _token(self, name: str) -> str:
         token = uuid.uuid4().hex
         async with self.pool.acquire() as conn:
@@ -236,7 +236,7 @@ class Fleet:
         r.agent.request_stop()
         self.note(f"{name} stopped (docker stop)")
 
-    # ── jobs ─────────────────────────────────────────────────────────────────────────────────────────────
+    # jobs
     async def submit(self, count: int) -> list[uuid.UUID]:
         jobs = [await submit(self.app, cv_pdf(i)) for i in range(count)]
         self.note(f"{count} CVs submitted")

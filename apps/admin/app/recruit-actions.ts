@@ -115,7 +115,7 @@ export async function removeRecruiterAction(form: FormData): Promise<void> {
   revalidatePath("/recruiting");
 }
 
-// ── Email domains: whoever signs in from one joins the sponsor (migration 0026) ──
+// Email domains: whoever signs in from one joins the sponsor (migration 0026)
 
 const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 

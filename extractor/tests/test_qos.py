@@ -116,7 +116,7 @@ def test_laptop_workers_advertise_only_what_they_run():
     assert "embedder" in embed and "llm" not in embed and "documents" not in embed
 
 
-# ── declared hardware, models and per-laptop scores ──────────────────────────────────────────────────────────────
+# declared hardware, models and per-laptop scores
 
 
 def hw(vendor=None, vram=0, cores=8, ram=16000, quant="Q4_K_M", model="qwen3:4b"):

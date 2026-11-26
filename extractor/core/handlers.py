@@ -118,7 +118,7 @@ async def _structured(ctx: Context, system: str, user: str, schema, max_tokens: 
     raise last
 
 
-# ── Evidence: everything kept must be literally in the source ──────────
+# Evidence: everything kept must be literally in the source
 
 
 def to_mentions(
@@ -176,7 +176,7 @@ def _verbatim(items: list[str], source: str) -> tuple[list[str], int]:
     return kept, len([i for i in items if i and i.strip()]) - len(kept)
 
 
-# ── ingest and segment (phase A) ────────────────────────────────────────
+# ingest and segment (phase A)
 
 SPLIT_RETRIES = 2
 SPLIT_WINDOW = 80  # lines per labelling call: keeps each call in the fast 4k context bucket
@@ -261,7 +261,7 @@ async def handle_ingest(inp: ExtractTextInput, ctx: Context) -> IngestOutput:
         return IngestOutput(text=text, split=None, split_error=f"{exc.code}: {exc}", split_attempts=SPLIT_RETRIES + 1)
 
 
-# ── extract (phase B) ──────────────────────────────────────────────────
+# extract (phase B)
 
 _SCHEMAS = {
     "experience": ExperiencesLLM,
@@ -754,7 +754,7 @@ async def handle_extract(inp: ExtractInput, ctx: Context) -> ExtractOutput:
     return ExtractOutput(segments=out)
 
 
-# ── summarize, embed (phase C and segment embeddings) ───────────────────
+# summarize, embed (phase C and segment embeddings)
 
 
 def copies_input(text: str, source: str, share: float = 0.8) -> bool:
@@ -831,7 +831,7 @@ async def handle_embed(inp: EmbedInput, ctx: Context) -> EmbedOutput:
     )
 
 
-# ── link_skills (phase C) ───────────────────────────────────────────────
+# link_skills (phase C)
 
 
 def _decision_model(candidates: list[str]) -> type[BaseModel]:
@@ -885,14 +885,14 @@ async def handle_link(inp: LinkInput, ctx: Context) -> LinkOutput:
     return LinkOutput(decisions=decisions)
 
 
-# ── one_shot: the single-LLM baseline and fallback ──────────────────────
+# one_shot: the single-LLM baseline and fallback
 
 
 async def handle_one_shot(inp: OneShotInput, ctx: Context) -> OneShotLLM:
     return await _structured(ctx, prompts.system_prompt("one_shot"), inp.numbered_text, OneShotLLM, max_tokens=6000)
 
 
-# ── merge: deterministic, any node can run it ─────────────────────────────
+# merge: deterministic, any node can run it
 
 
 def one_shot_as_segments(one: OneShotLLM, text: str) -> tuple[SplitLLM, list[Segment], list[ExtractedSegment]]:
@@ -965,7 +965,7 @@ async def handle_merge(inp: MergeInput, ctx: Context) -> MergeOutput:
     )
 
 
-# ── review: the profile checked against the CV by a model (LLM over code for quality judgements) ─────
+# review: the profile checked against the CV by a model (LLM over code for quality judgements)
 
 
 async def handle_review(inp: ReviewInput, ctx: Context) -> ReviewLLM:
@@ -1010,7 +1010,7 @@ def _shows_a_difference(issue, inp: ReviewInput) -> bool:
     return True
 
 
-# ── cleanup: contact and school fields tidied before the profile is stored (core/cleanup.py) ─────────
+# cleanup: contact and school fields tidied before the profile is stored (core/cleanup.py)
 
 
 def _cleanup_model(keys: list[str]) -> type[BaseModel]:
@@ -1035,7 +1035,7 @@ async def handle_cleanup(inp: CleanupInput, ctx: Context) -> CleanupOutput:
     return CleanupOutput(fields=CleanupFields(**fields), establishment=school, changed=changed)
 
 
-# ── place: where a listed-only technology was likely used (core/placement.py, advice for the student) ─────
+# place: where a listed-only technology was likely used (core/placement.py, advice for the student)
 
 
 async def handle_place(inp: PlaceInput, ctx: Context) -> PlaceOutput:

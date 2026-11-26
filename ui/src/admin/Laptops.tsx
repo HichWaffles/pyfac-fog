@@ -3,6 +3,8 @@ import { ago, machine, modelText, releaseText } from "../lib/format";
 import { colorOf, Empty, Status, type Tone } from "../lib/ui";
 import type { AdminState, LiveNode } from "../types";
 
+const pct = (fraction: number) => Math.round(fraction * 100);
+
 function nodeTone(n: LiveNode): [Tone, string] {
   if (n.status === "revoked") return ["bad", "revoked"];
   if (n.status !== "active") return ["warn", n.status];
@@ -84,13 +86,12 @@ export function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }
                   <span className="small">{machine(n.hardware, true)}</span>
                   {n.excluded && !n.outdated && <span className="small !text-red-300">no work: {n.excluded}</span>}
                 </td>
-                <td>{n.util != null ? `${Math.round(n.util * 100)} %` : "-"}</td>
+                <td>{n.util != null ? `${pct(n.util)} %` : "-"}</td>
                 <td>
                   <span className="font-display text-xl font-light text-blue-50">{sc.reliability ?? "—"}</span>
                   {sc.success_rate != null && (
                     <span className="small">
-                      {Math.round(sc.success_rate * 100)} % succeed · online {Math.round((sc.availability ?? 0) * 100)}{" "}
-                      %
+                      {`${pct(sc.success_rate)} % succeed · online ${pct(sc.availability ?? 0)} %`}
                     </span>
                   )}
                 </td>
@@ -127,7 +128,7 @@ export function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }
                             <tr key={t}>
                               <td>{t}</td>
                               <td>{x.assignments}</td>
-                              <td>{Math.round(x.reliability * 100)} %</td>
+                              <td>{pct(x.reliability)} %</td>
                               <td>
                                 {x.consecutive_failures}
                                 {x.cooldown ? " · cooling down" : ""}

@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS fog.accounts (
 );"""
 
 
-# ── passwords ──────────────────────────────────────────────────────────────────────────────────────────────────
+# passwords
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, n=N, r=R, p=P, dklen=DKLEN, maxmem=64 * 1024 * 1024)
@@ -86,7 +86,7 @@ def normalize(username: str) -> str:
     return (username or "").strip().lower()
 
 
-# ── guessing ───────────────────────────────────────────────────────────────────────────────────────────────────
+# guessing
 class Throttle:
     """Wrong passwords per username and per browser (the address the app saw, when it saw one: without it, only
     the username counts, so unknown addresses never share one lock), in memory: after `limit` within `window`
@@ -130,7 +130,7 @@ class Throttle:
             self.locked.pop(("user", username), None)
 
 
-# ── the database ───────────────────────────────────────────────────────────────────────────────────────────────
+# the database
 async def _connect(dsn: str):
     import asyncpg
 
@@ -245,7 +245,7 @@ async def count(dsn: str) -> int:
         await conn.close()
 
 
-# ── command line (host.ps1 account …) ──────────────────────────────────────────────────────────────────────────
+# command line (host.ps1 account …)
 def main() -> None:
     ap = argparse.ArgumentParser(
         prog="python -m pyfac_fog.accounts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter

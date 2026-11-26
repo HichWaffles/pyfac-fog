@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The laptop side of the PYFAC fog: join, control and watch a laptop worker"
 requires-python = ">=3.12"
 # The worker itself runs in the container, on top of the node image built from extractor/. Locally (the host, the
-# tests, the harness): pip install -e "./extractor[orchestrator,dev]" -e ".[dev]"  (host\host.ps1 setup does it)
+# tests, the harness): pip install -e "./extractor[orchestrator,dev]" -e ".[dev]"
 dependencies = []
 
 [project.optional-dependencies]
