@@ -1,4 +1,4 @@
-// What the host's server (host/server.py) and the laptop workers (pyfac_fog/control.py) answer.
+// What the host's server (host/dashboard/) and the laptop workers (pyfac_fog/control.py) answer.
 import type { Hardware, Model } from "./lib/format";
 
 export interface Scores {

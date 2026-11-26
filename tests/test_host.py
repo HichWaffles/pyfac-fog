@@ -1,35 +1,33 @@
-"""The class host's join desk (host/server.py) without an orchestrator: the code gate, its rate limit, and what a
-laptop gets back. The tokens come from a stand-in for the orchestrator's API."""
+"""The class host's join desk (host/dashboard/joining.py) without an orchestrator: the code gate, its rate limit, and
+what a laptop gets back. The tokens come from a stand-in for the orchestrator's API."""
 
 from __future__ import annotations
 
-import importlib.util
-import sys
-from pathlib import Path
-
 import pytest
 
-HOST = Path(__file__).resolve().parent.parent / "host"
+from host.dashboard import joining, orchestrator
+from host.dashboard.settings import CONFIG
 
 
 @pytest.fixture
-def desk(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("class_host_server", HOST / "server.py")
-    server = importlib.util.module_from_spec(spec)
-    sys.modules["class_host_server"] = server
-    spec.loader.exec_module(server)
+def made(tmp_path, monkeypatch) -> list[str]:
+    """The enrollment tokens asked of the orchestrator, by worker name."""
     ca = tmp_path / "ca.crt"
     ca.write_text("-----BEGIN CERTIFICATE-----\nX\n-----END CERTIFICATE-----\n")
-    server.CONFIG.update(code="4821", host_ip="192.168.1.20", ca=ca, jobs=tmp_path / "jobs.json")
-    made = []
-    monkeypatch.setattr(server, "enroll_token", lambda name: made.append(name) or f"token-{name}")
-    server._failures.clear()
-    return server, made
+    for key, value in {"code": "4821", "host_ip": "192.168.1.20", "ca": ca, "invites_only": False}.items():
+        monkeypatch.setitem(CONFIG, key, value)
+    tokens: list[str] = []
+    monkeypatch.setattr(orchestrator, "enroll_token", lambda name: tokens.append(name) or f"token-{name}")
+    monkeypatch.setattr(joining, "_wrong_codes", {})
+    return tokens
 
 
-def test_the_right_code_gets_one_token_per_worker_asked(desk):
-    server, made = desk
-    status, answer = server.join_answer({"code": "4821", "name": "ali", "llm": True, "embed": False}, "10.0.0.5")
+def join(code: str, name: str, client: str, **workers: bool) -> tuple[int, dict]:
+    return joining.join_answer({"code": code, "name": name, **workers}, client)
+
+
+def test_the_right_code_gets_one_token_per_worker_asked(made):
+    status, answer = join("4821", "ali", "10.0.0.5", llm=True, embed=False)
     assert status == 200
     assert answer["orchestrator"] == "192.168.1.20" and answer["tls_name"] == "pyfac-class"
     assert answer["llm_token"] == "token-ali-llm" and answer["embed_token"] == ""
@@ -37,22 +35,25 @@ def test_the_right_code_gets_one_token_per_worker_asked(desk):
     assert made == ["ali-llm"]
 
 
-def test_a_wrong_code_gets_nothing_and_guessing_is_limited(desk):
-    server, made = desk
-    for _ in range(8):
-        assert server.join_answer({"code": "0000", "name": "eve", "llm": True}, "10.0.0.9")[0] == 403
-    assert server.join_answer({"code": "4821", "name": "eve", "llm": True}, "10.0.0.9")[0] == 429
-    assert server.join_answer({"code": "4821", "name": "ali", "llm": True}, "10.0.0.5")[0] == 200, "others unaffected"
+def test_a_wrong_code_gets_nothing_and_guessing_is_limited(made):
+    for _ in range(joining.CODE_ATTEMPTS_PER_MINUTE):
+        assert join("0000", "eve", "10.0.0.9", llm=True)[0] == 403
+    assert join("4821", "eve", "10.0.0.9", llm=True)[0] == 429
+    assert join("4821", "ali", "10.0.0.5", llm=True)[0] == 200, "others unaffected"
     assert made == ["ali-llm"]
 
 
-def test_names_are_checked(desk):
-    server, made = desk
-    assert server.join_answer({"code": "4821", "name": "a b; rm", "llm": True}, "10.0.0.5")[0] == 400
+def test_names_are_checked(made):
+    assert join("4821", "a b; rm", "10.0.0.5", llm=True)[0] == 400
     assert made == []
 
 
-def test_no_certificate_yet_means_not_started(desk):
-    server, _ = desk
-    server.CONFIG["ca"].unlink()
-    assert server.join_answer({"code": "4821", "name": "ali", "llm": True}, "10.0.0.5")[0] == 503
+def test_no_certificate_yet_means_not_started(made):
+    CONFIG["ca"].unlink()
+    assert join("4821", "ali", "10.0.0.5", llm=True)[0] == 503
+
+
+def test_invites_only_turns_the_code_off(made, monkeypatch):
+    monkeypatch.setitem(CONFIG, "invites_only", True)
+    assert join("4821", "ali", "10.0.0.5", llm=True)[0] == 403
+    assert made == []

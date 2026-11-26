@@ -1,20 +1,17 @@
-"""Sign-in by username and password (pyfac_fog/accounts.py) and its check on the dashboard server (host/server.py
-auth_verify). The database part runs with Postgres (marker postgres); the rest without."""
+"""Sign-in by username and password (pyfac_fog/accounts.py) and its check on the dashboard server
+(host/dashboard/joining.py). The database part runs with Postgres (marker postgres); the rest without."""
 
 from __future__ import annotations
 
-import importlib.util
 import os
-import sys
 import uuid
-from pathlib import Path
 
 import asyncpg
 import pytest
 
+from host.dashboard import joining
+from host.dashboard.settings import CONFIG
 from pyfac_fog import accounts
-
-HOST = Path(__file__).resolve().parents[1] / "host"
 
 
 def test_passwords_are_stored_as_salted_scrypt_and_checked_in_constant_time():
@@ -70,12 +67,9 @@ def test_throttle_by_browser_only_when_its_address_is_known():
 
 @pytest.fixture
 def server(monkeypatch):
-    spec = importlib.util.spec_from_file_location("fog_host_server_auth", HOST / "server.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["fog_host_server_auth"] = mod
-    spec.loader.exec_module(mod)
-    mod.CONFIG.update(auth_secret="s3cret", db="postgresql://unused")
-    mod._throttle = accounts.Throttle(user_limit=2, client_limit=10)
+    monkeypatch.setitem(CONFIG, "auth_secret", "s3cret")
+    monkeypatch.setitem(CONFIG, "db", "postgresql://unused")
+    monkeypatch.setattr(joining, "_throttle", accounts.Throttle(user_limit=2, client_limit=10))
     known = {"ali": ("right password!", "ali@fog.local")}
 
     async def verify(dsn, username, password):
@@ -83,24 +77,24 @@ def server(monkeypatch):
         return {"username": username, "identity": entry[1]} if entry and entry[0] == password else None
 
     monkeypatch.setattr(accounts, "verify", verify)
-    return mod
+    return joining
 
 
 def test_the_check_needs_the_apps_secret(server):
-    assert server.auth_verify({"username": "ali", "password": "right password!"}, "")[0] == 403
-    assert server.auth_verify({"username": "ali", "password": "right password!"}, "wrong")[0] == 403
-    server.CONFIG["auth_secret"] = ""
-    assert server.auth_verify({"username": "ali", "password": "right password!"}, "")[0] == 403, "no secret set: off"
+    assert server.verify_sign_in({"username": "ali", "password": "right password!"}, "")[0] == 403
+    assert server.verify_sign_in({"username": "ali", "password": "right password!"}, "wrong")[0] == 403
+    CONFIG["auth_secret"] = ""
+    assert server.verify_sign_in({"username": "ali", "password": "right password!"}, "")[0] == 403, "no secret set: off"
 
 
 def test_the_check_answers_the_identity_or_slows_guessing(server):
-    assert server.auth_verify({"username": "Ali", "password": "right password!"}, "s3cret") == (
+    assert server.verify_sign_in({"username": "Ali", "password": "right password!"}, "s3cret") == (
         200,
         {"username": "ali", "identity": "ali@fog.local"},
     )
-    assert server.auth_verify({"username": "ali", "password": "nope"}, "s3cret")[0] == 401
-    assert server.auth_verify({"username": "ali", "password": "nope"}, "s3cret")[0] == 401
-    status, body = server.auth_verify({"username": "ali", "password": "right password!"}, "s3cret")
+    assert server.verify_sign_in({"username": "ali", "password": "nope"}, "s3cret")[0] == 401
+    assert server.verify_sign_in({"username": "ali", "password": "nope"}, "s3cret")[0] == 401
+    status, body = server.verify_sign_in({"username": "ali", "password": "right password!"}, "s3cret")
     assert status == 429 and body["retry_after_s"] > 0, "locked: even the right password waits"
 
 

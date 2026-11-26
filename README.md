@@ -69,7 +69,7 @@ On macOS and Linux: `./host.sh …` and `./fog.sh …`. More detail and troubles
 
 | | |
 |---|---|
-| `host.ps1`, `host.sh`, `host/` | The host: `host/compose.yml` (database, ClamAV, orchestrator, dashboard), `host/server.py` (dashboard, join desk, invites) |
+| `host.ps1`, `host.sh`, `host/` | The host: `host/compose.yml` (database, ClamAV, orchestrator, dashboard), `host/dashboard/` (dashboard, join desk, invites) |
 | `join.ps1`, `join.sh`, `fog.ps1`, `fog.sh`, `docker-compose.yml` | A friend's laptop: the workers and their page on 7800 |
 | `ui/` | Every page: React, Vite, Tailwind, in PYFAC 12's design. Built inside Docker |
 | `pyfac_fog/` | The laptop worker: resume_extractor's agent plus pause and a status API |

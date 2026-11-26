@@ -1,5 +1,5 @@
-# The laptop side, the class host and the fog scenarios (the real orchestrator in fog mode with simulated laptops and
-# fake models) against Postgres, plus the extractor's own tests that need no model.
+# Lint and type checks, then the tests: the laptop side, the class host and the fog scenarios (the real orchestrator
+# in fog mode with simulated laptops and fake models) against Postgres, plus the extractor's tests that need no model.
 name: tests
 
 on:
@@ -9,6 +9,32 @@ on:
   workflow_call:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install ruff==0.8.4
+      - name: Python (ruff)
+        run: ruff check . && ruff format --check .
+      - run: npm ci --no-audit --no-fund
+      - name: TypeScript formatting (prettier)
+        run: npx prettier --check .
+      - name: The pages (tsc)
+        working-directory: ui
+        run: npm ci --no-audit --no-fund && npx tsc --noEmit
+      - name: The admin app (tsc, eslint)
+        working-directory: apps/admin
+        run: npm ci --no-audit --no-fund && npx tsc --noEmit && npx eslint .
+      - name: The recruiting site (tsc, eslint)
+        working-directory: apps/recruit
+        run: npm ci --no-audit --no-fund && npx tsc --noEmit && npx eslint .
+
   test:
     runs-on: ubuntu-latest
     services:

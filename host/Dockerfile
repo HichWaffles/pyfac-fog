@@ -1,4 +1,4 @@
-# The class host's dashboard and join desk (host/server.py) with the React pages, and the classmates' kit to download.
+# The class host's dashboard and join desk (host/dashboard/) with the React pages, and the classmates' kit to download.
 # Built by host/compose.yml from the repo root:  docker build -f host/Dockerfile -t pyfac-class-dashboard .
 FROM node:22.11.0-alpine AS ui
 WORKDIR /ui
@@ -17,7 +17,7 @@ FROM python:3.12-slim-bookworm
 RUN pip install --no-cache-dir httpx==0.28.1 asyncpg==0.32.0 \
  && useradd --uid 10001 --create-home dashboard && mkdir -p /data && chown dashboard /data
 WORKDIR /app
-COPY host/server.py host/server.py
+COPY host/dashboard host/dashboard
 COPY pyfac_fog/__init__.py pyfac_fog/accounts.py pyfac_fog/
 COPY host/samples host/samples
 COPY --from=ui /ui/dist ui
@@ -31,4 +31,4 @@ HEALTHCHECK --interval=10s --timeout=4s --start-period=10s \
 # The commit this image was built from (CI sets it). Last, so a new commit changes only this.
 ARG FOG_BUILD=""
 ENV FOG_BUILD=${FOG_BUILD}
-CMD ["python", "host/server.py"]
+CMD ["python", "-m", "host.dashboard"]
