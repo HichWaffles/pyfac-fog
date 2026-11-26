@@ -18,15 +18,27 @@ export default function Shell({ who, children }: { who: Me; children: React.Reac
             <span className="caption">Talent</span>
           </Link>
           <nav aria-label="Sections" className="flex items-center gap-1 text-sm font-semibold">
-            <Link className="rounded-lg px-2.5 py-1.5 text-ink-2 transition-colors hover:bg-accent-soft hover:text-ink" href="/">Students</Link>
-            <Link className="rounded-lg px-2.5 py-1.5 text-ink-2 transition-colors hover:bg-accent-soft hover:text-ink" href="/offers">Offers</Link>
+            <Link
+              className="rounded-lg px-2.5 py-1.5 text-ink-2 transition-colors hover:bg-accent-soft hover:text-ink"
+              href="/"
+            >
+              Students
+            </Link>
+            <Link
+              className="rounded-lg px-2.5 py-1.5 text-ink-2 transition-colors hover:bg-accent-soft hover:text-ink"
+              href="/offers"
+            >
+              Offers
+            </Link>
           </nav>
           <form action={leave} className="flex min-w-0 items-center gap-4 text-sm">
             <span className="min-w-0 truncate text-ink-3" title={who.email}>
               <span className="font-semibold text-ink">{who.sponsor ? who.sponsor.name : "Admin"}</span> · {who.email}
             </span>
-            <button className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 font-medium text-ink-2 transition-colors hover:bg-accent-soft hover:text-ink"
-              type="submit">
+            <button
+              className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 font-medium text-ink-2 transition-colors hover:bg-accent-soft hover:text-ink"
+              type="submit"
+            >
               Sign out
             </button>
           </form>

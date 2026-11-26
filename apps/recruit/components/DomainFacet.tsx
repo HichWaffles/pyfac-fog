@@ -28,11 +28,25 @@ function Domain({ node, chosen }: { node: DomainNode; chosen: Set<string> }) {
       <div className="flex items-center gap-1">
         <Tick chosen={chosen.has(node.id)} count={node.count} id={node.id} label={node.label} />
         {node.children.length > 0 && (
-          <button aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} what ${node.label} covers`}
+          <button
+            aria-expanded={open}
+            aria-label={`${open ? "Hide" : "Show"} what ${node.label} covers`}
             className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-3 transition-colors hover:bg-accent-soft/60 hover:text-ink"
-            onClick={() => setOpen((o) => !o)} type="button">
-            <svg aria-hidden className={`transition-transform duration-300 ${open ? "rotate-90" : ""}`} fill="none" height="16"
-              stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24" width="16">
+            onClick={() => setOpen((o) => !o)}
+            type="button"
+          >
+            <svg
+              aria-hidden
+              className={`transition-transform duration-300 ${open ? "rotate-90" : ""}`}
+              fill="none"
+              height="16"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              viewBox="0 0 24 24"
+              width="16"
+            >
               <path d="m9 6 6 6-6 6" />
             </svg>
           </button>
@@ -41,7 +55,9 @@ function Domain({ node, chosen }: { node: DomainNode; chosen: Set<string> }) {
       {open && (
         <ul className="mb-1 ml-4 border-l border-rule pl-2">
           {node.children.map((c) => (
-            <li key={c.id}><Tick chosen={chosen.has(c.id)} count={c.count} id={c.id} label={c.label} /></li>
+            <li key={c.id}>
+              <Tick chosen={chosen.has(c.id)} count={c.count} id={c.id} label={c.label} />
+            </li>
           ))}
         </ul>
       )}
@@ -49,8 +65,14 @@ function Domain({ node, chosen }: { node: DomainNode; chosen: Set<string> }) {
   );
 }
 
-export default function DomainFacet({ domains, chosen, labels }: {
-  domains: DomainNode[]; chosen: string[]; labels: Record<string, string>;
+export default function DomainFacet({
+  domains,
+  chosen,
+  labels,
+}: {
+  domains: DomainNode[];
+  chosen: string[];
+  labels: Record<string, string>;
 }) {
   const picked = new Set(chosen);
   const inTree = new Set(domains.flatMap((d) => [d.id, ...d.children.map((c) => c.id)]));
@@ -63,15 +85,25 @@ export default function DomainFacet({ domains, chosen, labels }: {
     <fieldset className="min-w-0">
       <legend className="caption mb-2 px-1.5">Domains</legend>
       <ul>
-        {gone.map((id) => <li key={id}><Tick chosen id={id} label={labels[id] ?? id} /></li>)}
-        {first.map((d) => <Domain chosen={picked} key={d.id} node={d} />)}
+        {gone.map((id) => (
+          <li key={id}>
+            <Tick chosen id={id} label={labels[id] ?? id} />
+          </li>
+        ))}
+        {first.map((d) => (
+          <Domain chosen={picked} key={d.id} node={d} />
+        ))}
       </ul>
       {rest.length > 0 && (
         <details className="mt-1">
           <summary className="cursor-pointer rounded-lg px-1.5 py-1.5 text-sm font-medium text-accent hover:bg-accent-soft/60">
             {rest.length} more
           </summary>
-          <ul className="pt-1">{rest.map((d) => <Domain chosen={picked} key={d.id} node={d} />)}</ul>
+          <ul className="pt-1">
+            {rest.map((d) => (
+              <Domain chosen={picked} key={d.id} node={d} />
+            ))}
+          </ul>
         </details>
       )}
     </fieldset>

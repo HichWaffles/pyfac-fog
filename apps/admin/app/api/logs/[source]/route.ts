@@ -24,15 +24,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ sour
   try {
     rows = await exportLog(source, filter);
   } catch {
-    return new Response("The database can't be reached right now.", { status: 503, headers: { "Cache-Control": "no-store" } });
+    return new Response("The database can't be reached right now.", {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    });
   }
-  await audit(email, "log.export", source, { filter: filterQuery(filter, { page: null, size: null }) || null, rows: rows.length });
+  await audit(email, "log.export", source, {
+    filter: filterQuery(filter, { page: null, size: null }) || null,
+    rows: rows.length,
+  });
 
   const head = ["at_utc", "at_tunis", "who", "action", "what", "target", "status", "refused", "sponsor_id", "detail"];
   const lines = [head.join(",")];
   for (const e of rows) {
-    lines.push([new Date(e.at).toISOString(), stamp(e.at), e.who, e.action, describe(source, e), e.target, e.status,
-      e.refused ? "yes" : "", e.sponsor_id, Object.keys(e.detail ?? {}).length ? e.detail : null].map(cell).join(","));
+    lines.push(
+      [
+        new Date(e.at).toISOString(),
+        stamp(e.at),
+        e.who,
+        e.action,
+        describe(source, e),
+        e.target,
+        e.status,
+        e.refused ? "yes" : "",
+        e.sponsor_id,
+        Object.keys(e.detail ?? {}).length ? e.detail : null,
+      ]
+        .map(cell)
+        .join(","),
+    );
   }
   const day = new Date().toISOString().slice(0, 10);
   return new Response(`﻿${lines.join("\r\n")}\r\n`, {

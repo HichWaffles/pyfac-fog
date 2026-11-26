@@ -7,7 +7,7 @@ import { send, Unavailable } from "@/lib/retrieval";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 50 * 1024 * 1024;   // as the retrieval service's OFFER_MAX_BYTES
+const MAX_BYTES = 50 * 1024 * 1024; // as the retrieval service's OFFER_MAX_BYTES
 const back = (query: string) => seeOther(`/offers?${query}`);
 
 export async function POST(request: Request) {
@@ -27,14 +27,21 @@ export async function POST(request: Request) {
   } else if (text) {
     if (text.length > 40_000) return back("error=too_long");
     body.append("text", text);
-    body.append("name", String(form.get("name") ?? "").trim().slice(0, 200) || "Pasted posting");
+    body.append(
+      "name",
+      String(form.get("name") ?? "")
+        .trim()
+        .slice(0, 200) || "Pasted posting",
+    );
   } else {
     return back("error=empty");
   }
   try {
     const res = await send("/internal/recruit/offers", who.email, { method: "POST", body });
     if (res.ok) return back("sent=1");
-    return back(`error=${res.status === 400 ? "type" : res.status === 413 ? "too_large" : res.status === 429 ? "limit" : "unavailable"}`);
+    return back(
+      `error=${res.status === 400 ? "type" : res.status === 413 ? "too_large" : res.status === 429 ? "limit" : "unavailable"}`,
+    );
   } catch (err) {
     if (err instanceof Unavailable) return back("error=unavailable");
     throw err;

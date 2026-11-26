@@ -15,14 +15,22 @@ function pool(name: "CONTENT_DATABASE_URL" | "STUDENT_DATABASE_URL"): Pool {
   let p = pools.get(url);
   if (!p) {
     // node-postgres doesn't take Neon's channel_binding parameter; TLS (sslmode=require) still applies.
-    p = new Pool({ connectionString: url.replace(/([?&])channel_binding=[^&]*&?/, "$1").replace(/[?&]$/, ""), max: 3,
-                   idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000 });
+    p = new Pool({
+      connectionString: url.replace(/([?&])channel_binding=[^&]*&?/, "$1").replace(/[?&]$/, ""),
+      max: 3,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    });
     pools.set(url, p);
   }
   return p;
 }
 
-async function run<T>(db: "CONTENT_DATABASE_URL" | "STUDENT_DATABASE_URL", sql: string, params: unknown[]): Promise<T[]> {
+async function run<T>(
+  db: "CONTENT_DATABASE_URL" | "STUDENT_DATABASE_URL",
+  sql: string,
+  params: unknown[],
+): Promise<T[]> {
   try {
     return (await pool(db).query(sql, params)).rows as T[];
   } catch (err) {
@@ -50,10 +58,22 @@ export const CURRENT_EDITION = 12;
  * partner card and /partner page. Both are always false for this year's own sponsors.
  */
 export type Sponsor = {
-  id: number; edition: number; name: string; tier: Tier; website: string | null; logo_url: string;
-  logo_background: LogoBackground; description: string | null; display_order: number; published: boolean;
-  is_partner: boolean; is_current: boolean; is_current_partner: boolean;
-  partner_youtube_id: string | null; partner_headline: string | null; partner_intro: string | null;
+  id: number;
+  edition: number;
+  name: string;
+  tier: Tier;
+  website: string | null;
+  logo_url: string;
+  logo_background: LogoBackground;
+  description: string | null;
+  display_order: number;
+  published: boolean;
+  is_partner: boolean;
+  is_current: boolean;
+  is_current_partner: boolean;
+  partner_youtube_id: string | null;
+  partner_headline: string | null;
+  partner_intro: string | null;
 };
 
 export type SponsorInput = Omit<Sponsor, "id">;
@@ -73,8 +93,23 @@ export async function getSponsor(id: number): Promise<Sponsor | null> {
   return (await q<Sponsor>(`SELECT ${SPONSOR_COLUMNS} FROM pyfac.sponsors WHERE id = $1`, [id]))[0] ?? null;
 }
 
-const SPONSOR_FIELDS = ["edition", "name", "tier", "website", "logo_url", "logo_background", "description", "display_order",
-  "published", "is_partner", "is_current", "is_current_partner", "partner_youtube_id", "partner_headline", "partner_intro"] as const;
+const SPONSOR_FIELDS = [
+  "edition",
+  "name",
+  "tier",
+  "website",
+  "logo_url",
+  "logo_background",
+  "description",
+  "display_order",
+  "published",
+  "is_partner",
+  "is_current",
+  "is_current_partner",
+  "partner_youtube_id",
+  "partner_headline",
+  "partner_intro",
+] as const;
 
 /** Inserts (no id) or updates a sponsor. The database's own checks (URLs, YouTube id, one partner per edition) apply. */
 export async function saveSponsor(input: SponsorInput, id?: number): Promise<number> {
@@ -86,7 +121,9 @@ export async function saveSponsor(input: SponsorInput, id?: number): Promise<num
   }
   const placeholders = SPONSOR_FIELDS.map((_, i) => `$${i + 1}`).join(", ");
   const [row] = await q<{ id: number }>(
-    `INSERT INTO pyfac.sponsors (${SPONSOR_FIELDS.join(", ")}) VALUES (${placeholders}) RETURNING id`, values);
+    `INSERT INTO pyfac.sponsors (${SPONSOR_FIELDS.join(", ")}) VALUES (${placeholders}) RETURNING id`,
+    values,
+  );
   return row.id;
 }
 
@@ -95,7 +132,8 @@ export async function otherPartnerThisYear(exceptId?: number): Promise<string | 
   const [row] = await q<{ name: string }>(
     `SELECT name FROM pyfac.sponsors WHERE published AND id IS DISTINCT FROM $2
        AND ((edition = $1 AND is_partner) OR (edition < $1 AND is_current_partner)) LIMIT 1`,
-    [CURRENT_EDITION, exceptId ?? null]);
+    [CURRENT_EDITION, exceptId ?? null],
+  );
   return row?.name ?? null;
 }
 
@@ -103,7 +141,9 @@ export async function otherPartnerThisYear(exceptId?: number): Promise<string | 
 export async function setSponsorCurrent(id: number, current: boolean): Promise<boolean> {
   const rows = await q<{ id: number }>(
     `UPDATE pyfac.sponsors SET is_current = $2, is_current_partner = is_current_partner AND $2
-       WHERE id = $1 AND edition < $3 RETURNING id`, [id, current, CURRENT_EDITION]);
+       WHERE id = $1 AND edition < $3 RETURNING id`,
+    [id, current, CURRENT_EDITION],
+  );
   return rows.length > 0;
 }
 
@@ -126,7 +166,9 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export async function getSettings(): Promise<Partial<Record<SettingKey, string>>> {
   const rows = await q<{ key: string; value: string }>(`SELECT key, value FROM pyfac.site_settings`);
-  return Object.fromEntries(rows.filter((r) => (SETTING_KEYS as readonly string[]).includes(r.key)).map((r) => [r.key, r.value]));
+  return Object.fromEntries(
+    rows.filter((r) => (SETTING_KEYS as readonly string[]).includes(r.key)).map((r) => [r.key, r.value]),
+  );
 }
 
 /** An empty value removes the row, so the site uses its default again. */
@@ -134,8 +176,11 @@ export async function saveSetting(key: SettingKey, value: string): Promise<void>
   if (!value) {
     await q(`DELETE FROM pyfac.site_settings WHERE key = $1`, [key]);
   } else {
-    await q(`INSERT INTO pyfac.site_settings (key, value) VALUES ($1, $2)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [key, value]);
+    await q(
+      `INSERT INTO pyfac.site_settings (key, value) VALUES ($1, $2)
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [key, value],
+    );
   }
 }
 
@@ -143,8 +188,13 @@ export async function saveSetting(key: SettingKey, value: string): Promise<void>
 
 export type StudentRow = {
   // name: as on their profile (what the dashboard and sponsors show), else their Google account's.
-  id: string; email: string | null; name: string | null; last_sign_in_at: string | null;
-  resume_status: string | null; resume_filename: string | null; updated_at: string | null;
+  id: string;
+  email: string | null;
+  name: string | null;
+  last_sign_in_at: string | null;
+  resume_status: string | null;
+  resume_filename: string | null;
+  updated_at: string | null;
   // "confirmed" (the student saved it), "resume" (filled from their CV only), or null (none).
   profile_state: "confirmed" | "resume" | null;
 };
@@ -175,9 +225,17 @@ export type Student = {
   id: string;
   account: { email: string; name: string | null; created_at: string; last_sign_in_at: string } | null;
   resume: {
-    email: string | null; job_id: string | null; filename: string | null; size_bytes: number | null; status: string | null;
-    error_code: string | null; status_at: string | null; updated_at: string; extracted: Record<string, string | null> | null;
-    kept: Kept; replacement_failure: { filename: string; errorCode: string | null } | null;
+    email: string | null;
+    job_id: string | null;
+    filename: string | null;
+    size_bytes: number | null;
+    status: string | null;
+    error_code: string | null;
+    status_at: string | null;
+    updated_at: string;
+    extracted: Record<string, string | null> | null;
+    kept: Kept;
+    replacement_failure: { filename: string; errorCode: string | null } | null;
   } | null;
   profile: ProfileState | null;
   uploads: { last_day: number; total: number };
@@ -185,26 +243,42 @@ export type Student = {
 
 // Filled from the student's CV once it's reviewed, then corrected and confirmed by them (pyfac/lib/profile/repo.ts).
 export type Profile = {
-  first_name: string | null; last_name: string | null; academic_status: string | null; establishment: string | null;
-  establishment_other: string | null; github_url: string | null; linkedin_url: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  academic_status: string | null;
+  establishment: string | null;
+  establishment_other: string | null;
+  github_url: string | null;
+  linkedin_url: string | null;
 };
 export type ProfileState = Profile & {
-  confirmed_at: string | null; filled_from_resume_at: string | null; resume_skipped_at: string | null; edited_fields: string[];
+  confirmed_at: string | null;
+  filled_from_resume_at: string | null;
+  resume_skipped_at: string | null;
+  edited_fields: string[];
 };
 
 export async function getStudent(id: string): Promise<Student | null> {
   const [account] = await sq<NonNullable<Student["account"]>>(
-    `SELECT email, name, created_at, last_sign_in_at FROM pyfac.users WHERE id = $1`, [id]);
+    `SELECT email, name, created_at, last_sign_in_at FROM pyfac.users WHERE id = $1`,
+    [id],
+  );
   const [resume] = await sq<NonNullable<Student["resume"]>>(
     `SELECT email, job_id, filename, size_bytes, status, error_code, status_at, updated_at, extracted, kept,
-            replacement_failure FROM pyfac.resumes WHERE user_id = $1`, [id]);
+            replacement_failure FROM pyfac.resumes WHERE user_id = $1`,
+    [id],
+  );
   const [profile] = await sq<ProfileState>(
     `SELECT first_name, last_name, academic_status, establishment, establishment_other, github_url, linkedin_url,
             confirmed_at, filled_from_resume_at, resume_skipped_at, edited_fields
-     FROM pyfac.attendee_profiles WHERE user_id = $1`, [id]);
+     FROM pyfac.attendee_profiles WHERE user_id = $1`,
+    [id],
+  );
   const [uploads] = await sq<{ last_day: number; total: number }>(
     `SELECT count(*) FILTER (WHERE uploaded_at > now() - interval '24 hours')::int AS last_day, count(*)::int AS total
-     FROM pyfac.resume_uploads WHERE user_id = $1`, [id]);
+     FROM pyfac.resume_uploads WHERE user_id = $1`,
+    [id],
+  );
   if (!account && !resume && !profile) return null;
   return { id, account: account ?? null, resume: resume ?? null, profile: profile ?? null, uploads };
 }
@@ -214,9 +288,18 @@ export async function getStudent(id: string): Promise<Student | null> {
  * edited_fields, so a later CV never undoes the correction; the student's confirmation is left as it is.
  */
 export async function saveProfile(id: string, p: Profile): Promise<void> {
-  const given = ([["firstName", p.first_name], ["lastName", p.last_name], ["academicStatus", p.academic_status],
-    ["establishment", p.establishment], ["githubUrl", p.github_url], ["linkedinUrl", p.linkedin_url]] as const)
-    .filter(([, value]) => value).map(([field]) => field);
+  const given = (
+    [
+      ["firstName", p.first_name],
+      ["lastName", p.last_name],
+      ["academicStatus", p.academic_status],
+      ["establishment", p.establishment],
+      ["githubUrl", p.github_url],
+      ["linkedinUrl", p.linkedin_url],
+    ] as const
+  )
+    .filter(([, value]) => value)
+    .map(([field]) => field);
   await sq(
     `INSERT INTO pyfac.attendee_profiles AS p (user_id, first_name, last_name, academic_status, establishment,
        establishment_other, github_url, linkedin_url, edited_fields) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text[])
@@ -232,20 +315,34 @@ export async function saveProfile(id: string, p: Profile): Promise<void> {
                 OR p.establishment_other IS DISTINCT FROM EXCLUDED.establishment_other THEN 'establishment' END,
          CASE WHEN p.github_url IS DISTINCT FROM EXCLUDED.github_url THEN 'githubUrl' END,
          CASE WHEN p.linkedin_url IS DISTINCT FROM EXCLUDED.linkedin_url THEN 'linkedinUrl' END]::text[], NULL)))`,
-    [id, p.first_name, p.last_name, p.academic_status, p.establishment, p.establishment_other, p.github_url, p.linkedin_url,
-     given],
+    [
+      id,
+      p.first_name,
+      p.last_name,
+      p.academic_status,
+      p.establishment,
+      p.establishment_other,
+      p.github_url,
+      p.linkedin_url,
+      given,
+    ],
   );
 }
 
 /** The jobs resume_extractor must erase before a student's resume row goes: the CV and, mid-replacement, the kept one. */
 export async function resumeJobs(id: string): Promise<string[]> {
-  const [row] = await sq<{ job_id: string | null; kept: Kept }>(`SELECT job_id, kept FROM pyfac.resumes WHERE user_id = $1`, [id]);
+  const [row] = await sq<{ job_id: string | null; kept: Kept }>(
+    `SELECT job_id, kept FROM pyfac.resumes WHERE user_id = $1`,
+    [id],
+  );
   return row ? [row.job_id, row.kept?.jobId].filter((j): j is string => Boolean(j)) : [];
 }
 
 /** Each student's current CV (not a reviewed one kept behind a replacement): what "re-extract all" reads again. */
 export async function currentResumeJobs(): Promise<string[]> {
-  const rows = await sq<{ job_id: string }>(`SELECT job_id FROM pyfac.resumes WHERE job_id IS NOT NULL ORDER BY updated_at`);
+  const rows = await sq<{ job_id: string }>(
+    `SELECT job_id FROM pyfac.resumes WHERE job_id IS NOT NULL ORDER BY updated_at`,
+  );
   return rows.map((r) => r.job_id);
 }
 

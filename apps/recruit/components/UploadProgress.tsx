@@ -43,13 +43,22 @@ export default function UploadProgress({ formId }: { formId: string }) {
   const done = share >= 1;
   return (
     <div aria-live="polite" className="grid gap-1.5 md:col-span-2" role="status">
-      <div aria-label="Upload" aria-valuemax={100} aria-valuemin={0} aria-valuenow={Math.round(share * 100)}
-        className="h-1.5 overflow-hidden rounded-full bg-accent-soft" role="progressbar">
-        <div className={`h-full rounded-full bg-accent transition-[width] duration-200 ${done ? "animate-pulse motion-reduce:animate-none" : ""}`}
-          style={{ width: `${share * 100}%` }} />
+      <div
+        aria-label="Upload"
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={Math.round(share * 100)}
+        className="h-1.5 overflow-hidden rounded-full bg-accent-soft"
+        role="progressbar"
+      >
+        <div
+          className={`h-full rounded-full bg-accent transition-[width] duration-200 ${done ? "animate-pulse motion-reduce:animate-none" : ""}`}
+          style={{ width: `${share * 100}%` }}
+        />
       </div>
       <p className="num text-sm text-ink-2">
-        {done ? "Uploaded. Handing it over to be read…"
+        {done
+          ? "Uploaded. Handing it over to be read…"
           : `Uploading ${Math.round(share * 100)} % · ${mb(sent.loaded)} of ${mb(sent.total)} MB`}
       </p>
     </div>

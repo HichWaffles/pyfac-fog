@@ -3,11 +3,18 @@
    rest. The fonts are bundled (latin only) rather than fetched from Google: the class Wi-Fi may be offline, and the
    pages' CSP allows no other origin. */
 @font-face {
-  font-family: "Plus Jakarta Sans"; font-style: normal; font-display: swap; font-weight: 200 800;
-  src: url("@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2-variations");
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2")
+    format("woff2-variations");
 }
 @font-face {
-  font-family: "Space Grotesk"; font-style: normal; font-display: swap; font-weight: 300 700;
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
   src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2-variations");
 }
 
@@ -17,9 +24,9 @@
 
 :root {
   color-scheme: dark;
-  --ink: #02040a;     /* page */
+  --ink: #02040a; /* page */
   --deep: #061231;
-  --text: #eff6ff;    /* blue-50 */
+  --text: #eff6ff; /* blue-50 */
   --muted: rgb(191 219 254 / 0.7);
   --faint: rgb(191 219 254 / 0.42);
   --line: rgb(147 197 253 / 0.12);
@@ -31,42 +38,77 @@
 }
 
 @layer base {
-  html { background: var(--ink); }
+  html {
+    background: var(--ink);
+  }
   body {
     @apply m-0 min-h-[100dvh] font-sans text-[15px] leading-normal text-blue-50 antialiased;
-    background:
-      radial-gradient(1100px 620px at 82% -12%, rgb(59 130 246 / 0.16), transparent 62%),
+    background: radial-gradient(1100px 620px at 82% -12%, rgb(59 130 246 / 0.16), transparent 62%),
       radial-gradient(900px 520px at -12% 108%, rgb(34 211 238 / 0.07), transparent 60%),
       linear-gradient(180deg, var(--ink), var(--deep) 140%);
     background-attachment: fixed;
   }
   /* The site-wide overlay: 28 px dots of blue-300, the layer at 5 %. */
   body::before {
-    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.05;
-    background-image: radial-gradient(#93c5fd 1px, transparent 1.2px); background-size: 28px 28px;
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.05;
+    background-image: radial-gradient(#93c5fd 1px, transparent 1.2px);
+    background-size: 28px 28px;
   }
-  #root { position: relative; z-index: 1; }
-  h1, h2, h3 { @apply font-display font-light tracking-tight; }
-  :focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
-  th { @apply whitespace-nowrap pb-2 pr-4 text-left text-xs font-normal uppercase tracking-[0.14em] text-blue-200/55; }
-  td { @apply py-3 pr-4 align-top; }
-  tbody { @apply divide-y divide-blue-300/10; }
-  summary { @apply cursor-pointer text-sm text-blue-200/70 transition-colors hover:text-white; }
-  code { @apply font-mono; }
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-light tracking-tight;
+  }
+  :focus-visible {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+  }
+  th {
+    @apply whitespace-nowrap pb-2 pr-4 text-left text-xs font-normal uppercase tracking-[0.14em] text-blue-200/55;
+  }
+  td {
+    @apply py-3 pr-4 align-top;
+  }
+  tbody {
+    @apply divide-y divide-blue-300/10;
+  }
+  summary {
+    @apply cursor-pointer text-sm text-blue-200/70 transition-colors hover:text-white;
+  }
+  code {
+    @apply font-mono;
+  }
 }
 
 @layer components {
   /* The glass recipe (PyfacEffects.tsx `glass`), with the card's 1 px top highlight. */
   .glass {
     position: relative;
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.024));
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.024));
     border: 1px solid rgba(147, 197, 253, 0.12);
     backdrop-filter: blur(18px) saturate(160%);
     -webkit-backdrop-filter: blur(18px) saturate(160%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 24px 48px -24px rgba(0, 0, 0, 0.6);
   }
   .glass-card::after {
-    content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px; pointer-events: none;
+    content: "";
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    top: -1px;
+    height: 1px;
+    pointer-events: none;
     background: linear-gradient(90deg, transparent, rgba(191, 219, 254, 0.7), transparent);
   }
   .glass-soft {
@@ -86,25 +128,77 @@
     background: linear-gradient(180deg, #2563eb, #1e40af);
     box-shadow: 0 0 28px -10px rgba(59, 130, 246, 0.7);
   }
-  .btn-danger { @apply btn hover:bg-red-400/10 hover:text-red-100; }
-  .eyebrow { @apply text-xs uppercase tracking-[0.3em] text-cyan-300 sm:text-sm; }
-  .small { @apply block text-xs text-blue-200/65; }
-  .tabular { font-variant-numeric: tabular-nums; }
-  .statbar { background: linear-gradient(90deg, #60a5fa, #22d3ee); }
+  .btn-danger {
+    @apply btn hover:bg-red-400/10 hover:text-red-100;
+  }
+  .eyebrow {
+    @apply text-xs uppercase tracking-[0.3em] text-cyan-300 sm:text-sm;
+  }
+  .small {
+    @apply block text-xs text-blue-200/65;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .statbar {
+    background: linear-gradient(90deg, #60a5fa, #22d3ee);
+  }
 }
 
-@keyframes march { to { stroke-dashoffset: -18; } }
-.marching { animation: march 1s linear infinite; }
-@keyframes breathe { 50% { opacity: 0.45; } }
-.breathing { animation: breathe 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .marching, .breathing { animation: none; } }
+@keyframes march {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+.marching {
+  animation: march 1s linear infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+.breathing {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marching,
+  .breathing {
+    animation: none;
+  }
+}
 
 /* React Flow on the night palette (the job graph). */
-.pyfac-flow .react-flow { --xy-background-color: transparent; --xy-edge-stroke: rgb(147 197 253 / 0.35); }
-.pyfac-flow .react-flow__controls { box-shadow: none; border-radius: 10px; overflow: hidden; border: 1px solid rgba(147, 197, 253, 0.14); }
-.pyfac-flow .react-flow__controls-button { background: rgba(6, 18, 49, 0.85); border-bottom: 1px solid rgba(147, 197, 253, 0.12); fill: #dbeafe; }
-.pyfac-flow .react-flow__controls-button:hover { background: rgba(37, 99, 235, 0.35); }
-.pyfac-flow .react-flow__minimap { border-radius: 10px; overflow: hidden; border: 1px solid rgba(147, 197, 253, 0.14); }
-.pyfac-flow .react-flow__attribution { background: transparent; color: rgb(191 219 254 / 0.35); }
-.pyfac-flow .react-flow__attribution a { color: rgb(191 219 254 / 0.45); }
-.pyfac-flow .react-flow__edge-path { transition: stroke 0.2s; }
+.pyfac-flow .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: rgb(147 197 253 / 0.35);
+}
+.pyfac-flow .react-flow__controls {
+  box-shadow: none;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(147, 197, 253, 0.14);
+}
+.pyfac-flow .react-flow__controls-button {
+  background: rgba(6, 18, 49, 0.85);
+  border-bottom: 1px solid rgba(147, 197, 253, 0.12);
+  fill: #dbeafe;
+}
+.pyfac-flow .react-flow__controls-button:hover {
+  background: rgba(37, 99, 235, 0.35);
+}
+.pyfac-flow .react-flow__minimap {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(147, 197, 253, 0.14);
+}
+.pyfac-flow .react-flow__attribution {
+  background: transparent;
+  color: rgb(191 219 254 / 0.35);
+}
+.pyfac-flow .react-flow__attribution a {
+  color: rgb(191 219 254 / 0.45);
+}
+.pyfac-flow .react-flow__edge-path {
+  transition: stroke 0.2s;
+}

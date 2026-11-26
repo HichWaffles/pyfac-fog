@@ -17,6 +17,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch {
     return seeOther("/offers?error=visibility");
   }
-  const res = await send(`/internal/recruit/offers/books/${id}/public`, who.email, { method: "PUT", json: { public: isPublic } });
+  const res = await send(`/internal/recruit/offers/books/${id}/public`, who.email, {
+    method: "PUT",
+    json: { public: isPublic },
+  });
   return seeOther(`/offers${res.ok ? `?made=${isPublic ? "public" : "private"}` : "?error=visibility"}`);
 }

@@ -26,7 +26,10 @@ export default async function Content() {
       <h1 className="mb-6 text-3xl font-light text-blue-50">Content</h1>
       {error ? (
         <Panel title="Not available" meta={error}>
-          <Empty>The site&rsquo;s database can&rsquo;t be reached from the admin app{error.includes("not set") ? " yet: it needs CONTENT_DATABASE_URL" : ""}.</Empty>
+          <Empty>
+            The site&rsquo;s database can&rsquo;t be reached from the admin app
+            {error.includes("not set") ? " yet: it needs CONTENT_DATABASE_URL" : ""}.
+          </Empty>
         </Panel>
       ) : (
         <div className="space-y-6">
@@ -34,7 +37,14 @@ export default async function Content() {
             <SettingsForm defaults={DEFAULTS} values={settings} />
           </Panel>
           <p className="text-sm text-[var(--muted)]">
-            Sponsors, the partner and PFE books are on <Link className="text-blue-100 underline decoration-blue-300/40 underline-offset-4 hover:text-white" href="/sponsors">Sponsors</Link>.
+            Sponsors, the partner and PFE books are on{" "}
+            <Link
+              className="text-blue-100 underline decoration-blue-300/40 underline-offset-4 hover:text-white"
+              href="/sponsors"
+            >
+              Sponsors
+            </Link>
+            .
           </p>
         </div>
       )}

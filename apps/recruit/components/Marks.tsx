@@ -13,7 +13,10 @@ export const fold = (s: string) => s.normalize("NFKD").replace(/\p{M}/gu, "").to
 
 /** As the service's normalize_query: case, accents, spacing and edge punctuation don't make it other words. */
 export const sameWords = (a: string, b: string) => {
-  const n = (s: string) => fold(s).replace(/\s+/g, " ").replace(/^[\s.,;:!?"']+|[\s.,;:!?"']+$/g, "");
+  const n = (s: string) =>
+    fold(s)
+      .replace(/\s+/g, " ")
+      .replace(/^[\s.,;:!?"']+|[\s.,;:!?"']+$/g, "");
   return n(a) === n(b);
 };
 
@@ -40,12 +43,16 @@ function paint(text: string, marks: Mark[], lit: string | null): { tone: Tone | 
   }
   const out = Array.from(text, () => ({ tone: null as Tone | null, lit: false }));
   for (const m of marks) {
-    const tokens = fold(m.words).split(/[\s,;]+/).filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const tokens = fold(m.words)
+      .split(/[\s,;]+/)
+      .filter(Boolean)
+      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     if (!tokens.length) continue;
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${tokens.join("[\\s,;]+")}(?![\\p{L}\\p{N}])`, "gu");
     const on = lit !== null && fold(m.item) === fold(lit);
     for (const found of folded.matchAll(re)) {
-      const start = at[found.index], end = at[found.index + found[0].length - 1];
+      const start = at[found.index],
+        end = at[found.index + found[0].length - 1];
       for (let i = start; i <= end; i++) {
         const c = out[i];
         if (c.tone === null || RANK[m.tone] > RANK[c.tone]) c.tone = m.tone;
@@ -64,8 +71,18 @@ const TONE: Record<Tone, string> = {
 
 /** The marks, drawn behind a text area with the same box, font and wrapping: its own text is transparent, so only the
  * underlines and lit backgrounds show through the text area's. */
-export function MarksLayer({ text, marks, className, scrollTop, width }: {
-  text: string; marks: Mark[]; className: string; scrollTop: number; width?: number;
+export function MarksLayer({
+  text,
+  marks,
+  className,
+  scrollTop,
+  width,
+}: {
+  text: string;
+  marks: Mark[];
+  className: string;
+  scrollTop: number;
+  width?: number;
 }) {
   const { lit } = useMarks();
   const painted = paint(text, marks, lit);
@@ -77,13 +94,25 @@ export function MarksLayer({ text, marks, className, scrollTop, width }: {
   });
   return (
     // `width`: the text area's own, without its scroll bar, so the lines wrap where its lines do.
-    <div aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 overflow-hidden whitespace-pre-wrap break-words text-transparent ${className}`}
-      style={{ width: width ?? "100%" }}>
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute inset-y-0 left-0 overflow-hidden whitespace-pre-wrap break-words text-transparent ${className}`}
+      style={{ width: width ?? "100%" }}
+    >
       <div style={{ transform: `translateY(${-scrollTop}px)` }}>
-        {runs.map((r, i) => r.tone === null ? <span key={i}>{r.text}</span> : (
-          // lit: a tint that reaches past the letters by a shadow, not padding (padding would move the words)
-          <span className={`${TONE[r.tone]} ${r.lit ? "rounded-[3px] bg-accent/20 shadow-[0_0_0_3px_rgb(29_78_216/0.2)]" : ""}`} key={i}>{r.text}</span>
-        ))}
+        {runs.map((r, i) =>
+          r.tone === null ? (
+            <span key={i}>{r.text}</span>
+          ) : (
+            // lit: a tint that reaches past the letters by a shadow, not padding (padding would move the words)
+            <span
+              className={`${TONE[r.tone]} ${r.lit ? "rounded-[3px] bg-accent/20 shadow-[0_0_0_3px_rgb(29_78_216/0.2)]" : ""}`}
+              key={i}
+            >
+              {r.text}
+            </span>
+          ),
+        )}
         {/* a last line break still takes a line, as in the text area */}
         {"​"}
       </div>

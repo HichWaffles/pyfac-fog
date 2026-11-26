@@ -21,13 +21,28 @@ export default function SponsorChips({ sponsor: s, facts }: { sponsor: Sponsor; 
       {s.published ? <Chip tone="ok">On the site</Chip> : <Chip tone="warn">Hidden from the site</Chip>}
       {isThisYear(s) && facts.described !== undefined && (
         <>
-          {facts.described ? <Chip tone="ok">Described</Chip> : <Chip tone="warn">No description: sees no students</Chip>}
+          {facts.described ? (
+            <Chip tone="ok">Described</Chip>
+          ) : (
+            <Chip tone="warn">No description: sees no students</Chip>
+          )}
           <Chip tone={facts.recruiters ? "ok" : "idle"}>
-            {facts.recruiters ? `${facts.recruiters} ${facts.recruiters === 1 ? "recruiter" : "recruiters"}` : "No recruiters"}
+            {facts.recruiters
+              ? `${facts.recruiters} ${facts.recruiters === 1 ? "recruiter" : "recruiters"}`
+              : "No recruiters"}
           </Chip>
-          {books.books === 0 ? <Chip>No PFE book</Chip>
-            : books.public > 0 ? <Chip tone="ok">{books.books} {books.books === 1 ? "PFE book" : "PFE books"} · {books.public === books.books ? "public" : `${books.public} public`}</Chip>
-            : <Chip tone="warn">{books.books} {books.books === 1 ? "PFE book" : "PFE books"} · private</Chip>}
+          {books.books === 0 ? (
+            <Chip>No PFE book</Chip>
+          ) : books.public > 0 ? (
+            <Chip tone="ok">
+              {books.books} {books.books === 1 ? "PFE book" : "PFE books"} ·{" "}
+              {books.public === books.books ? "public" : `${books.public} public`}
+            </Chip>
+          ) : (
+            <Chip tone="warn">
+              {books.books} {books.books === 1 ? "PFE book" : "PFE books"} · private
+            </Chip>
+          )}
         </>
       )}
     </span>

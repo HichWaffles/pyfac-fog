@@ -7,7 +7,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const problem = (message: string, status: number) =>
-  new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  new Response(message, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+  });
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const who = await requireRecruiter();
@@ -21,7 +24,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     throw err;
   }
   if (!res || res.status === 410) return problem("This CV isn't available.", 404);
-  if (res.status === 429) return problem("You have opened a lot of CVs in the last hour. Try again a little later.", 429);
+  if (res.status === 429)
+    return problem("You have opened a lot of CVs in the last hour. Try again a little later.", 429);
   const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
   const download = type !== "application/pdf" || new URL(request.url).searchParams.has("download");
   const disposition = res.headers.get("content-disposition") ?? "attachment";

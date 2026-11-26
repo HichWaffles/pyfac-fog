@@ -19,10 +19,20 @@ export default function AddImpliesForm() {
       </label>
       <label className="flex min-w-[14rem] flex-[2] flex-col gap-1.5 text-sm text-[var(--muted)]">
         Why (optional)
-        <input autoComplete="off" className={inputClass} maxLength={200} name="reason" placeholder="React is built on JavaScript." />
+        <input
+          autoComplete="off"
+          className={inputClass}
+          maxLength={200}
+          name="reason"
+          placeholder="React is built on JavaScript."
+        />
       </label>
-      <Submit pending={pending} pendingText="Adding…">Add link</Submit>
-      <div className="w-full"><Result {...state} /></div>
+      <Submit pending={pending} pendingText="Adding…">
+        Add link
+      </Submit>
+      <div className="w-full">
+        <Result {...state} />
+      </div>
     </form>
   );
 }

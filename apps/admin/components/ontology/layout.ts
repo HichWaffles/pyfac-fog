@@ -10,12 +10,19 @@ import type { NodeSource, OntologyData } from "@/lib/ontology-shared";
 export type Source = NodeSource | "cluster";
 
 export type Concept = {
-  uri: string; label: string; kind: string; source: Source;
-  x: number; y: number; r: number;                 // its own disc
-  cx: number; cy: number; cr: number;              // the circle of what's under it (cr 0: nothing is)
-  parent: number;                                  // the circle it's drawn in (-1: the top)
-  parents: { i: number; source: number }[];        // every broader concept, with the link's source (EDGE_SOURCES)
-  children: number[];                              // every narrower concept
+  uri: string;
+  label: string;
+  kind: string;
+  source: Source;
+  x: number;
+  y: number;
+  r: number; // its own disc
+  cx: number;
+  cy: number;
+  cr: number; // the circle of what's under it (cr 0: nothing is)
+  parent: number; // the circle it's drawn in (-1: the top)
+  parents: { i: number; source: number }[]; // every broader concept, with the link's source (EDGE_SOURCES)
+  children: number[]; // every narrower concept
   descendants: number;
 };
 
@@ -27,7 +34,20 @@ const CLUSTERS = {
 
 export function layOut(data: OntologyData): Concept[] {
   const concepts: Concept[] = data.nodes.map(([uri, label, kind, source]) => ({
-    uri, label, kind, source, x: 0, y: 0, r: 0, cx: 0, cy: 0, cr: 0, parent: -1, parents: [], children: [], descendants: 0,
+    uri,
+    label,
+    kind,
+    source,
+    x: 0,
+    y: 0,
+    r: 0,
+    cx: 0,
+    cy: 0,
+    cr: 0,
+    parent: -1,
+    parents: [],
+    children: [],
+    descendants: 0,
   }));
   for (const [s, o, source] of data.edges) {
     concepts[s].parents.push({ i: o, source });
@@ -39,11 +59,17 @@ export function layOut(data: OntologyData): Concept[] {
   const depth = new Int32Array(n).fill(-1);
   const queue: number[] = [];
   concepts.forEach((c, i) => {
-    if (c.parents.length === 0 && c.children.length > 0) { depth[i] = 0; queue.push(i); }
+    if (c.parents.length === 0 && c.children.length > 0) {
+      depth[i] = 0;
+      queue.push(i);
+    }
   });
   for (let h = 0; h < queue.length; h++) {
     for (const c of concepts[queue[h]].children) {
-      if (depth[c] < 0) { depth[c] = depth[queue[h]] + 1; queue.push(c); }
+      if (depth[c] < 0) {
+        depth[c] = depth[queue[h]] + 1;
+        queue.push(c);
+      }
     }
   }
 
@@ -51,8 +77,22 @@ export function layOut(data: OntologyData): Concept[] {
   const cluster = (key: keyof typeof CLUSTERS) => {
     if (!clusters.has(key)) {
       clusters.set(key, concepts.length);
-      concepts.push({ uri: `cluster:${key}`, label: CLUSTERS[key], kind: "Cluster", source: "cluster", x: 0, y: 0, r: 0,
-                      cx: 0, cy: 0, cr: 0, parent: -1, parents: [], children: [], descendants: 0 });
+      concepts.push({
+        uri: `cluster:${key}`,
+        label: CLUSTERS[key],
+        kind: "Cluster",
+        source: "cluster",
+        x: 0,
+        y: 0,
+        r: 0,
+        cx: 0,
+        cy: 0,
+        cr: 0,
+        parent: -1,
+        parents: [],
+        children: [],
+        descendants: 0,
+      });
     }
     return clusters.get(key)!;
   };
@@ -62,13 +102,22 @@ export function layOut(data: OntologyData): Concept[] {
     if (depth[i] > 0) {
       let best = -1;
       for (const p of c.parents) {
-        if (depth[p.i] >= 0 && depth[p.i] < depth[i]
-            && (best < 0 || concepts[p.i].children.length < concepts[best].children.length)) best = p.i;
+        if (
+          depth[p.i] >= 0 &&
+          depth[p.i] < depth[i] &&
+          (best < 0 || concepts[p.i].children.length < concepts[best].children.length)
+        )
+          best = p.i;
       }
       c.parent = best;
     } else {
-      c.parent = cluster(c.parents.length === 0 && c.children.length === 0
-        ? (c.kind === "Occupation" ? "occupations" : "unfiled") : "loop");
+      c.parent = cluster(
+        c.parents.length === 0 && c.children.length === 0
+          ? c.kind === "Occupation"
+            ? "occupations"
+            : "unfiled"
+          : "loop",
+      );
     }
   }
 
@@ -91,9 +140,13 @@ export function layOut(data: OntologyData): Concept[] {
     if (i < 0) continue;
     const c = concepts[i];
     if (self || !node.children) {
-      c.x = node.x; c.y = node.y; c.r = node.r;
+      c.x = node.x;
+      c.y = node.y;
+      c.r = node.r;
     } else {
-      c.cx = node.x; c.cy = node.y; c.cr = node.r;
+      c.cx = node.x;
+      c.cy = node.y;
+      c.cr = node.r;
       c.descendants = node.leaves().length - 1;
     }
   }

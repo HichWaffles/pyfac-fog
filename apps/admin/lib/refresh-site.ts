@@ -9,7 +9,10 @@ export async function refreshSite(): Promise<boolean> {
   const site = (process.env.SITE_URL || "https://pyfac.com").replace(/\/$/, "");
   try {
     const res = await fetch(`${site}/api/revalidate`, {
-      method: "POST", headers: { Authorization: `Bearer ${secret}` }, cache: "no-store", signal: AbortSignal.timeout(8_000),
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
     });
     return res.ok;
   } catch {

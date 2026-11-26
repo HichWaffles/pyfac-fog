@@ -8,7 +8,7 @@ import type { SkillLink } from "@/lib/skill-links";
 
 // Reachable by a direct POST: it checks the admin itself, first, and leaves an audit row.
 
-const STATUSES: SkillLink["status"][] = ["approved", "rejected"];      // an admin decides; "proposed" is the model's queue
+const STATUSES: SkillLink["status"][] = ["approved", "rejected"]; // an admin decides; "proposed" is the model's queue
 
 /** An admin's decision on a certificate of the catalogue (lib/certificates.ts reviewCertificate). */
 export async function reviewCertificateAction(form: FormData): Promise<void> {

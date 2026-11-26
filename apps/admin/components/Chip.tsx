@@ -10,5 +10,9 @@ const TONES: Record<ChipTone, string> = {
 
 /** A short status in words (never colour alone): Published, No description, 2 recruiters… */
 export default function Chip({ tone = "idle", children }: { tone?: ChipTone; children: ReactNode }) {
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs ${TONES[tone]}`}>{children}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs ${TONES[tone]}`}>
+      {children}
+    </span>
+  );
 }

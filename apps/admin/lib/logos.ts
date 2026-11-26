@@ -11,14 +11,20 @@ import { DataUnavailable } from "@/lib/data";
 export const MAX_LOGO_BYTES = 3 * 1024 * 1024;
 export type LogoKind = "png" | "jpg" | "webp" | "svg";
 
-const CONTENT_TYPES: Record<LogoKind, string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml" };
+const CONTENT_TYPES: Record<LogoKind, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+};
 const SITE_PATH = /^\/logos\/([0-9a-f-]{36}\.(?:png|jpg|webp|svg))$/;
 
 /** What the file is, from its bytes (never its name or the browser's type), or null for anything else. */
 export function logoKind(bytes: Buffer): LogoKind | null {
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
-  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP")
+    return "webp";
   const head = bytes.subarray(0, 4096).toString("utf8").replace(/^﻿/, "");
   if (!bytes.includes(0) && /^\s*</.test(head) && /<svg[\s>]/i.test(head)) return "svg";
   return null;
@@ -31,13 +37,17 @@ async function blob(name: string): Promise<{ url: string; headers: Record<string
   if (!account) throw new DataUnavailable("AZURE_STORAGE_ACCOUNT is not set");
   if (!credential) {
     const { DefaultAzureCredential } = await import("@azure/identity");
-    credential = new DefaultAzureCredential();                         // the admin app's managed identity
+    credential = new DefaultAzureCredential(); // the admin app's managed identity
   }
   const token = await credential.getToken("https://storage.azure.com/.default");
   if (!token) throw new DataUnavailable("no storage token for the admin app's identity");
   return {
     url: `https://${account}.blob.core.windows.net/sponsor-logos/${name}`,
-    headers: { Authorization: `Bearer ${token.token}`, "x-ms-version": "2021-12-02", "x-ms-date": new Date().toUTCString() },
+    headers: {
+      Authorization: `Bearer ${token.token}`,
+      "x-ms-version": "2021-12-02",
+      "x-ms-date": new Date().toUTCString(),
+    },
   };
 }
 
@@ -48,8 +58,11 @@ export async function uploadLogo(bytes: Buffer, kind: LogoKind): Promise<string>
   const response = await fetch(url, {
     method: "PUT",
     headers: {
-      ...headers, "x-ms-blob-type": "BlockBlob", "x-ms-blob-content-type": CONTENT_TYPES[kind],
-      "Content-Type": CONTENT_TYPES[kind], "If-None-Match": "*",
+      ...headers,
+      "x-ms-blob-type": "BlockBlob",
+      "x-ms-blob-content-type": CONTENT_TYPES[kind],
+      "Content-Type": CONTENT_TYPES[kind],
+      "If-None-Match": "*",
     },
     body: new Uint8Array(bytes),
   });

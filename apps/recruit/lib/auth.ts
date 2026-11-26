@@ -53,7 +53,7 @@ export async function requireRecruiter(): Promise<Me> {
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();
   if (!email) redirect("/signin");
-  const who = await me(email);         // can't answer: the error page (try again), not "access denied"
+  const who = await me(email); // can't answer: the error page (try again), not "access denied"
   if (!who) redirect("/signin?error=AccessDenied");
   return who;
 }

@@ -45,7 +45,10 @@ async function call(path: string, jobId: string, adminEmail: string): Promise<Fe
 }
 
 /** The CV's original file (PDF or DOCX only). */
-export async function fetchResumeFile(jobId: string, adminEmail: string): Promise<Fetched<{ body: ArrayBuffer; contentType: string }>> {
+export async function fetchResumeFile(
+  jobId: string,
+  adminEmail: string,
+): Promise<Fetched<{ body: ArrayBuffer; contentType: string }>> {
   const res = await call("/internal/admin/file", jobId, adminEmail);
   if (res.status !== "ok") return res;
   const contentType = (res.value.headers.get("content-type") ?? "").split(";")[0].trim();

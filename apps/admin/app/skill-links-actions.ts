@@ -4,12 +4,17 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/recruit";
 import {
-  addImpliesLink, proposeSkillLinks, reviewImpliesLink, reviewProposal, reviewSkillLink, type SkillLink,
+  addImpliesLink,
+  proposeSkillLinks,
+  reviewImpliesLink,
+  reviewProposal,
+  reviewSkillLink,
+  type SkillLink,
 } from "@/lib/skill-links";
 
 // Every action is reachable by a direct POST: each one checks the admin itself, first, and leaves an audit row.
 
-const STATUSES: SkillLink["status"][] = ["approved", "rejected"];      // an admin decides; "proposed" is the model's queue
+const STATUSES: SkillLink["status"][] = ["approved", "rejected"]; // an admin decides; "proposed" is the model's queue
 
 export async function reviewSkillLinkAction(form: FormData): Promise<void> {
   const me = await requireAdmin();

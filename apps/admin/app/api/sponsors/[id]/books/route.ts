@@ -17,7 +17,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // A form on this app only (the session cookie is SameSite=Lax already; this also refuses other sites' scripts).
   const origin = request.headers.get("origin");
   if (origin && new URL(origin).host !== request.headers.get("host")) return new Response("Forbidden", { status: 403 });
-  const back = (outcome: string) => new Response(null, { status: 303, headers: { Location: `${sponsorPath(id)}?book=${outcome}#books` } });
+  const back = (outcome: string) =>
+    new Response(null, { status: 303, headers: { Location: `${sponsorPath(id)}?book=${outcome}#books` } });
 
   const sponsor = await getSponsor(id).catch(() => null);
   if (!sponsor) return back("unavailable");
@@ -37,7 +38,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } else if (text) {
     if (text.length > 40_000) return back("too_long");
     body.append("text", text);
-    body.append("name", String(form.get("name") ?? "").trim().slice(0, 200) || "Pasted posting");
+    body.append(
+      "name",
+      String(form.get("name") ?? "")
+        .trim()
+        .slice(0, 200) || "Pasted posting",
+    );
   } else {
     return back("empty");
   }
@@ -50,6 +56,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return back("unavailable");
   }
   const outcome = await uploadBook(id, me, body);
-  if (outcome === "sent") await audit(me, "book.upload", String(id), { name: file instanceof File && file.size > 0 ? file.name : "pasted", public: isPublic });
+  if (outcome === "sent")
+    await audit(me, "book.upload", String(id), {
+      name: file instanceof File && file.size > 0 ? file.name : "pasted",
+      public: isPublic,
+    });
   return back(outcome);
 }

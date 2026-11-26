@@ -8,7 +8,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const items = (v: FormDataEntryValue | null, max: number) =>
-  String(v ?? "").split(/[,;\n]/).map((x) => x.trim().slice(0, 80)).filter(Boolean).slice(0, max);
+  String(v ?? "")
+    .split(/[,;\n]/)
+    .map((x) => x.trim().slice(0, 80))
+    .filter(Boolean)
+    .slice(0, max);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const who = await requireRecruiter();
@@ -20,7 +24,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     ? await send(path, who.email, { method: "DELETE" })
     : await send(path, who.email, {
         method: "PUT",
-        json: { must: items(form.get("must"), 8), nice: items(form.get("nice"), 8), topics: items(form.get("topics"), 6) },
+        json: {
+          must: items(form.get("must"), 8),
+          nice: items(form.get("nice"), 8),
+          topics: items(form.get("topics"), 6),
+        },
       });
   return seeOther(`/offers/${id}${res.ok ? "?saved=1" : "?error=save"}`);
 }

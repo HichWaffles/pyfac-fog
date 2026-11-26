@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "description": "Repo-wide formatting for the TypeScript in ui/ and apps/ (Python: ruff, in pyproject.toml).",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.3.3"
+  }
+}

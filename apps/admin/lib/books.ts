@@ -8,17 +8,31 @@ import { q } from "@/lib/data";
 // dashboard, with the offers that fit their resume first and the original file to download.
 
 export type BookOffer = {
-  id: string; ref: string | null; title: string; role: string | null; contract: string | null;
-  places: number | null; duration: string | null; wants: { must: string[]; nice: string[] };
+  id: string;
+  ref: string | null;
+  title: string;
+  role: string | null;
+  contract: string | null;
+  places: number | null;
+  duration: string | null;
+  wants: { must: string[]; nice: string[] };
 };
 
 export type Book = {
-  id: string; sponsor_id: number | null; filename: string; uploaded_by: string; created_at: string;
-  status: "queued" | "running" | "completed" | "failed" | "stalled" | string; error: string | null;
-  public: boolean; public_by: string | null; public_at: string | null; offers: BookOffer[];
+  id: string;
+  sponsor_id: number | null;
+  filename: string;
+  uploaded_by: string;
+  created_at: string;
+  status: "queued" | "running" | "completed" | "failed" | "stalled" | string;
+  error: string | null;
+  public: boolean;
+  public_by: string | null;
+  public_at: string | null;
+  offers: BookOffer[];
 };
 
-export const MAX_BOOK_BYTES = 50 * 1024 * 1024;   // as pyfac-retrieval's OFFER_MAX_BYTES
+export const MAX_BOOK_BYTES = 50 * 1024 * 1024; // as pyfac-retrieval's OFFER_MAX_BYTES
 
 export const booksEnabled = () => Boolean(process.env.RETRIEVAL_URL && process.env.RETRIEVAL_ADMIN_SECRET);
 
@@ -28,7 +42,9 @@ async function call(path: string, adminEmail: string, init: RequestInit = {}): P
   if (!base || !secret) return null;
   try {
     return await fetch(new URL(path, base), {
-      ...init, cache: "no-store", signal: AbortSignal.timeout(130_000),
+      ...init,
+      cache: "no-store",
+      signal: AbortSignal.timeout(130_000),
       headers: { ...init.headers, Authorization: `Bearer ${secret}`, "X-Admin-Email": adminEmail },
     });
   } catch (err) {
@@ -55,13 +71,17 @@ export async function uploadBook(sponsorId: number, adminEmail: string, body: Fo
 
 export async function setBookPublic(bookId: string, isPublic: boolean, adminEmail: string): Promise<boolean> {
   const res = await call(`/internal/admin/offers/books/${encodeURIComponent(bookId)}/public`, adminEmail, {
-    method: "PUT", body: JSON.stringify({ public: isPublic }), headers: { "Content-Type": "application/json" },
+    method: "PUT",
+    body: JSON.stringify({ public: isPublic }),
+    headers: { "Content-Type": "application/json" },
   });
   return Boolean(res?.ok);
 }
 
 export async function removeBook(bookId: string, adminEmail: string): Promise<boolean> {
-  const res = await call(`/internal/admin/offers/books/${encodeURIComponent(bookId)}`, adminEmail, { method: "DELETE" });
+  const res = await call(`/internal/admin/offers/books/${encodeURIComponent(bookId)}`, adminEmail, {
+    method: "DELETE",
+  });
   return Boolean(res?.ok);
 }
 
@@ -69,6 +89,7 @@ export async function removeBook(bookId: string, adminEmail: string): Promise<bo
 export async function bookCounts(): Promise<Map<number, { books: number; public: number }>> {
   const rows = await q<{ sponsor_id: number; books: number; public: number }>(
     `SELECT sponsor_id, count(*)::int AS books, count(*) FILTER (WHERE public)::int AS public
-     FROM recruit_offer_books WHERE sponsor_id IS NOT NULL GROUP BY sponsor_id`);
+     FROM recruit_offer_books WHERE sponsor_id IS NOT NULL GROUP BY sponsor_id`,
+  );
   return new Map(rows.map((r) => [r.sponsor_id, { books: r.books, public: r.public }]));
 }

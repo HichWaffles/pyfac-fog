@@ -18,9 +18,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!jobId) return Response.json({ error: "No resume." }, { status: 404, headers: NO_STORE });
   const profile = await fetchResumeProfile(jobId, email);
   if (profile.status !== "ok") {
-    const [message, status] = profile.status === "missing" ? ["No extracted data: the review hasn't finished, or failed.", 404]
-      : profile.status === "limited" ? ["Too many reads in the last hour. Try again later.", 429]
-      : ["Extracted data isn't available right now.", 503];
+    const [message, status] =
+      profile.status === "missing"
+        ? ["No extracted data: the review hasn't finished, or failed.", 404]
+        : profile.status === "limited"
+          ? ["Too many reads in the last hour. Try again later.", 429]
+          : ["Extracted data isn't available right now.", 503];
     return Response.json({ error: message }, { status: status as number, headers: NO_STORE });
   }
   return Response.json({ job_id: jobId, profile: profile.value }, { headers: NO_STORE });

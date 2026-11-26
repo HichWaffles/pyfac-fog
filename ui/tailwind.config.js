@@ -4,8 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: "var(--ink)", deep: "var(--deep)", muted: "var(--muted)", faint: "var(--faint)", line: "var(--line)",
-        ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", run: "var(--run)", idle: "var(--idle)",
+        ink: "var(--ink)",
+        deep: "var(--deep)",
+        muted: "var(--muted)",
+        faint: "var(--faint)",
+        line: "var(--line)",
+        ok: "var(--ok)",
+        warn: "var(--warn)",
+        bad: "var(--bad)",
+        run: "var(--run)",
+        idle: "var(--idle)",
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', "system-ui", "sans-serif"],

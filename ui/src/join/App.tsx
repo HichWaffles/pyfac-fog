@@ -8,7 +8,9 @@ const host = document.querySelector<HTMLMetaElement>('meta[name="class-host"]')?
 const invitesOnly = document.querySelector<HTMLMetaElement>('meta[name="invites-only"]')?.content === "1";
 
 function Code({ children }: { children: string }) {
-  return <pre className="glass-soft overflow-x-auto rounded-xl px-4 py-3 font-mono text-sm text-blue-50">{children}</pre>;
+  return (
+    <pre className="glass-soft overflow-x-auto rounded-xl px-4 py-3 font-mono text-sm text-blue-50">{children}</pre>
+  );
 }
 
 function App() {
@@ -17,11 +19,18 @@ function App() {
       <Title meta="your laptop helps read CVs · pause or leave any time">Join the PYFAC fog</Title>
       <div className="grid max-w-3xl gap-6">
         <Panel title="1. Before">
-          <p className="text-blue-100/80">Docker Desktop running, and the kit unzipped (the host serves it at <code className="text-blue-50">/kit.zip</code>), ideally prepared at home with <code className="text-blue-50">join -Prepare</code>.</p>
+          <p className="text-blue-100/80">
+            Docker Desktop running, and the kit unzipped (the host serves it at{" "}
+            <code className="text-blue-50">/kit.zip</code>), ideally prepared at home with{" "}
+            <code className="text-blue-50">join -Prepare</code>.
+          </p>
         </Panel>
         {invitesOnly ? (
           <Panel title="2. With your invite">
-            <p className="mb-3 text-blue-100/80">This run joins by invite. The host hands you a file named after you: put it in the kit's folder and run, from there:</p>
+            <p className="mb-3 text-blue-100/80">
+              This run joins by invite. The host hands you a file named after you: put it in the kit's folder and run,
+              from there:
+            </p>
             <Code>{`.\\join.ps1 -Invite .\\ali.invite`}</Code>
           </Panel>
         ) : (
@@ -33,7 +42,11 @@ function App() {
           </Panel>
         )}
         <Panel title="3. Then">
-          <p className="text-blue-100/80">It opens your laptop's own page when it's in (<code className="text-blue-50">http://127.0.0.1:7800</code>). Pause there, or with <code className="text-blue-50">.\fog.ps1 pause</code>. When the class is over: <code className="text-blue-50">.\fog.ps1 leave</code>.</p>
+          <p className="text-blue-100/80">
+            It opens your laptop's own page when it's in (<code className="text-blue-50">http://127.0.0.1:7800</code>).
+            Pause there, or with <code className="text-blue-50">.\fog.ps1 pause</code>. When the class is over:{" "}
+            <code className="text-blue-50">.\fog.ps1 leave</code>.
+          </p>
         </Panel>
       </div>
     </Shell>

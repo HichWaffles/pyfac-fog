@@ -1,0 +1,12 @@
+# Prettier formats the TypeScript, CSS and HTML of ui/ and apps/; everything else has its own conventions.
+*
+!ui/
+!ui/**
+!apps/
+!apps/**
+**/node_modules
+**/dist
+**/.next
+**/package-lock.json
+**/*.md
+**/next-env.d.ts

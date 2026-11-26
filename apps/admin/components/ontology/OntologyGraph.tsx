@@ -16,14 +16,24 @@ import { layOut, path, type Concept, type Source } from "./layout";
 // slots: they stay apart for every kind of colour vision). Always next to a word in the legend and the panel.
 const COLOUR: Record<Source, string> = { esco: "#3987e5", model: "#d95926", vocabulary: "#199e70", cluster: "#64748b" };
 const SOURCE_WORD: Record<Source, string> = {
-  esco: "ESCO", vocabulary: "Our IT vocabulary", model: "Added by the model", cluster: "Group of the page",
+  esco: "ESCO",
+  vocabulary: "Our IT vocabulary",
+  model: "Added by the model",
+  cluster: "Group of the page",
 };
 const EDGE_WORD: Record<(typeof EDGE_SOURCES)[number], string> = {
-  esco: "ESCO", vocabulary: "our vocabulary", "model link": "model link", "model group": "model group",
+  esco: "ESCO",
+  vocabulary: "our vocabulary",
+  "model link": "model link",
+  "model group": "model group",
 };
 const KIND_WORD: Record<string, string> = {
-  Skill: "Skill", Knowledge: "Knowledge", SkillGroup: "Group of skills", Occupation: "Occupation",
-  ISCOGroup: "Group of occupations", Cluster: "Group",
+  Skill: "Skill",
+  Knowledge: "Knowledge",
+  SkillGroup: "Group of skills",
+  Occupation: "Occupation",
+  ISCOGroup: "Group of occupations",
+  Cluster: "Group",
 };
 const CLUSTER_NOTE: Record<string, string> = {
   "cluster:occupations": "ESCO's occupations, not filed in a tree here. Open one to see the skills it needs.",
@@ -37,11 +47,16 @@ const LINK = "rgba(148, 178, 222, 0.22)";
 const MODEL_LINK = "rgba(217, 89, 38, 0.6)";
 const FOCUS_LINK = "rgba(203, 217, 238, 0.85)";
 const RELATION_WORD: Record<string, string> = {
-  "RELATED_ESSENTIAL out": "Goes with (essential)", "RELATED_OPTIONAL out": "Goes with (optional)",
-  "RELATED_ESSENTIAL in": "Needed with (essential)", "RELATED_OPTIONAL in": "Needed with (optional)",
-  "REQUIRES_ESSENTIAL out": "Needs (essential)", "REQUIRES_OPTIONAL out": "Needs (optional)",
-  "REQUIRES_ESSENTIAL in": "Needed by occupations (essential)", "REQUIRES_OPTIONAL in": "Needed by occupations (optional)",
-  "IMPLIES out": "Implies", "IMPLIES in": "Implied by",
+  "RELATED_ESSENTIAL out": "Goes with (essential)",
+  "RELATED_OPTIONAL out": "Goes with (optional)",
+  "RELATED_ESSENTIAL in": "Needed with (essential)",
+  "RELATED_OPTIONAL in": "Needed with (optional)",
+  "REQUIRES_ESSENTIAL out": "Needs (essential)",
+  "REQUIRES_OPTIONAL out": "Needs (optional)",
+  "REQUIRES_ESSENTIAL in": "Needed by occupations (essential)",
+  "REQUIRES_OPTIONAL in": "Needed by occupations (optional)",
+  "IMPLIES out": "Implies",
+  "IMPLIES in": "Implied by",
 };
 const SHOWN = 40;
 
@@ -72,42 +87,57 @@ export default function OntologyGraph() {
   // Load and lay out once.
   useEffect(() => {
     let gone = false;
-    fetch("/api/ontology").then(async (r) => {
-      const body = await r.json();
-      if (!r.ok) throw new Error(body.error ?? "The ontology can't be read right now.");
-      if (!gone) setConcepts(layOut(body as OntologyData));
-    }).catch((e: Error) => !gone && setFailed(e.message));
-    return () => { gone = true; };
+    fetch("/api/ontology")
+      .then(async (r) => {
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error ?? "The ontology can't be read right now.");
+        if (!gone) setConcepts(layOut(body as OntologyData));
+      })
+      .catch((e: Error) => !gone && setFailed(e.message));
+    return () => {
+      gone = true;
+    };
   }, []);
 
   // Fly so that a concept's circle (or, for a leaf, the circle it's in) fills most of the view.
-  const flyTo = useCallback((i: number) => {
-    const s = sigma.current;
-    if (!s || !concepts || i < 0) return;
-    const c = concepts[i];
-    const home = c.cr > 0 ? c : concepts[c.parent] ?? c;
-    const [x, y, r] = c.cr > 0 ? [c.cx, c.cy, c.cr]
-      : [c.x, c.y, home !== c ? Math.max(Math.min(home.cr, c.r * 14), c.r * 5) : c.r * 6];
-    const centre = s.graphToViewport({ x, y });
-    const edge = s.graphToViewport({ x: x + r, y });
-    const radius = Math.hypot(edge.x - centre.x, edge.y - centre.y) || 1;
-    const { width, height } = s.getDimensions();
-    const camera = s.getCamera();
-    const target = s.viewportToFramedGraph(centre);
-    camera.animate({ x: target.x, y: target.y, ratio: camera.ratio * (radius / (0.42 * Math.min(width, height))) },
-                   { duration: 650, easing: "cubicInOut" });
-  }, [concepts]);
+  const flyTo = useCallback(
+    (i: number) => {
+      const s = sigma.current;
+      if (!s || !concepts || i < 0) return;
+      const c = concepts[i];
+      const home = c.cr > 0 ? c : (concepts[c.parent] ?? c);
+      const [x, y, r] =
+        c.cr > 0
+          ? [c.cx, c.cy, c.cr]
+          : [c.x, c.y, home !== c ? Math.max(Math.min(home.cr, c.r * 14), c.r * 5) : c.r * 6];
+      const centre = s.graphToViewport({ x, y });
+      const edge = s.graphToViewport({ x: x + r, y });
+      const radius = Math.hypot(edge.x - centre.x, edge.y - centre.y) || 1;
+      const { width, height } = s.getDimensions();
+      const camera = s.getCamera();
+      const target = s.viewportToFramedGraph(centre);
+      camera.animate(
+        { x: target.x, y: target.y, ratio: camera.ratio * (radius / (0.42 * Math.min(width, height))) },
+        { duration: 650, easing: "cubicInOut" },
+      );
+    },
+    [concepts],
+  );
 
-  const select = useCallback((i: number, how: "push" | "replace" | "none" = "push") => {
-    setSelected(i);
-    setExpanded(false);
-    if (how !== "none" && concepts) {
-      const url = new URL(window.location.href);
-      if (i >= 0) url.searchParams.set("c", concepts[i].uri); else url.searchParams.delete("c");
-      window.history[how === "push" ? "pushState" : "replaceState"]({ c: i >= 0 ? concepts[i].uri : null }, "", url);
-    }
-    if (i >= 0) flyTo(i);
-  }, [concepts, flyTo]);
+  const select = useCallback(
+    (i: number, how: "push" | "replace" | "none" = "push") => {
+      setSelected(i);
+      setExpanded(false);
+      if (how !== "none" && concepts) {
+        const url = new URL(window.location.href);
+        if (i >= 0) url.searchParams.set("c", concepts[i].uri);
+        else url.searchParams.delete("c");
+        window.history[how === "push" ? "pushState" : "replaceState"]({ c: i >= 0 ? concepts[i].uri : null }, "", url);
+      }
+      if (i >= 0) flyTo(i);
+    },
+    [concepts, flyTo],
+  );
 
   // The graph: built once the layout is ready.
   useEffect(() => {
@@ -116,10 +146,15 @@ export default function OntologyGraph() {
     let instance: Sigma | null = null;
     const font = getComputedStyle(document.body).fontFamily;
     (async () => {
-      const [{ default: GraphClass }, { default: SigmaClass }] = await Promise.all([import("graphology"), import("sigma")]);
+      const [{ default: GraphClass }, { default: SigmaClass }] = await Promise.all([
+        import("graphology"),
+        import("sigma"),
+      ]);
       if (killed || !stage.current) return;
       const graph: Graph = new GraphClass({ type: "directed", multi: false });
-      concepts.forEach((c, i) => graph.addNode(i, { x: c.x, y: c.y, size: c.r, label: c.label, color: COLOUR[c.source] }));
+      concepts.forEach((c, i) =>
+        graph.addNode(i, { x: c.x, y: c.y, size: c.r, label: c.label, color: COLOUR[c.source] }),
+      );
       // Links aren't sigma's edges: its edge widths grow with the zoom like the discs. drawRings draws them.
       instance = new SigmaClass(graph, stage.current, {
         itemSizesReference: "positions",
@@ -139,7 +174,8 @@ export default function OntologyGraph() {
           const i = Number(node);
           const v = view.current;
           if (i === v.selected || i === v.hovered) return { ...data, forceLabel: true, highlighted: true, zIndex: 2 };
-          if (v.focus.size && !v.focus.has(i)) return { ...data, color: DIM[concepts[i].source], label: null, zIndex: 0 };
+          if (v.focus.size && !v.focus.has(i))
+            return { ...data, color: DIM[concepts[i].source], label: null, zIndex: 0 };
           if (v.focus.has(i)) return { ...data, forceLabel: v.focus.size <= 40, zIndex: 1 };
           return data;
         },
@@ -159,12 +195,15 @@ export default function OntologyGraph() {
         stage.current!.style.cursor = "";
       });
       instance.on("afterRender", drawRings);
-      drawRings();                                       // sigma's first frame came before the listener
+      drawRings(); // sigma's first frame came before the listener
 
       // Open what the address names, or the whole map.
       const start = new URL(window.location.href).searchParams.get("c");
-      const at = start ? byUri.get(start) ?? -1 : -1;
-      if (at >= 0) { setSelected(at); setTimeout(() => flyTo(at), 250); }   // once the stage has its size
+      const at = start ? (byUri.get(start) ?? -1) : -1;
+      if (at >= 0) {
+        setSelected(at);
+        setTimeout(() => flyTo(at), 250);
+      } // once the stage has its size
     })();
 
     // Who lights up: the selected (or hovered) concept, everything it's a kind of, and what's under it.
@@ -184,7 +223,8 @@ export default function OntologyGraph() {
 
     // The circles: what's under each concept, drawn behind the discs, brighter for the open one and its path.
     function drawRings() {
-      const s = instance, canvas = rings.current;
+      const s = instance,
+        canvas = rings.current;
       if (!s || !canvas || !concepts) return;
       const { width, height } = s.getDimensions();
       const dpr = window.devicePixelRatio || 1;
@@ -196,8 +236,9 @@ export default function OntologyGraph() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
       const lit = new Set(view.current.selected >= 0 ? path(concepts, view.current.selected) : []);
-      const zero = s.graphToViewport({ x: 0, y: 0 }), one = s.graphToViewport({ x: 1, y: 0 });
-      const unit = Math.hypot(one.x - zero.x, one.y - zero.y);           // pixels per unit of the layout
+      const zero = s.graphToViewport({ x: 0, y: 0 }),
+        one = s.graphToViewport({ x: 1, y: 0 });
+      const unit = Math.hypot(one.x - zero.x, one.y - zero.y); // pixels per unit of the layout
       const named: [number, number, number, number][] = [];
       for (let i = 0; i < concepts.length; i++) {
         const c = concepts[i];
@@ -218,7 +259,8 @@ export default function OntologyGraph() {
       // Links, at the same width at any zoom: every one when asked, and always the open or hovered concept's.
       const at = (i: number) => s.graphToViewport({ x: concepts[i].x, y: concepts[i].y });
       const line = (a: number, b: number, colour: string, w: number) => {
-        const pa = at(a), pb = at(b);
+        const pa = at(a),
+          pb = at(b);
         ctx.beginPath();
         ctx.moveTo(pa.x, pa.y);
         ctx.lineTo(pb.x, pb.y);
@@ -248,7 +290,8 @@ export default function OntologyGraph() {
         if (ctx.measureText(label).width > r * 1.7) continue;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = focus.size && !focus.has(i) && !lit.has(i) ? "rgba(191, 219, 254, 0.25)" : "rgba(219, 234, 254, 0.85)";
+        ctx.fillStyle =
+          focus.size && !focus.has(i) && !lit.has(i) ? "rgba(191, 219, 254, 0.25)" : "rgba(219, 234, 254, 0.85)";
         ctx.fillText(label, x, y - r + Math.max(6, r * 0.06));
       }
     }
@@ -272,7 +315,7 @@ export default function OntologyGraph() {
   useEffect(() => {
     const back = () => {
       const uri = new URL(window.location.href).searchParams.get("c");
-      select(uri ? byUri.get(uri) ?? -1 : -1, "none");
+      select(uri ? (byUri.get(uri) ?? -1) : -1, "none");
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
@@ -282,7 +325,10 @@ export default function OntologyGraph() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if (e.key === "/" && !typing) { e.preventDefault(); searchBox.current?.focus(); }
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        searchBox.current?.focus();
+      }
       if (e.key === "Escape" && !typing && selected >= 0) select(-1);
     };
     window.addEventListener("keydown", key);
@@ -295,7 +341,9 @@ export default function OntologyGraph() {
     const uri = concepts[selected].uri;
     const abort = new AbortController();
     fetch(`/api/ontology/concept?uri=${encodeURIComponent(uri)}`, { signal: abort.signal })
-      .then(async (r) => (r.ok ? setDetails({ uri, state: "ok", ...(await r.json()) }) : setDetails({ uri, state: "error" })))
+      .then(async (r) =>
+        r.ok ? setDetails({ uri, state: "ok", ...(await r.json()) }) : setDetails({ uri, state: "error" }),
+      )
       .catch(() => !abort.signal.aborted && setDetails({ uri, state: "error" }));
     return () => abort.abort();
   }, [concepts, selected]);
@@ -304,13 +352,24 @@ export default function OntologyGraph() {
     const q = fold(query.trim());
     if (!concepts || q.length < 2) return [];
     const found: number[] = [];
-    folded.forEach((label, i) => { if (label.includes(q)) found.push(i); });
+    folded.forEach((label, i) => {
+      if (label.includes(q)) found.push(i);
+    });
     const rank = (i: number) => (folded[i] === q ? 0 : folded[i].startsWith(q) ? 1 : 2);
-    return found.sort((a, b) => rank(a) - rank(b) || concepts[b].descendants - concepts[a].descendants
-                                || folded[a].length - folded[b].length).slice(0, 10);
+    return found
+      .sort(
+        (a, b) =>
+          rank(a) - rank(b) || concepts[b].descendants - concepts[a].descendants || folded[a].length - folded[b].length,
+      )
+      .slice(0, 10);
   }, [concepts, folded, query]);
 
-  const pick = (i: number) => { setQuery(""); setActive(0); searchBox.current?.blur(); select(i); };
+  const pick = (i: number) => {
+    setQuery("");
+    setActive(0);
+    searchBox.current?.blur();
+    select(i);
+  };
 
   const zoom = (how: "in" | "out" | "fit") => {
     const camera = sigma.current?.getCamera();
@@ -320,52 +379,99 @@ export default function OntologyGraph() {
     else camera.animatedUnzoom({ duration: 300 });
   };
 
-  const tops = useMemo(() => (concepts ?? []).map((c, i) => [c, i] as const).filter(([c]) => c.parent < 0)
-    .sort(([a], [b]) => b.descendants - a.descendants), [concepts]);
-  const counts = useMemo(() => concepts && {
-    concepts: concepts.filter((c) => c.source !== "cluster").length,
-    links: concepts.reduce((n, c) => n + c.parents.length, 0),
-    model: concepts.filter((c) => c.source === "model").length,
-  }, [concepts]);
+  const tops = useMemo(
+    () =>
+      (concepts ?? [])
+        .map((c, i) => [c, i] as const)
+        .filter(([c]) => c.parent < 0)
+        .sort(([a], [b]) => b.descendants - a.descendants),
+    [concepts],
+  );
+  const counts = useMemo(
+    () =>
+      concepts && {
+        concepts: concepts.filter((c) => c.source !== "cluster").length,
+        links: concepts.reduce((n, c) => n + c.parents.length, 0),
+        model: concepts.filter((c) => c.source === "model").length,
+      },
+    [concepts],
+  );
 
   const c = concepts && selected >= 0 ? concepts[selected] : null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="relative overflow-hidden rounded-2xl" style={{ ...glass(0.02), height: "calc(100dvh - 9.5rem)", minHeight: 480 }}>
+      <div
+        className="relative overflow-hidden rounded-2xl"
+        style={{ ...glass(0.02), height: "calc(100dvh - 9.5rem)", minHeight: 480 }}
+      >
         <canvas aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" ref={rings} />
         <div aria-label="The ontology as a graph" className="absolute inset-0" ref={stage} role="img" />
 
         {/* Search */}
         <div className="absolute left-3 right-3 top-3 sm:right-auto sm:w-80">
-          <label className="sr-only" htmlFor="ontology-search">Find a concept</label>
+          <label className="sr-only" htmlFor="ontology-search">
+            Find a concept
+          </label>
           <input
             aria-activedescendant={matches.length ? `match-${active}` : undefined}
-            aria-autocomplete="list" aria-controls="ontology-matches" aria-expanded={matches.length > 0}
+            aria-autocomplete="list"
+            aria-controls="ontology-matches"
+            aria-expanded={matches.length > 0}
             autoComplete="off"
             className="w-full rounded-xl border border-white/10 bg-[#070b14]/90 px-3.5 py-2.5 text-sm text-blue-50 placeholder:text-blue-200/40 backdrop-blur focus:border-sky-300/40 focus:outline-none"
-            disabled={!concepts} id="ontology-search"
-            onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+            disabled={!concepts}
+            id="ontology-search"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
             onKeyDown={(e) => {
-              if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, matches.length - 1)); }
-              if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActive((a) => Math.min(a + 1, matches.length - 1));
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((a) => Math.max(a - 1, 0));
+              }
               if (e.key === "Enter" && matches[active] !== undefined) pick(matches[active]);
-              if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); }
+              if (e.key === "Escape") {
+                setQuery("");
+                e.currentTarget.blur();
+              }
             }}
             placeholder={concepts ? "Find a skill, a tool, an occupation…  ( / )" : "Loading the ontology…"}
-            ref={searchBox} role="combobox" type="search" value={query}
+            ref={searchBox}
+            role="combobox"
+            type="search"
+            value={query}
           />
           {query.trim().length >= 2 && concepts && (
-            <ul className="mt-1.5 overflow-hidden rounded-xl border border-white/10 bg-[#070b14]/95 py-1 text-sm backdrop-blur"
-                id="ontology-matches" role="listbox">
+            <ul
+              className="mt-1.5 overflow-hidden rounded-xl border border-white/10 bg-[#070b14]/95 py-1 text-sm backdrop-blur"
+              id="ontology-matches"
+              role="listbox"
+            >
               {matches.length === 0 && <li className="px-3.5 py-2 text-[var(--muted)]">Nothing by that name.</li>}
               {matches.map((i, n) => (
-                <li aria-selected={n === active} className={`flex cursor-pointer items-center gap-2.5 px-3.5 py-2 ${n === active ? "bg-white/10" : ""}`}
-                    id={`match-${n}`} key={i} onMouseDown={(e) => { e.preventDefault(); pick(i); }} onMouseEnter={() => setActive(n)}
-                    role="option">
+                <li
+                  aria-selected={n === active}
+                  className={`flex cursor-pointer items-center gap-2.5 px-3.5 py-2 ${n === active ? "bg-white/10" : ""}`}
+                  id={`match-${n}`}
+                  key={i}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pick(i);
+                  }}
+                  onMouseEnter={() => setActive(n)}
+                  role="option"
+                >
                   <Dot source={concepts[i].source} />
                   <span className="min-w-0 flex-1 truncate text-blue-50">{concepts[i].label}</span>
-                  <span className="shrink-0 text-xs text-[var(--muted)]">{KIND_WORD[concepts[i].kind] ?? concepts[i].kind}</span>
+                  <span className="shrink-0 text-xs text-[var(--muted)]">
+                    {KIND_WORD[concepts[i].kind] ?? concepts[i].kind}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -375,19 +481,33 @@ export default function OntologyGraph() {
         {/* Legend and links */}
         <div className="absolute bottom-3 left-3 flex flex-col gap-1.5 rounded-xl border border-white/10 bg-[#070b14]/85 px-3.5 py-2.5 text-xs text-blue-100/80 backdrop-blur">
           {(["esco", "vocabulary", "model"] as const).map((s) => (
-            <span className="flex items-center gap-2" key={s}><Dot source={s} />{SOURCE_WORD[s]}</span>
+            <span className="flex items-center gap-2" key={s}>
+              <Dot source={s} />
+              {SOURCE_WORD[s]}
+            </span>
           ))}
           <label className="mt-1 flex cursor-pointer items-center gap-2 border-t border-white/10 pt-2">
-            <input checked={showLinks} className="accent-sky-400" onChange={(e) => setShowLinks(e.target.checked)} type="checkbox" />
+            <input
+              checked={showLinks}
+              className="accent-sky-400"
+              onChange={(e) => setShowLinks(e.target.checked)}
+              type="checkbox"
+            />
             Show every link
           </label>
         </div>
 
         {/* Zoom */}
         <div className="absolute bottom-3 right-3 flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#070b14]/85 text-blue-50 backdrop-blur">
-          <ZoomButton label="Zoom in" onClick={() => zoom("in")}>+</ZoomButton>
-          <ZoomButton label="Zoom out" onClick={() => zoom("out")}>−</ZoomButton>
-          <ZoomButton label="See everything" onClick={() => zoom("fit")}>⤢</ZoomButton>
+          <ZoomButton label="Zoom in" onClick={() => zoom("in")}>
+            +
+          </ZoomButton>
+          <ZoomButton label="Zoom out" onClick={() => zoom("out")}>
+            −
+          </ZoomButton>
+          <ZoomButton label="See everything" onClick={() => zoom("fit")}>
+            ⤢
+          </ZoomButton>
         </div>
 
         {!concepts && (
@@ -403,19 +523,28 @@ export default function OntologyGraph() {
         ) : (
           <div className="space-y-5">
             <nav aria-label="Where it sits" className="flex flex-wrap items-center gap-1 text-xs text-[var(--muted)]">
-              {path(concepts!, selected).slice(0, -1).map((i) => (
-                <span className="flex items-center gap-1" key={i}>
-                  <button className="cursor-pointer rounded px-1 py-0.5 text-left hover:bg-white/10 hover:text-blue-50" onClick={() => select(i)} type="button">
-                    {concepts![i].label}
-                  </button>
-                  <span aria-hidden>›</span>
-                </span>
-              ))}
+              {path(concepts!, selected)
+                .slice(0, -1)
+                .map((i) => (
+                  <span className="flex items-center gap-1" key={i}>
+                    <button
+                      className="cursor-pointer rounded px-1 py-0.5 text-left hover:bg-white/10 hover:text-blue-50"
+                      onClick={() => select(i)}
+                      type="button"
+                    >
+                      {concepts![i].label}
+                    </button>
+                    <span aria-hidden>›</span>
+                  </span>
+                ))}
             </nav>
             <div>
               <h2 className="text-xl font-medium leading-snug text-blue-50">{c.label}</h2>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
-                <span className="flex items-center gap-1.5"><Dot source={c.source} />{SOURCE_WORD[c.source]}</span>
+                <span className="flex items-center gap-1.5">
+                  <Dot source={c.source} />
+                  {SOURCE_WORD[c.source]}
+                </span>
                 <span>{KIND_WORD[c.kind] ?? c.kind}</span>
                 {c.children.length > 0 && <span>{c.children.length.toLocaleString("en")} directly under it</span>}
               </p>
@@ -429,7 +558,9 @@ export default function OntologyGraph() {
               <p className="text-sm text-blue-100/80">{CLUSTER_NOTE[c.uri]}</p>
             ) : details?.uri === c.uri && details.state === "ok" ? (
               <>
-                {details.description && <p className="text-sm leading-relaxed text-blue-100/85">{details.description}</p>}
+                {details.description && (
+                  <p className="text-sm leading-relaxed text-blue-100/85">{details.description}</p>
+                )}
                 <Names labels={details.labels} title={c.label} />
               </>
             ) : details?.uri === c.uri && details.state === "error" ? (
@@ -441,36 +572,67 @@ export default function OntologyGraph() {
             {c.parents.length > 0 && (
               <Section title="Is a kind of">
                 {c.parents.map((p) => (
-                  <Item concept={concepts![p.i]} key={p.i} note={EDGE_WORD[EDGE_SOURCES[p.source]]} model={p.source >= 2}
-                        onPick={() => select(p.i)} />
+                  <Item
+                    concept={concepts![p.i]}
+                    key={p.i}
+                    note={EDGE_WORD[EDGE_SOURCES[p.source]]}
+                    model={p.source >= 2}
+                    onPick={() => select(p.i)}
+                  />
                 ))}
               </Section>
             )}
             {c.children.length > 0 && (
               <Section title={`Under it · ${c.children.length.toLocaleString("en")}`}>
-                {[...c.children].sort((a, b) => concepts![b].descendants - concepts![a].descendants
-                                       || concepts![a].label.localeCompare(concepts![b].label))
+                {[...c.children]
+                  .sort(
+                    (a, b) =>
+                      concepts![b].descendants - concepts![a].descendants ||
+                      concepts![a].label.localeCompare(concepts![b].label),
+                  )
                   .slice(0, expanded ? undefined : SHOWN)
                   .map((i) => {
                     const link = concepts![i].parents.find((p) => p.i === selected);
-                    return <Item concept={concepts![i]} key={i} model={(link?.source ?? 0) >= 2} onPick={() => select(i)}
-                                 note={concepts![i].descendants ? `${concepts![i].descendants}` : undefined} />;
+                    return (
+                      <Item
+                        concept={concepts![i]}
+                        key={i}
+                        model={(link?.source ?? 0) >= 2}
+                        onPick={() => select(i)}
+                        note={concepts![i].descendants ? `${concepts![i].descendants}` : undefined}
+                      />
+                    );
                   })}
                 {c.children.length > SHOWN && !expanded && (
-                  <li><SmallButton onClick={() => setExpanded(true)}>Show all {c.children.length.toLocaleString("en")}</SmallButton></li>
+                  <li>
+                    <SmallButton onClick={() => setExpanded(true)}>
+                      Show all {c.children.length.toLocaleString("en")}
+                    </SmallButton>
+                  </li>
                 )}
               </Section>
             )}
             {c.source === "cluster" && c.children.length === 0 && (
               <Section title="In it">
-                {concepts!.map((x, i) => [x, i] as const).filter(([x]) => x.parent === selected).slice(0, expanded ? undefined : SHOWN)
-                  .map(([x, i]) => <Item concept={x} key={i} onPick={() => select(i)} />)}
+                {concepts!
+                  .map((x, i) => [x, i] as const)
+                  .filter(([x]) => x.parent === selected)
+                  .slice(0, expanded ? undefined : SHOWN)
+                  .map(([x, i]) => (
+                    <Item concept={x} key={i} onPick={() => select(i)} />
+                  ))}
                 {c.descendants > SHOWN && !expanded && (
-                  <li><SmallButton onClick={() => setExpanded(true)}>Show all {c.descendants.toLocaleString("en")}</SmallButton></li>
+                  <li>
+                    <SmallButton onClick={() => setExpanded(true)}>
+                      Show all {c.descendants.toLocaleString("en")}
+                    </SmallButton>
+                  </li>
                 )}
               </Section>
             )}
-            {details?.uri === c.uri && details.state === "ok" && <Relations byUri={byUri} concepts={concepts!} details={details} onPick={select} />}
+            {details?.uri === c.uri && details.state === "ok" && (
+              <Relations byUri={byUri} concepts={concepts!} details={details} onPick={select} />
+            )}
           </div>
         )}
       </aside>
@@ -479,8 +641,11 @@ export default function OntologyGraph() {
 }
 
 /** Sigma's hover label, on the page's dark glass instead of a white box. */
-function drawHover(ctx: CanvasRenderingContext2D, data: { x: number; y: number; size: number; label?: string | null },
-                   settings: { labelSize: number; labelFont: string; labelWeight: string }) {
+function drawHover(
+  ctx: CanvasRenderingContext2D,
+  data: { x: number; y: number; size: number; label?: string | null },
+  settings: { labelSize: number; labelFont: string; labelWeight: string },
+) {
   const label = data.label ?? "";
   ctx.beginPath();
   ctx.arc(data.x, data.y, data.size + 2.5, 0, Math.PI * 2);
@@ -490,7 +655,8 @@ function drawHover(ctx: CanvasRenderingContext2D, data: { x: number; y: number; 
   if (!label) return;
   ctx.font = `${settings.labelWeight} ${settings.labelSize}px ${settings.labelFont}`;
   const w = ctx.measureText(label).width;
-  const x = data.x + data.size + 8, y = data.y;
+  const x = data.x + data.size + 8,
+    y = data.y;
   ctx.beginPath();
   ctx.roundRect(x - 7, y - settings.labelSize / 2 - 6, w + 14, settings.labelSize + 12, 7);
   ctx.fillStyle = "rgba(7, 11, 20, 0.94)";
@@ -509,8 +675,13 @@ function Dot({ source }: { source: Source }) {
 
 function ZoomButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button aria-label={label} className="grid h-10 w-10 cursor-pointer place-items-center text-lg hover:bg-white/10 [&+&]:border-t [&+&]:border-white/10"
-            onClick={onClick} title={label} type="button">
+    <button
+      aria-label={label}
+      className="grid h-10 w-10 cursor-pointer place-items-center text-lg hover:bg-white/10 [&+&]:border-t [&+&]:border-white/10"
+      onClick={onClick}
+      title={label}
+      type="button"
+    >
       {children}
     </button>
   );
@@ -518,7 +689,11 @@ function ZoomButton({ label, onClick, children }: { label: string; onClick: () =
 
 function SmallButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button className="cursor-pointer rounded-md border border-white/10 px-2.5 py-1 text-xs text-blue-100 hover:bg-white/10" onClick={onClick} type="button">
+    <button
+      className="cursor-pointer rounded-md border border-white/10 px-2.5 py-1 text-xs text-blue-100 hover:bg-white/10"
+      onClick={onClick}
+      type="button"
+    >
       {children}
     </button>
   );
@@ -533,13 +708,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Item({ concept, note, model = false, onPick }: { concept: Concept; note?: string; model?: boolean; onPick: () => void }) {
+function Item({
+  concept,
+  note,
+  model = false,
+  onPick,
+}: {
+  concept: Concept;
+  note?: string;
+  model?: boolean;
+  onPick: () => void;
+}) {
   return (
     <li>
-      <button className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-white/[0.07]" onClick={onPick} type="button">
+      <button
+        className="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-white/[0.07]"
+        onClick={onPick}
+        type="button"
+      >
         <Dot source={concept.source} />
         <span className="min-w-0 flex-1 truncate text-blue-50">{concept.label}</span>
-        {note && <span className={`shrink-0 text-xs ${model ? "text-orange-300/90" : "text-[var(--muted)]"}`}>{note}</span>}
+        {note && (
+          <span className={`shrink-0 text-xs ${model ? "text-orange-300/90" : "text-[var(--muted)]"}`}>{note}</span>
+        )}
       </button>
     </li>
   );
@@ -552,17 +743,35 @@ function Names({ labels, title }: { labels: ConceptDetails["labels"]; title: str
   const also = other.filter((l) => l.label_type !== "preferred").map((l) => l.label);
   return (
     <dl className="space-y-1.5 text-sm">
-      {french.length > 0 && <div><dt className="inline text-[var(--muted)]">In French: </dt><dd className="inline text-blue-100/85">{french.join(", ")}</dd></div>}
+      {french.length > 0 && (
+        <div>
+          <dt className="inline text-[var(--muted)]">In French: </dt>
+          <dd className="inline text-blue-100/85">{french.join(", ")}</dd>
+        </div>
+      )}
       {also.length > 0 && (
-        <div><dt className="inline text-[var(--muted)]">Also called: </dt>
-          <dd className="inline text-blue-100/85">{also.slice(0, 14).join(", ")}{also.length > 14 ? ` and ${also.length - 14} more` : ""}</dd></div>
+        <div>
+          <dt className="inline text-[var(--muted)]">Also called: </dt>
+          <dd className="inline text-blue-100/85">
+            {also.slice(0, 14).join(", ")}
+            {also.length > 14 ? ` and ${also.length - 14} more` : ""}
+          </dd>
+        </div>
       )}
     </dl>
   );
 }
 
-function Relations({ details, concepts, byUri, onPick }: {
-  details: ConceptDetails; concepts: Concept[]; byUri: Map<string, number>; onPick: (i: number) => void;
+function Relations({
+  details,
+  concepts,
+  byUri,
+  onPick,
+}: {
+  details: ConceptDetails;
+  concepts: Concept[];
+  byUri: Map<string, number>;
+  onPick: (i: number) => void;
 }) {
   const groups = new Map<string, ConceptDetails["relations"]>();
   for (const r of details.relations) {
@@ -575,19 +784,31 @@ function Relations({ details, concepts, byUri, onPick }: {
         <Section key={key} title={`${RELATION_WORD[key] ?? key} · ${rows[0].total.toLocaleString("en")}`}>
           {rows.map((r) => {
             const i = byUri.get(r.uri);
-            return i === undefined
-              ? <li className="px-2 py-1.5 text-sm text-[var(--muted)]" key={r.uri}>{r.label ?? r.uri}</li>
-              : <Item concept={concepts[i]} key={r.uri} onPick={() => onPick(i)} />;
+            return i === undefined ? (
+              <li className="px-2 py-1.5 text-sm text-[var(--muted)]" key={r.uri}>
+                {r.label ?? r.uri}
+              </li>
+            ) : (
+              <Item concept={concepts[i]} key={r.uri} onPick={() => onPick(i)} />
+            );
           })}
-          {rows[0].total > rows.length && <li className="px-2 py-1 text-xs text-[var(--muted)]">and {rows[0].total - rows.length} more</li>}
+          {rows[0].total > rows.length && (
+            <li className="px-2 py-1 text-xs text-[var(--muted)]">and {rows[0].total - rows.length} more</li>
+          )}
         </Section>
       ))}
     </>
   );
 }
 
-function Overview({ counts, tops, onPick }: {
-  counts: { concepts: number; links: number; model: number } | null; tops: (readonly [Concept, number])[]; onPick: (i: number) => void;
+function Overview({
+  counts,
+  tops,
+  onPick,
+}: {
+  counts: { concepts: number; links: number; model: number } | null;
+  tops: (readonly [Concept, number])[];
+  onPick: (i: number) => void;
 }) {
   return (
     <div className="space-y-5">
@@ -595,18 +816,27 @@ function Overview({ counts, tops, onPick }: {
         <h2 className="text-xl font-medium text-blue-50">The ontology</h2>
         {counts && (
           <p className="mt-1 text-sm text-[var(--muted)]">
-            {counts.concepts.toLocaleString("en")} concepts · {counts.links.toLocaleString("en")} links · {counts.model} added by the model
+            {counts.concepts.toLocaleString("en")} concepts · {counts.links.toLocaleString("en")} links · {counts.model}{" "}
+            added by the model
           </p>
         )}
       </div>
       <ul className="space-y-1.5 text-sm text-blue-100/80">
         <li>Each circle holds what is a kind of the concept at its heart. Zoom into one to go down a level.</li>
-        <li>Scroll or pinch to zoom, drag to move. Click a concept to open it: what it&rsquo;s a kind of and what&rsquo;s under it light up.</li>
-        <li>Press <kbd className="rounded border border-white/20 px-1 text-xs">/</kbd> to search, <kbd className="rounded border border-white/20 px-1 text-xs">Esc</kbd> to close. The back button goes back.</li>
+        <li>
+          Scroll or pinch to zoom, drag to move. Click a concept to open it: what it&rsquo;s a kind of and what&rsquo;s
+          under it light up.
+        </li>
+        <li>
+          Press <kbd className="rounded border border-white/20 px-1 text-xs">/</kbd> to search,{" "}
+          <kbd className="rounded border border-white/20 px-1 text-xs">Esc</kbd> to close. The back button goes back.
+        </li>
       </ul>
       {tops.length > 0 && (
         <Section title="Start from the top">
-          {tops.map(([c, i]) => <Item concept={c} key={i} note={c.descendants.toLocaleString("en")} onPick={() => onPick(i)} />)}
+          {tops.map(([c, i]) => (
+            <Item concept={c} key={i} note={c.descendants.toLocaleString("en")} onPick={() => onPick(i)} />
+          ))}
         </Section>
       )}
     </div>

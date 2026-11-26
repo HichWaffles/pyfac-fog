@@ -22,8 +22,12 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     } catch (err) {
       // A successful sign-in redirects by throwing too: only Auth.js's own errors become a message here.
       if (err instanceof AuthError) {
-        const reason = err.type === "AccessDenied" ? "AccessDenied"
-          : err instanceof CredentialsSignin && err.code === "locked" ? "Locked" : "CredentialsSignin";
+        const reason =
+          err.type === "AccessDenied"
+            ? "AccessDenied"
+            : err instanceof CredentialsSignin && err.code === "locked"
+              ? "Locked"
+              : "CredentialsSignin";
         redirect(`/signin?error=${reason}`);
       }
       throw err;
@@ -38,29 +42,54 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           <img alt="PYFAC 12" className="h-9 w-auto" height={960} src="/brand/pf12-black-short.svg" width={4999} />
           <span className="caption">Talent</span>
         </div>
-        <h1 className="display mt-8 text-3xl font-semibold leading-tight text-ink">Meet the students who shared their resume with you.</h1>
-        <p className="mt-3 leading-relaxed text-ink-2">Sign in with the username and password the PYFAC team gave you.</p>
+        <h1 className="display mt-8 text-3xl font-semibold leading-tight text-ink">
+          Meet the students who shared their resume with you.
+        </h1>
+        <p className="mt-3 leading-relaxed text-ink-2">
+          Sign in with the username and password the PYFAC team gave you.
+        </p>
         {error && (
-          <p className="mt-5 rounded-xl border border-[var(--rule-strong)] bg-accent-soft/60 px-4 py-3 text-[0.9375rem] text-ink" role="alert">
+          <p
+            className="mt-5 rounded-xl border border-[var(--rule-strong)] bg-accent-soft/60 px-4 py-3 text-[0.9375rem] text-ink"
+            role="alert"
+          >
             {error === "AccessDenied"
               ? "This account has no access. Ask your PYFAC contact to add it."
-              : error === "Locked" ? "Too many wrong passwords. Wait a few minutes, then try again."
-              : error === "CredentialsSignin" ? "Wrong username or password." : "Sign-in did not complete. Try again."}
+              : error === "Locked"
+                ? "Too many wrong passwords. Wait a few minutes, then try again."
+                : error === "CredentialsSignin"
+                  ? "Wrong username or password."
+                  : "Sign-in did not complete. Try again."}
           </p>
         )}
         <form action={login} className="mt-8 space-y-4">
           <label className="block text-[0.9375rem] text-ink-2">
             Username
-            <input name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={40}
-              className="glass mt-1.5 h-12 w-full rounded-xl px-4 text-base text-ink outline-none" />
+            <input
+              name="username"
+              required
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={40}
+              className="glass mt-1.5 h-12 w-full rounded-xl px-4 text-base text-ink outline-none"
+            />
           </label>
           <label className="block text-[0.9375rem] text-ink-2">
             Password
-            <input name="password" type="password" required autoComplete="current-password" maxLength={256}
-              className="glass mt-1.5 h-12 w-full rounded-xl px-4 text-base text-ink outline-none" />
+            <input
+              name="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              maxLength={256}
+              className="glass mt-1.5 h-12 w-full rounded-xl px-4 text-base text-ink outline-none"
+            />
           </label>
-          <button className="glass inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-xl text-base font-semibold text-ink transition-transform duration-300 hover:-translate-y-px"
-            type="submit">
+          <button
+            className="glass inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-xl text-base font-semibold text-ink transition-transform duration-300 hover:-translate-y-px"
+            type="submit"
+          >
             Sign in
           </button>
         </form>

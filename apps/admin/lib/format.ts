@@ -10,8 +10,15 @@ export function duration(seconds: number | null | undefined): string {
 /** Task and check names as people read them: "embed" → "Embeddings", "link_skills" → "Link skills". */
 export function label(name: string): string {
   const known: Record<string, string> = {
-    llm: "LLM", clamav: "ClamAV", embed: "Embeddings", embeddings: "Embeddings", ollama: "Ollama",
-    database: "Database", ontology: "Ontology index", extract: "Extraction", summarize: "Summaries",
+    llm: "LLM",
+    clamav: "ClamAV",
+    embed: "Embeddings",
+    embeddings: "Embeddings",
+    ollama: "Ollama",
+    database: "Database",
+    ontology: "Ontology index",
+    extract: "Extraction",
+    summarize: "Summaries",
   };
   return known[name] ?? (name.charAt(0).toUpperCase() + name.slice(1)).replaceAll("_", " ");
 }

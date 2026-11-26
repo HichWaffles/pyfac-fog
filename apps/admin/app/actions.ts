@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { isOwner, requireAdmin } from "@/lib/auth";
 import {
-  addAdmin as add, API_KEY_SCOPES, createApiKey, createEnrollmentToken as createToken, removeAdmin as remove, revokeApiKey, revokeNode,
+  addAdmin as add,
+  API_KEY_SCOPES,
+  createApiKey,
+  createEnrollmentToken as createToken,
+  removeAdmin as remove,
+  revokeApiKey,
+  revokeNode,
 } from "@/lib/data";
 import { audit } from "@/lib/recruit";
 
@@ -29,7 +35,7 @@ export async function revokeLaptop(form: FormData): Promise<void> {
   const me = await requireAdmin();
   const id = String(form.get("id") ?? "");
   if (/^[0-9a-f-]{36}$/i.test(id)) {
-    await revokeNode(id);     // wakes the extractor: it drops the live session
+    await revokeNode(id); // wakes the extractor: it drops the live session
     await audit(me, "laptop.revoke", id);
   }
   revalidatePath("/laptops");
@@ -44,7 +50,9 @@ export async function addAdmin(_: AdminResult, form: FormData): Promise<AdminRes
     await audit(me, "admin.add_refused", null);
     return { error: "Only the owner can add admins." };
   }
-  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const email = String(form.get("email") ?? "")
+    .trim()
+    .toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That is not an email address." };
   try {
     await add(email, me);
@@ -64,7 +72,8 @@ export async function removeAdmin(form: FormData): Promise<void> {
     revalidatePath("/admins");
     return;
   }
-  if (email && email !== me) {   // the owner can't remove themself
+  if (email && email !== me) {
+    // the owner can't remove themself
     await remove(email);
     await audit(me, "admin.remove", email);
   }
@@ -89,9 +98,12 @@ export async function createApiKeyAction(_: KeyResult, form: FormData): Promise<
     return { key, name, months };
   } catch (err) {
     const message = (err as Error).message ?? "";
-    return { error: message.includes("api_keys") && message.includes("does not exist")
-      ? "The extractor hasn't set up API keys yet (it does on its next start)."
-      : "The database did not answer. Try again in a moment." };
+    return {
+      error:
+        message.includes("api_keys") && message.includes("does not exist")
+          ? "The extractor hasn't set up API keys yet (it does on its next start)."
+          : "The database did not answer. Try again in a moment.",
+    };
   }
 }
 

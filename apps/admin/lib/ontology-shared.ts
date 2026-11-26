@@ -10,7 +10,13 @@ export type OntologyData = {
   edges: [number, number, number][];
 };
 
-export type ConceptRelation = { predicate: string; dir: "out" | "in"; uri: string; label: string | null; total: number };
+export type ConceptRelation = {
+  predicate: string;
+  dir: "out" | "in";
+  uri: string;
+  label: string | null;
+  total: number;
+};
 export type ConceptDetails = {
   description: string | null;
   labels: { language: string; label: string; label_type: string }[];

@@ -10,7 +10,9 @@ export default function ProposeLinksButton() {
   const [state, action, pending] = useActionState(proposeSkillLinksAction, {});
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
-      <Submit pending={pending} pendingText="Asking…">Find new links</Submit>
+      <Submit pending={pending} pendingText="Asking…">
+        Find new links
+      </Submit>
       <Result {...state} />
     </form>
   );

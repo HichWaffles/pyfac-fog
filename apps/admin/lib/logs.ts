@@ -13,19 +13,36 @@ export type LogSource = "admin" | "recruit" | "api" | "laptop";
 export const LOG_SOURCES: LogSource[] = ["admin", "recruit", "api", "laptop"];
 
 export type LogEntry = {
-  id: string; at: Date | string; who: string; action: string; target: string | null; status: number | null;
-  refused: boolean; sponsor_id: number | null; detail: Record<string, unknown>;
+  id: string;
+  at: Date | string;
+  who: string;
+  action: string;
+  target: string | null;
+  status: number | null;
+  refused: boolean;
+  sponsor_id: number | null;
+  detail: Record<string, unknown>;
 };
 
 export type LogFilter = {
-  q: string; who: string; action: string; sponsor: number | null; from: string; to: string; refused: boolean;
-  page: number; size: number;
+  q: string;
+  who: string;
+  action: string;
+  sponsor: number | null;
+  from: string;
+  to: string;
+  refused: boolean;
+  page: number;
+  size: number;
 };
 
 export type LogPage = {
-  rows: LogEntry[]; total: number; page: number;
+  rows: LogEntry[];
+  total: number;
+  page: number;
   /** Every action and person in the whole log, with how often, for the filter's lists. */
-  actions: { value: string; n: number }[]; people: { value: string; n: number }[];
+  actions: { value: string; n: number }[];
+  people: { value: string; n: number }[];
 };
 
 export const PAGE_SIZES = [25, 50, 100, 200];
@@ -79,7 +96,10 @@ export function parseFilter(params: Record<string, string | string[] | undefined
 }
 
 /** The query string for a filter, with defaults left out; `change` sets or clears (null) some of it. */
-export function filterQuery(f: LogFilter, change: Partial<Record<keyof LogFilter, string | number | boolean | null>> = {}): string {
+export function filterQuery(
+  f: LogFilter,
+  change: Partial<Record<keyof LogFilter, string | number | boolean | null>> = {},
+): string {
   const all: Record<string, string | number | boolean | null> = { ...f, ...change };
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(all)) {
@@ -97,7 +117,9 @@ function where(f: LogFilter): { sql: string; params: unknown[] } {
   const arg = (v: unknown) => `$${params.push(v)}`;
   if (f.q) {
     const like = arg(`%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-    and.push(`(l.who ILIKE ${like} OR l.action ILIKE ${like} OR l.target ILIKE ${like} OR l.detail::text ILIKE ${like})`);
+    and.push(
+      `(l.who ILIKE ${like} OR l.action ILIKE ${like} OR l.target ILIKE ${like} OR l.detail::text ILIKE ${like})`,
+    );
   }
   if (f.who) and.push(`l.who = ${arg(f.who)}`);
   if (f.action.startsWith("!")) and.push(`l.action <> ${arg(f.action.slice(1))}`);
@@ -113,12 +135,17 @@ export async function readLog(source: LogSource, f: LogFilter): Promise<LogPage>
   const from = `(${BASE[source]}) AS l`;
   const w = where(f);
   const rowsOf = (page: number) =>
-    q<LogEntry>(`SELECT * FROM ${from} ${w.sql} ORDER BY l.at DESC, l.id DESC LIMIT ${f.size} OFFSET ${(page - 1) * f.size}`, w.params);
+    q<LogEntry>(
+      `SELECT * FROM ${from} ${w.sql} ORDER BY l.at DESC, l.id DESC LIMIT ${f.size} OFFSET ${(page - 1) * f.size}`,
+      w.params,
+    );
   const [first, [{ total }], actions, people] = await Promise.all([
     rowsOf(f.page),
     q<{ total: number }>(`SELECT count(*)::int AS total FROM ${from} ${w.sql}`, w.params),
     q<{ value: string; n: number }>(`SELECT l.action AS value, count(*)::int AS n FROM ${from} GROUP BY 1 ORDER BY 1`),
-    q<{ value: string; n: number }>(`SELECT l.who AS value, count(*)::int AS n FROM ${from} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 300`),
+    q<{ value: string; n: number }>(
+      `SELECT l.who AS value, count(*)::int AS n FROM ${from} GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 300`,
+    ),
   ]);
   // A page past the end (rows gone since the link was made): the last one, said as such by `page`.
   const pages = Math.max(1, Math.ceil(total / f.size));
@@ -127,11 +154,20 @@ export async function readLog(source: LogSource, f: LogFilter): Promise<LogPage>
 }
 
 /** For a page that shows other things too: a log that can't be read is said in its panel, not as the page's error. */
-export const readLogOrError = (source: LogSource, f: LogFilter): Promise<{ page: LogPage | null; error: string | null }> =>
-  readLog(source, f).then((page) => ({ page, error: null }), (e: Error) => ({ page: null, error: e.message }));
+export const readLogOrError = (
+  source: LogSource,
+  f: LogFilter,
+): Promise<{ page: LogPage | null; error: string | null }> =>
+  readLog(source, f).then(
+    (page) => ({ page, error: null }),
+    (e: Error) => ({ page: null, error: e.message }),
+  );
 
 /** Everything the filter matches, newest first, up to EXPORT_CAP rows (the page is ignored). */
 export const exportLog = (source: LogSource, f: LogFilter) => {
   const w = where(f);
-  return q<LogEntry>(`SELECT * FROM (${BASE[source]}) AS l ${w.sql} ORDER BY l.at DESC, l.id DESC LIMIT ${EXPORT_CAP}`, w.params);
+  return q<LogEntry>(
+    `SELECT * FROM (${BASE[source]}) AS l ${w.sql} ORDER BY l.at DESC, l.id DESC LIMIT ${EXPORT_CAP}`,
+    w.params,
+  );
 };

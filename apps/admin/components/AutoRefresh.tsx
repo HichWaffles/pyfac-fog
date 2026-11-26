@@ -12,10 +12,12 @@ export default function AutoRefresh({ seconds = 15, generatedAt }: { seconds?: n
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [paused, setPaused] = useState(false);
-  const lastActivity = useRef(0);             // set on mount (below): no impure call during render
+  const lastActivity = useRef(0); // set on mount (below): no impure call during render
 
   useEffect(() => {
-    const touch = () => { lastActivity.current = Date.now(); };
+    const touch = () => {
+      lastActivity.current = Date.now();
+    };
     if (!lastActivity.current) touch();
     const events = ["pointermove", "keydown", "scroll", "focus"] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
@@ -38,8 +40,15 @@ export default function AutoRefresh({ seconds = 15, generatedAt }: { seconds?: n
     return (
       <span className="inline-flex items-center gap-2">
         Paused after 10 min idle
-        <button type="button" className="cursor-pointer rounded-md border border-white/10 px-2 py-0.5 text-blue-100 hover:bg-white/5"
-          onClick={() => { lastActivity.current = Date.now(); setPaused(false); router.refresh(); }}>
+        <button
+          type="button"
+          className="cursor-pointer rounded-md border border-white/10 px-2 py-0.5 text-blue-100 hover:bg-white/5"
+          onClick={() => {
+            lastActivity.current = Date.now();
+            setPaused(false);
+            router.refresh();
+          }}
+        >
           Resume
         </button>
       </span>

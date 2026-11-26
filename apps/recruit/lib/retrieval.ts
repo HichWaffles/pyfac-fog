@@ -9,14 +9,23 @@ import "server-only";
 export type Me = { email: string; admin: boolean; sponsor: { id: number; name: string } | null };
 
 export type Card = {
-  job_id: string; name: string; email: string | null; headline: string | null;
+  job_id: string;
+  name: string;
+  email: string | null;
+  headline: string | null;
   /** The extractor's profile summary: who they are and their strongest skills (≤ 60 words). */
-  summary: string | null; academic_status: string | null;
+  summary: string | null;
+  academic_status: string | null;
   /** The year of the degree being studied, from the CV (written, or counted from its start date); null if unknown. */
   study_year: number | null;
-  school: string | null; school_name: string | null; city: string | null; skills: string[];
+  school: string | null;
+  school_name: string | null;
+  city: string | null;
+  skills: string[];
   languages: { language: string | null; cefr: string | null; proficiency: string | null }[];
-  experiences: number; projects: number; updated_at: string;
+  experiences: number;
+  projects: number;
+  updated_at: string;
   /** With a search that asks for skills: this student's skills that are among them (by concept or name), first in
    * `skills` and set in the accent. */
   asked_skills?: string[];
@@ -25,32 +34,57 @@ export type Card = {
 };
 
 /** A CV entry that names a skill: the student page's n-th job, project or activity. */
-export type Evidence = { kind: "job" | "project" | "activity"; index: number; title: string; start: string | null; end: string | null; current: boolean };
+export type Evidence = {
+  kind: "job" | "project" | "activity";
+  index: number;
+  title: string;
+  start: string | null;
+  end: string | null;
+  current: boolean;
+};
 
 /** One skill a search asks for, for one student: had (`as`: under another of its names), near (`as`: the skill near
  * it), related (not listed, but their CV is close to it in meaning), or missing. Never a score. */
 export type SkillMatch = {
-  skill: string; level: "must" | "nice"; state: "has" | "near" | "related" | "missing"; as?: string;
+  skill: string;
+  level: "must" | "nice";
+  state: "has" | "near" | "related" | "missing";
+  as?: string;
   /** Had only because a certificate of theirs attests it: that certificate's name. */
   via?: string;
-  years?: number | null; last_used?: string | null; evidence?: Evidence[];
+  years?: number | null;
+  last_used?: string | null;
+  evidence?: Evidence[];
 };
 
 /** One spoken language a search asks for, for one student: spoken at the level asked or over, below it, listed with no
  * level, or missing; `as`: their level as the CV gives it (a CEFR level, or a word: "fluent"). Never a score. */
 export type LanguageMatch = {
-  language: string; label: string; level: "must" | "nice"; state: "has" | "below" | "unstated" | "missing"; as?: string | null;
+  language: string;
+  label: string;
+  level: "must" | "nice";
+  state: "has" | "below" | "unstated" | "missing";
+  as?: string | null;
 };
 
 /** One certificate a search asks for, for one student: held (one it names), near (a course of it: "CCNA 1" for CCNA),
  * or missing; `as`: theirs as their CV writes it, with its date and verification link. Never a score. */
 export type CertificateMatch = {
-  certificate: string; level: "must" | "nice"; state: "has" | "near" | "missing"; as?: string;
-  issue_date?: string; credential_url?: string;
+  certificate: string;
+  level: "must" | "nice";
+  state: "has" | "near" | "missing";
+  as?: string;
+  issue_date?: string;
+  credential_url?: string;
 };
 
 export type Match = {
-  skills: SkillMatch[]; must: number; must_had: number; nice: number; nice_had: number; languages?: LanguageMatch[];
+  skills: SkillMatch[];
+  must: number;
+  must_had: number;
+  nice: number;
+  nice_had: number;
+  languages?: LanguageMatch[];
   certificates?: CertificateMatch[];
 };
 
@@ -59,14 +93,25 @@ export type Certified = { name: string; sent: string; required: boolean; certifi
 
 /** A spoken language a search asks for. `sent`: how the page sends it back with an edited reading. */
 export type Spoken = {
-  label: string; sent: string; language: string; code: string | null; cefr: string | null; proficiency: string | null;
+  label: string;
+  sent: string;
+  language: string;
+  code: string | null;
+  cefr: string | null;
+  proficiency: string | null;
   required: boolean;
 };
 
 /** How a search was read (by the model, or as the recruiter edited it), sent back with the next search for the same
  * words (`q`). Statuses and schools are not in it: they are the sidebar's ticks. */
 export type Reading = {
-  q: string; source: string; must: string[]; nice: string[]; stressed: string[]; topics: string[]; places: string[];
+  q: string;
+  source: string;
+  must: string[];
+  nice: string[];
+  stressed: string[];
+  topics: string[];
+  places: string[];
   names: string[];
   /** Roles hired for ("developer"): matched by meaning against the students' jobs, projects and summaries. */
   roles: string[];
@@ -79,16 +124,26 @@ export type Reading = {
   /** The words of the search each part was read from (an item of the lists above, or a status or school ticked). */
   said?: { item: string; words: string }[];
   /** Nobody has every must-have: those with the most come first. */
-  relaxed: boolean; near_names: boolean;
+  relaxed: boolean;
+  near_names: boolean;
 };
 
 /** A search's longest length (pyfac-retrieval's MAX_QUERY). */
 export const MAX_QUERY = 600;
 
-export type DomainNode = { id: string; label: string; count: number; children: { id: string; label: string; count: number }[] };
+export type DomainNode = {
+  id: string;
+  label: string;
+  count: number;
+  children: { id: string; label: string; count: number }[];
+};
 
 export type Page = {
-  students: Card[]; count: number; pool: number; page: number; page_size: number;
+  students: Card[];
+  count: number;
+  pool: number;
+  page: number;
+  page_size: number;
   /** The skills the search asked for: set first and in the accent on each card. */
   highlight: string[];
   /** model, memory or database (read by the model), ontology (skill names, no model), edited, none (words as typed). */
@@ -100,11 +155,19 @@ export type Page = {
   if_plus: { skill: string; count: number }[];
   /** How many of the students found have each skill asked (by its chip's name; a language: at the level asked), and
    * every must-have (null: none asked). */
-  having?: Record<string, number>; with_all?: number | null;
+  having?: Record<string, number>;
+  with_all?: number | null;
   /** Nobody found: one filter fewer, and how many it would find. */
-  without: { kind: "status" | "school" | "year" | "skill" | "domain" | "place" | "name" | "word"; value: string | null; count: number; label?: string }[];
+  without: {
+    kind: "status" | "school" | "year" | "skill" | "domain" | "place" | "name" | "word";
+    value: string | null;
+    count: number;
+    label?: string;
+  }[];
   facets: {
-    status: Record<string, number>; school: Record<string, number>; skill: Record<string, number>;
+    status: Record<string, number>;
+    school: Record<string, number>;
+    skill: Record<string, number>;
     /** Years of study ("3"), from the CVs. */
     year?: Record<string, number>;
     /** Domains cut from ESCO for this pool (retrieval/domains.py), most students first. */
@@ -122,39 +185,83 @@ export type Detail = Card & {
   has_file: boolean;
   profile: {
     metadata: {
-      headline?: string | null; summary?: string | null;
-      contact?: { phone?: string | null; linkedin_url?: string | null; github_url?: string | null; portfolio_url?: string | null;
-                  other_links?: string[] };
+      headline?: string | null;
+      summary?: string | null;
+      contact?: {
+        phone?: string | null;
+        linkedin_url?: string | null;
+        github_url?: string | null;
+        portfolio_url?: string | null;
+        other_links?: string[];
+      };
     };
-    experiences: (Dated & { company?: string | null; title?: string | null; responsibilities?: string[]; achievements?: string[];
-                            technologies?: string[]; location?: { raw?: string | null; city?: string | null } | null })[];
-    education: (Dated & { institution?: string | null; degree?: string | null; field_of_study?: string | null; grade?: string | null })[];
-    projects: (Dated & { name?: string | null; role?: string | null; description?: string | null; technologies?: string[]; url?: string | null })[];
+    experiences: (Dated & {
+      company?: string | null;
+      title?: string | null;
+      responsibilities?: string[];
+      achievements?: string[];
+      technologies?: string[];
+      location?: { raw?: string | null; city?: string | null } | null;
+    })[];
+    education: (Dated & {
+      institution?: string | null;
+      degree?: string | null;
+      field_of_study?: string | null;
+      grade?: string | null;
+    })[];
+    projects: (Dated & {
+      name?: string | null;
+      role?: string | null;
+      description?: string | null;
+      technologies?: string[];
+      url?: string | null;
+    })[];
     certifications: {
-      name: string; issuer?: string | null; issue_date?: string | null; credential_id?: string | null;
+      name: string;
+      issuer?: string | null;
+      issue_date?: string | null;
+      credential_id?: string | null;
       credential_url?: string | null;
       /** The catalogue's certificate this one is, whatever its spelling. */
       known?: { name: string; short: string | null; issuer: string; kind: "exam" | "course" | "language" | "licence" };
     }[];
-    activities: (Dated & { kind: string; name?: string | null; organization?: string | null; role?: string | null; description?: string | null })[];
+    activities: (Dated & {
+      kind: string;
+      name?: string | null;
+      organization?: string | null;
+      role?: string | null;
+      description?: string | null;
+    })[];
     languages: { language: string; cefr?: string | null; proficiency?: string | null; raw?: string | null }[];
     interests: string[];
     summaries: { experience?: string; activity?: string; profile?: string };
-    skills: { name: string; kind: string; explicit: boolean; years_estimated: number | null; last_used: string | null; aliases?: string[] }[];
+    skills: {
+      name: string;
+      kind: string;
+      explicit: boolean;
+      years_estimated: number | null;
+      last_used: string | null;
+      aliases?: string[];
+    }[];
   };
 };
 
 export class Unavailable extends Error {}
 
 /** A request to the retrieval service as `email`. Null when it says no (403, 404); throws when it can't answer. */
-export async function call(path: string, email: string, init: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<Response | null> {
+export async function call(
+  path: string,
+  email: string,
+  init: { signal?: AbortSignal; timeoutMs?: number } = {},
+): Promise<Response | null> {
   const base = process.env.RETRIEVAL_URL;
   const secret = process.env.RECRUIT_SECRET;
   if (!base || !secret) throw new Unavailable("RETRIEVAL_URL or RECRUIT_SECRET is not set");
   let res: Response;
   try {
     res = await fetch(new URL(path, base), {
-      cache: "no-store", signal: init.signal ?? AbortSignal.timeout(init.timeoutMs ?? 20_000),
+      cache: "no-store",
+      signal: init.signal ?? AbortSignal.timeout(init.timeoutMs ?? 20_000),
       headers: { Authorization: `Bearer ${secret}`, "X-Recruiter-Email": email },
     });
   } catch (err) {
@@ -191,7 +298,11 @@ const askParams = (ask: Ask) => {
   return params;
 };
 
-export async function student(email: string, jobId: string, ask: Ask = { must: [], nice: [] }): Promise<Detail | "limited" | null> {
+export async function student(
+  email: string,
+  jobId: string,
+  ask: Ask = { must: [], nice: [] },
+): Promise<Detail | "limited" | null> {
   const query = askParams(ask).toString();
   const res = await call(`/internal/recruit/students/${encodeURIComponent(jobId)}${query ? `?${query}` : ""}`, email);
   if (!res) return null;
@@ -201,7 +312,9 @@ export async function student(email: string, jobId: string, ask: Ask = { must: [
 
 /** Skills of the pool starting with what is typed, most students first. */
 export async function skillSuggestions(email: string, prefix: string): Promise<string[]> {
-  const res = await call(`/internal/recruit/skills?prefix=${encodeURIComponent(prefix.slice(0, 60))}`, email, { timeoutMs: 5_000 });
+  const res = await call(`/internal/recruit/skills?prefix=${encodeURIComponent(prefix.slice(0, 60))}`, email, {
+    timeoutMs: 5_000,
+  });
   return res ? ((await res.json()) as { skills: string[] }).skills : [];
 }
 
@@ -210,34 +323,63 @@ export async function skillSuggestions(email: string, prefix: string): Promise<s
 export type Requirement = { skill: string; level: "must" | "nice"; quote: string; concept_uri: string | null };
 
 export type Offer = {
-  id: string; position: number; ref: string | null; title: string; organization: string | null;
-  role: string | null; contract: string | null; places: number | null; duration: string | null; location: string | null;
-  remote: boolean | null; statuses: string[] | null; years_min: number | null; summary: string | null; topics: string[] | null;
-  requirements: Requirement[]; either_or: { skills: string[]; quote: string }[];
-  languages: { value: string; quote: string }[]; fields_of_study: { value: string; quote: string }[];
-  dropped: number; edited: boolean;
+  id: string;
+  position: number;
+  ref: string | null;
+  title: string;
+  organization: string | null;
+  role: string | null;
+  contract: string | null;
+  places: number | null;
+  duration: string | null;
+  location: string | null;
+  remote: boolean | null;
+  statuses: string[] | null;
+  years_min: number | null;
+  summary: string | null;
+  topics: string[] | null;
+  requirements: Requirement[];
+  either_or: { skills: string[]; quote: string }[];
+  languages: { value: string; quote: string }[];
+  fields_of_study: { value: string; quote: string }[];
+  dropped: number;
+  edited: boolean;
   /** What matching uses: the recruiter's corrections where they made some, else the reading. */
   wants: { must: string[]; nice: string[]; topics: string[] };
 };
 
 export type Book = {
-  id: string; filename: string; uploaded_by: string; created_at: string;
+  id: string;
+  filename: string;
+  uploaded_by: string;
+  created_at: string;
   /** The orchestrator's job: queued and running while it is read, then completed or failed. */
-  status: "queued" | "running" | "completed" | "failed" | "cancelled" | "stalled"; phase: string; error: string | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled" | "stalled";
+  phase: string;
+  error: string | null;
   /** Students see it on the PYFAC site's dashboard (once read); private: only the sponsor's recruiters and admins. */
   public: boolean;
   offers: Offer[];
 };
 
 export type OfferMatch = {
-  offer: Offer; students: Card[]; count: number; pool: number; page: number; page_size: number;
+  offer: Offer;
+  students: Card[];
+  count: number;
+  pool: number;
+  page: number;
+  page_size: number;
   /** The years of study kept (none: every year); `preset`: a PFE offer's 3rd year, not the recruiter's choice; counts
    * of each year among the students ranked; `unknown`: those whose CV gives none, listed after. */
   year?: { kept: string[]; preset: boolean; counts: Record<string, number>; unknown: number };
 };
 
 /** A request with a method and a body; the answer as is (the caller reads its status). */
-export async function send(path: string, email: string, init: { method: string; body?: BodyInit; json?: unknown }): Promise<Response> {
+export async function send(
+  path: string,
+  email: string,
+  init: { method: string; body?: BodyInit; json?: unknown },
+): Promise<Response> {
   const base = process.env.RETRIEVAL_URL;
   const secret = process.env.RECRUIT_SECRET;
   if (!base || !secret) throw new Unavailable("RETRIEVAL_URL or RECRUIT_SECRET is not set");
@@ -245,7 +387,10 @@ export async function send(path: string, email: string, init: { method: string; 
   if (init.json !== undefined) headers["Content-Type"] = "application/json";
   try {
     return await fetch(new URL(path, base), {
-      method: init.method, cache: "no-store", signal: AbortSignal.timeout(150_000), headers,
+      method: init.method,
+      cache: "no-store",
+      signal: AbortSignal.timeout(150_000),
+      headers,
       body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
     });
   } catch (err) {
@@ -259,7 +404,12 @@ export async function books(email: string): Promise<Book[]> {
   return ((await res.json()) as { books: Book[] }).books;
 }
 
-export async function matchOffer(email: string, offerId: string, page: number, years: string[] = []): Promise<OfferMatch | null> {
+export async function matchOffer(
+  email: string,
+  offerId: string,
+  page: number,
+  years: string[] = [],
+): Promise<OfferMatch | null> {
   const params = new URLSearchParams({ page: String(page) });
   for (const y of years) params.append("year", y);
   const res = await call(`/internal/recruit/offers/${encodeURIComponent(offerId)}/students?${params}`, email);

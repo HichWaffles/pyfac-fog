@@ -15,7 +15,17 @@ export function when(e: Evidence): string | null {
 }
 
 const Check = () => (
-  <svg aria-hidden fill="none" height="12" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" viewBox="0 0 24 24" width="12">
+  <svg
+    aria-hidden
+    fill="none"
+    height="12"
+    stroke="currentColor"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth="3"
+    viewBox="0 0 24 24"
+    width="12"
+  >
     <path d="m5 12 5 5 9-10" />
   </svg>
 );
@@ -25,11 +35,15 @@ export function SkillMark({ m }: { m: SkillMatch }) {
   if (m.state === "has") {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent">
-        <Check />{m.skill}
+        <Check />
+        {m.skill}
         {m.as && <span className="font-normal text-ink-2">({m.as})</span>}
-        {m.via && <span className="font-normal text-ink-2" title={`Attested by ${m.via}`}>
-          <span className="sr-only">: attested by {m.via}</span><span aria-hidden>(certified)</span>
-        </span>}
+        {m.via && (
+          <span className="font-normal text-ink-2" title={`Attested by ${m.via}`}>
+            <span className="sr-only">: attested by {m.via}</span>
+            <span aria-hidden>(certified)</span>
+          </span>
+        )}
       </span>
     );
   }
@@ -51,7 +65,8 @@ export function SkillMark({ m }: { m: SkillMatch }) {
   }
   return (
     <span className="inline-flex items-center rounded-md px-2 py-0.5 text-ink-3">
-      <span className="sr-only">Missing: </span><span className="line-through decoration-1">{m.skill}</span>
+      <span className="sr-only">Missing: </span>
+      <span className="line-through decoration-1">{m.skill}</span>
     </span>
   );
 }
@@ -62,7 +77,8 @@ export function LanguageMark({ m }: { m: LanguageMatch }) {
   if (m.state === "has") {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent">
-        <Check />{m.label}
+        <Check />
+        {m.label}
         {m.as && !m.label.endsWith(m.as) && <span className="font-normal text-ink-2">({m.as})</span>}
       </span>
     );
@@ -77,7 +93,8 @@ export function LanguageMark({ m }: { m: LanguageMatch }) {
   }
   return (
     <span className="inline-flex items-center rounded-md px-2 py-0.5 text-ink-3">
-      <span className="sr-only">Missing: </span><span className="line-through decoration-1">{m.label}</span>
+      <span className="sr-only">Missing: </span>
+      <span className="line-through decoration-1">{m.label}</span>
     </span>
   );
 }
@@ -87,8 +104,12 @@ export function LanguageMark({ m }: { m: LanguageMatch }) {
 export function CertificateMark({ m }: { m: CertificateMatch }) {
   if (m.state === "has") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent" title={m.as}>
-        <Check />{m.certificate}
+      <span
+        className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent"
+        title={m.as}
+      >
+        <Check />
+        {m.certificate}
         {m.as && !m.as.toLowerCase().includes(m.certificate.toLowerCase()) && (
           <span className="max-w-48 truncate font-normal text-ink-2">({m.as})</span>
         )}
@@ -97,7 +118,10 @@ export function CertificateMark({ m }: { m: CertificateMatch }) {
   }
   if (m.state === "near") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-ink-2" title={m.as}>
+      <span
+        className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-ink-2"
+        title={m.as}
+      >
         <span className="sr-only">Not {m.certificate}, but near it: </span>
         <span aria-hidden>{m.certificate}:</span> <span className="max-w-48 truncate">has {m.as}</span>
       </span>
@@ -105,7 +129,8 @@ export function CertificateMark({ m }: { m: CertificateMatch }) {
   }
   return (
     <span className="inline-flex items-center rounded-md px-2 py-0.5 text-ink-3">
-      <span className="sr-only">Missing: </span><span className="line-through decoration-1">{m.certificate}</span>
+      <span className="sr-only">Missing: </span>
+      <span className="line-through decoration-1">{m.certificate}</span>
     </span>
   );
 }
@@ -116,14 +141,28 @@ export default function Matched({ match }: { match: Match }) {
   const counts = [
     match.must > 0 && `${match.must_had} of ${match.must} must-have${match.must === 1 ? "" : "s"}`,
     match.nice > 0 && `${match.nice_had} of ${match.nice} plus${match.nice === 1 ? "" : "es"}`,
-  ].filter(Boolean).join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className="mt-3">
       {counts && <p className="mb-1.5 text-sm font-semibold text-ink">Has {counts}</p>}
       <ul className="flex flex-wrap gap-1.5 text-sm">
-        {match.skills.map((m) => <li key={`${m.level}:${m.skill}`}><SkillMark m={m} /></li>)}
-        {(match.languages ?? []).map((m) => <li key={`language:${m.label}`}><LanguageMark m={m} /></li>)}
-        {(match.certificates ?? []).map((m) => <li key={`certificate:${m.certificate}`}><CertificateMark m={m} /></li>)}
+        {match.skills.map((m) => (
+          <li key={`${m.level}:${m.skill}`}>
+            <SkillMark m={m} />
+          </li>
+        ))}
+        {(match.languages ?? []).map((m) => (
+          <li key={`language:${m.label}`}>
+            <LanguageMark m={m} />
+          </li>
+        ))}
+        {(match.certificates ?? []).map((m) => (
+          <li key={`certificate:${m.certificate}`}>
+            <CertificateMark m={m} />
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -140,7 +179,8 @@ export function Shown({ match, max = 3 }: { match: Match; max?: number }) {
         return (
           <li className="truncate" key={m.skill}>
             <span className="font-semibold text-ink">{m.skill}</span>
-            <span className="text-ink-3"> · {[KIND[e.kind], when(e)].filter(Boolean).join(", ")} · </span>{e.title}
+            <span className="text-ink-3"> · {[KIND[e.kind], when(e)].filter(Boolean).join(", ")} · </span>
+            {e.title}
           </li>
         );
       })}

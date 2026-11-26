@@ -4,9 +4,24 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isOwner, requireAdmin } from "@/lib/auth";
 import {
-  CURRENT_EDITION, currentResumeJobs, deleteSponsor, deleteStudentRows, getSponsor, getStudent, LOGO_BACKGROUNDS, logoInUse,
-  otherPartnerThisYear, resumeJobs, saveProfile, saveSetting, saveSponsor, setSponsorCurrent, TIERS, type LogoBackground,
-  type SponsorInput, type Tier,
+  CURRENT_EDITION,
+  currentResumeJobs,
+  deleteSponsor,
+  deleteStudentRows,
+  getSponsor,
+  getStudent,
+  LOGO_BACKGROUNDS,
+  logoInUse,
+  otherPartnerThisYear,
+  resumeJobs,
+  saveProfile,
+  saveSetting,
+  saveSponsor,
+  setSponsorCurrent,
+  TIERS,
+  type LogoBackground,
+  type SponsorInput,
+  type Tier,
 } from "@/lib/content";
 import { DataUnavailable, outdatedJobs, reextractResume, reextractResumes } from "@/lib/data";
 import { queueErase } from "@/lib/erase";
@@ -22,13 +37,14 @@ import { ACADEMIC_STATUSES, ESTABLISHMENTS, OTHER_ESTABLISHMENT } from "@/lib/pr
 // logo_url, logo_background: the sponsor's logo once saved (an uploaded file's new path), for the form to show.
 export type FormResult = { error?: string; ok?: string; logo_url?: string; logo_background?: LogoBackground };
 
-
 const live = (refreshed: boolean) => (refreshed ? "It's live on the site." : "The site shows it within a day.");
 
 function failure(err: unknown): string {
   const message = (err as Error).message ?? "";
-  if (message.includes("sponsors_one_partner_per_edition")) return "That edition already has a partner: untick it there first.";
-  if (message.includes("sponsors_one_current_partner")) return `Another former sponsor is already PYFAC ${CURRENT_EDITION}'s partner: change it there first.`;
+  if (message.includes("sponsors_one_partner_per_edition"))
+    return "That edition already has a partner: untick it there first.";
+  if (message.includes("sponsors_one_current_partner"))
+    return `Another former sponsor is already PYFAC ${CURRENT_EDITION}'s partner: change it there first.`;
   if (message.includes("sponsors_website_http")) return "The website must start with http:// or https://.";
   if (message.includes("logo_url_http")) return "Logos must be https:// URLs or /paths on the site.";
   if (message.includes("youtube_id_format")) return "That isn't a YouTube video id or link.";
@@ -66,23 +82,35 @@ export async function saveSponsorAction(_: FormResult, form: FormData): Promise<
   if (!name) return { error: "Give the sponsor a name." };
   if (!Number.isInteger(edition) || edition < 1 || edition > 99) return { error: "The edition is a number, e.g. 12." };
   if (!TIERS.includes(tier)) return { error: "Choose a tier." };
-  if (website && !/^https?:\/\/\S+$/.test(website)) return { error: "The website must start with http:// or https://." };
+  if (website && !/^https?:\/\/\S+$/.test(website))
+    return { error: "The website must start with http:// or https://." };
   if (upload && upload.size > MAX_LOGO_BYTES) return { error: "The logo file is over 3 MB." };
   const bytes = upload ? Buffer.from(await upload.arrayBuffer()) : null;
   const kind = bytes ? logoKind(bytes) : null;
   if (bytes && !kind) return { error: "The logo must be a PNG, JPEG, WebP or SVG file." };
-  if (!bytes && (!logo || !URL_OR_PATH.test(logo))) return { error: "Upload the logo, or give an https:// URL or a /path on the site." };
+  if (!bytes && (!logo || !URL_OR_PATH.test(logo)))
+    return { error: "Upload the logo, or give an https:// URL or a /path on the site." };
   if (!LOGO_BACKGROUNDS.includes(background)) return { error: "Choose the logo's tile." };
   if (youtube === false) return { error: "That isn't a YouTube video id or link." };
   // This year: a former edition's sponsor can also be one of this year's, or this year's partner. This year's own
   // sponsors are this year's already.
   const thisYear = edition < CURRENT_EDITION ? String(form.get("this_year") ?? "former") : "former";
   const input: SponsorInput = {
-    edition, name, tier, website, logo_url: logo ?? "", logo_background: background, description: text(form, "description", 2000),
-    display_order: Number(form.get("display_order")) || 0, published: form.get("published") === "on",
-    is_partner: form.get("is_partner") === "on", is_current: thisYear === "current" || thisYear === "partner",
-    is_current_partner: thisYear === "partner", partner_youtube_id: youtube,
-    partner_headline: text(form, "partner_headline", 200), partner_intro: text(form, "partner_intro", 2000),
+    edition,
+    name,
+    tier,
+    website,
+    logo_url: logo ?? "",
+    logo_background: background,
+    description: text(form, "description", 2000),
+    display_order: Number(form.get("display_order")) || 0,
+    published: form.get("published") === "on",
+    is_partner: form.get("is_partner") === "on",
+    is_current: thisYear === "current" || thisYear === "partner",
+    is_current_partner: thisYear === "partner",
+    partner_youtube_id: youtube,
+    partner_headline: text(form, "partner_headline", 200),
+    partner_intro: text(form, "partner_intro", 2000),
   };
   // This year's partner gets the site's partner card and /partner page, which need its headline and intro.
   const partnerPage = input.is_current_partner || (edition === CURRENT_EDITION && input.is_partner);
@@ -125,15 +153,21 @@ export async function saveSponsorAction(_: FormResult, form: FormData): Promise<
     await syncRecruitSponsor(savedId, name, tier);
     if (edition !== CURRENT_EDITION && !input.is_current) await endRecruiting(me, savedId, "sponsor.save");
   } catch {
-    recruitError = "Saved, but recruiting didn't follow (its tier, or removing its recruiters): save again in a moment.";
+    recruitError =
+      "Saved, but recruiting didn't follow (its tier, or removing its recruiters): save again in a moment.";
   }
   const refreshed = await refreshSite();
   revalidatePath("/sponsors");
   revalidatePath(sponsorPath(savedId));
   revalidatePath("/recruiting");
   if (!id) redirect(`${sponsorPath(savedId)}?saved=${refreshed ? "live" : "soon"}`);
-  return { ...(recruitError ? { error: recruitError } : { ok: `Saved. ${input.published ? live(refreshed) : "Not published: the site doesn't show it."}` }),
-           logo_url: input.logo_url, logo_background: input.logo_background };
+  return {
+    ...(recruitError
+      ? { error: recruitError }
+      : { ok: `Saved. ${input.published ? live(refreshed) : "Not published: the site doesn't show it."}` }),
+    logo_url: input.logo_url,
+    logo_background: input.logo_background,
+  };
 }
 
 /** The sponsor's recruiters lose access (it is no longer this year's), on record. Throws if the database doesn't answer. */
@@ -192,7 +226,8 @@ export async function deleteSponsorAction(form: FormData): Promise<void> {
   let recruitersKept = false;
   try {
     const gone = await dropRecruitSponsor(id);
-    if (gone.length) await audit(me, "recruit.remove_recruiters", String(id), { because: "sponsor.delete", recruiters: gone });
+    if (gone.length)
+      await audit(me, "recruit.remove_recruiters", String(id), { because: "sponsor.delete", recruiters: gone });
   } catch {
     recruitersKept = true;
   }
@@ -261,8 +296,15 @@ export async function saveProfileAction(_: FormResult, form: FormData): Promise<
   if (github === false) return { error: "The GitHub link should be a github.com address." };
   if (linkedin === false) return { error: "The LinkedIn link should be a linkedin.com address." };
   try {
-    await saveProfile(id, { first_name: firstName, last_name: lastName, academic_status: status, establishment,
-      establishment_other: other, github_url: github, linkedin_url: linkedin });
+    await saveProfile(id, {
+      first_name: firstName,
+      last_name: lastName,
+      academic_status: status,
+      establishment,
+      establishment_other: other,
+      github_url: github,
+      linkedin_url: linkedin,
+    });
   } catch (err) {
     return { error: failure(err) };
   }
@@ -283,8 +325,12 @@ export async function deleteStudentAction(_: FormResult, form: FormData): Promis
     await deleteStudentRows(id, everything);
   } catch (err) {
     const message = (err as Error).message ?? "";
-    return { error: err instanceof DataUnavailable && !message.startsWith("database")
-      ? `Nothing was deleted: ${message}.` : "Nothing was deleted: the database did not answer." };
+    return {
+      error:
+        err instanceof DataUnavailable && !message.startsWith("database")
+          ? `Nothing was deleted: ${message}.`
+          : "Nothing was deleted: the database did not answer.",
+    };
   }
   await audit(me, everything ? "student.delete_account" : "student.delete_resume", id);
   revalidatePath("/students");
@@ -317,7 +363,9 @@ export async function reextractResumeAction(_: FormResult, form: FormData): Prom
 }
 
 const SKIP_REASONS: Record<string, string> = {
-  busy: "being read right now", no_clean_file: "never passed the virus scan", file_gone: "file no longer kept",
+  busy: "being read right now",
+  no_clean_file: "never passed the virus scan",
+  file_gone: "file no longer kept",
   not_found: "no longer in the extractor",
 };
 
@@ -339,21 +387,29 @@ export async function reextractAllAction(_: FormResult, form: FormData): Promise
   if (outdated) {
     try {
       const old = await outdatedJobs(jobs);
-      if (old === null) return { error: "The extractor hasn't reported its version yet. Try again once it has started." };
+      if (old === null)
+        return { error: "The extractor hasn't reported its version yet. Try again once it has started." };
       jobs = old;
     } catch {
       return { error: "The extractor's database did not answer. Try again in a moment." };
     }
   }
-  if (!jobs.length) return { error: outdated ? "Every resume is already read with the current version." : "No resumes to re-extract." };
+  if (!jobs.length)
+    return { error: outdated ? "Every resume is already read with the current version." : "No resumes to re-extract." };
   if (Number(form.get("expected")) !== jobs.length) {
-    return { error: `There are now ${jobs.length} resumes, not ${form.get("expected")}. Reload the page and check again.` };
+    return {
+      error: `There are now ${jobs.length} resumes, not ${form.get("expected")}. Reload the page and check again.`,
+    };
   }
   try {
     const { started, skipped } = await reextractResumes(jobs, me);
     await audit(me, "student.reextract_all", null, { started, skipped, scope: outdated ? "outdated" : "all" });
-    const rest = Object.entries(skipped).map(([k, n]) => `${n} ${SKIP_REASONS[k] ?? k}`).join(", ");
-    return { ok: `Started ${started} of ${jobs.length}.${rest ? ` Not started: ${rest}.` : ""} They finish over the next minutes, after any new uploads.` };
+    const rest = Object.entries(skipped)
+      .map(([k, n]) => `${n} ${SKIP_REASONS[k] ?? k}`)
+      .join(", ");
+    return {
+      ok: `Started ${started} of ${jobs.length}.${rest ? ` Not started: ${rest}.` : ""} They finish over the next minutes, after any new uploads.`,
+    };
   } catch (err) {
     console.error("[admin] re-extract all failed", err);
     return { error: "The extractor didn't answer. Try again in a minute (it may be starting)." };

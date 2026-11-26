@@ -65,7 +65,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
     }),
   ],
   secret: process.env.AUTH_SECRET,
-  session: { strategy: "jwt", maxAge: 8 * 60 * 60 },           // a working day, then sign in again
+  session: { strategy: "jwt", maxAge: 8 * 60 * 60 }, // a working day, then sign in again
   pages: { signIn: "/signin", error: "/signin" },
   callbacks: {
     // Only accounts whose identity is on the allowlist get a session at all. Every attempt with a right password is
@@ -83,7 +83,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
 export async function requireAdmin(): Promise<string> {
   const session = await auth();
   const email = session?.user?.email?.toLowerCase();
-  if (!email) redirect("/signin");                                     // not signed in: no error to show
+  if (!email) redirect("/signin"); // not signed in: no error to show
   if (!(await isAllowed(email))) redirect("/signin?error=AccessDenied"); // signed in, but taken off the list
   return email;
 }

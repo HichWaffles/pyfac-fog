@@ -13,7 +13,11 @@ import { recruiters, recruitSponsors, tierShares, type Recruiter, type RecruitSp
 
 export const dynamic = "force-dynamic";
 
-export default async function Recruiting({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function Recruiting({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const email = await requireAdmin();
   const filter = parseFilter(await searchParams);
   let sponsors: Sponsor[] = [];
@@ -51,25 +55,49 @@ export default async function Recruiting({ searchParams }: { searchParams: Promi
 
         <p className="text-sm text-[var(--muted)]">
           Each sponsor&rsquo;s description, recruiters and email domains are on its page in{" "}
-          <Link className="text-blue-100 underline decoration-blue-300/40 underline-offset-4 hover:text-white" href="/sponsors">Sponsors</Link>
-          {sponsors.length > 0 && <>: {sponsors.map((s, i) => (
-            <span key={s.id}>{i > 0 && ", "}<Link className="text-blue-100 hover:text-white" href={`${sponsorPath(s.id)}#recruiting`}>{s.name}</Link></span>
-          ))}</>}.
+          <Link
+            className="text-blue-100 underline decoration-blue-300/40 underline-offset-4 hover:text-white"
+            href="/sponsors"
+          >
+            Sponsors
+          </Link>
+          {sponsors.length > 0 && (
+            <>
+              :{" "}
+              {sponsors.map((s, i) => (
+                <span key={s.id}>
+                  {i > 0 && ", "}
+                  <Link className="text-blue-100 hover:text-white" href={`${sponsorPath(s.id)}#recruiting`}>
+                    {s.name}
+                  </Link>
+                </span>
+              ))}
+            </>
+          )}
+          .
         </p>
 
         {leftover.length > 0 && (
-          <Panel meta="their sponsor was deleted or is no longer this year's: they can still sign in" title="Recruiters left over">
+          <Panel
+            meta="their sponsor was deleted or is no longer this year's: they can still sign in"
+            title="Recruiters left over"
+          >
             <ul className="divide-y divide-white/5 text-sm">
               {leftover.map((p) => (
                 <li className="flex flex-wrap items-center justify-between gap-4 py-3" key={p.email}>
                   <span>
                     <span className="text-blue-50">{p.email}</span>
-                    <span className="text-[var(--muted)]"> ({names.get(p.sponsor_id) ?? `sponsor ${p.sponsor_id}`})</span>
+                    <span className="text-[var(--muted)]">
+                      {" "}
+                      ({names.get(p.sponsor_id) ?? `sponsor ${p.sponsor_id}`})
+                    </span>
                   </span>
                   <form action={removeRecruiterAction}>
                     <input name="email" type="hidden" value={p.email} />
                     <input name="sponsor_id" type="hidden" value={p.sponsor_id} />
-                    <ConfirmButton question={`Remove ${p.email}? They lose access at their next click.`}>Remove</ConfirmButton>
+                    <ConfirmButton question={`Remove ${p.email}? They lose access at their next click.`}>
+                      Remove
+                    </ConfirmButton>
                   </form>
                 </li>
               ))}
@@ -77,7 +105,15 @@ export default async function Recruiting({ searchParams }: { searchParams: Promi
           </Panel>
         )}
 
-        <LogView error={log.error} filter={filter} page={log.page} path="/recruiting" source="recruit" sponsors={names} title="Recruiter activity" />
+        <LogView
+          error={log.error}
+          filter={filter}
+          page={log.page}
+          path="/recruiting"
+          source="recruit"
+          sponsors={names}
+          title="Recruiter activity"
+        />
       </div>
     </Shell>
   );

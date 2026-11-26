@@ -28,8 +28,11 @@ export default function DeleteStudentForm({ id, hasResume }: { id: string; hasRe
           Type delete to confirm
           <input autoComplete="off" className={`${inputClass} w-48`} name="confirm" pattern="delete" required />
         </label>
-        <button className="h-10 cursor-pointer rounded-lg border border-rose-300/25 px-4 text-sm text-rose-100 hover:bg-rose-300/10 disabled:opacity-50"
-          disabled={pending} type="submit">
+        <button
+          className="h-10 cursor-pointer rounded-lg border border-rose-300/25 px-4 text-sm text-rose-100 hover:bg-rose-300/10 disabled:opacity-50"
+          disabled={pending}
+          type="submit"
+        >
           {pending ? "Deleting…" : "Delete"}
         </button>
       </div>

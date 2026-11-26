@@ -11,8 +11,16 @@ export function glass(alpha = 0.04, blur = 14): CSSProperties {
   };
 }
 
-export function Panel({ title, meta, children, className = "" }: {
-  title: string; meta?: ReactNode; children: ReactNode; className?: string;
+export function Panel({
+  title,
+  meta,
+  children,
+  className = "",
+}: {
+  title: string;
+  meta?: ReactNode;
+  children: ReactNode;
+  className?: string;
 }) {
   return (
     <section className={`rounded-2xl p-5 sm:p-6 ${className}`} style={glass()}>
@@ -27,14 +35,23 @@ export function Panel({ title, meta, children, className = "" }: {
 
 export type Tone = "ok" | "warn" | "bad" | "idle";
 
-const TONE: Record<Tone, string> = { ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", idle: "rgb(148 163 184)" };
+const TONE: Record<Tone, string> = {
+  ok: "var(--ok)",
+  warn: "var(--warn)",
+  bad: "var(--bad)",
+  idle: "rgb(148 163 184)",
+};
 const TONE_WORD: Record<Tone, string> = { ok: "OK", warn: "Attention", bad: "Down", idle: "Idle" };
 
 /** A status dot that never relies on colour alone: the word is always there for screen readers, and shown when asked. */
 export function Status({ tone, text, showWord = false }: { tone: Tone; text?: string; showWord?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TONE[tone], boxShadow: `0 0 10px ${TONE[tone]}` }} />
+      <span
+        aria-hidden
+        className="h-2.5 w-2.5 shrink-0 rounded-full"
+        style={{ background: TONE[tone], boxShadow: `0 0 10px ${TONE[tone]}` }}
+      />
       <span className={showWord ? "" : "sr-only"}>{text ?? TONE_WORD[tone]}</span>
     </span>
   );
@@ -43,7 +60,10 @@ export function Status({ tone, text, showWord = false }: { tone: Tone; text?: st
 export function Stat({ value, label, tone }: { value: ReactNode; label: string; tone?: Tone }) {
   return (
     <div className="min-w-0">
-      <div className="tabular flex items-center gap-2 text-3xl font-light text-blue-50" style={{ fontFamily: "var(--font-space-grotesk)" }}>
+      <div
+        className="tabular flex items-center gap-2 text-3xl font-light text-blue-50"
+        style={{ fontFamily: "var(--font-space-grotesk)" }}
+      >
         {tone && <Status tone={tone} />}
         {value}
       </div>
