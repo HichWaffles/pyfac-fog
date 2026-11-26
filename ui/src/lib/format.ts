@@ -120,3 +120,8 @@ export const taskLabel = (t: string) =>
 
 /** A worker that only makes vectors (the rest read CVs). */
 export const embedOnly = (types?: string[]) => (types || []).every((t) => t === "link_embed" || t.startsWith("embed"));
+
+/** A release (the commit an image was built from) as people read it: its first 7 characters; none = a local build. */
+export function releaseText(release?: string | null): string {
+  return release ? release.slice(0, 7) : "local build";
+}

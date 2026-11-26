@@ -15,7 +15,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { modelText } from "../lib/format";
+import { modelText, releaseText } from "../lib/format";
 import { colorOf, Panel } from "../lib/ui";
 import type { LiveNode } from "../types";
 
@@ -282,7 +282,7 @@ function build(nodes: LiveNode[]) {
         ? "search vectors"
         : "reads CVs";
       const live = w.status === "active";
-      const release = `${w.outdated ? "outdated: " : "release "}${w.release ? w.release.slice(0, 7) : "local build"}`;
+      const release = `${w.outdated ? "outdated: " : "release "}${releaseText(w.release)}`;
       N.push({
         id: `w:${w.id}`,
         type: "box",

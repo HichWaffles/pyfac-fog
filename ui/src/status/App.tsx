@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../styles.css";
-import { secs, taskLabel } from "../lib/format";
+import { releaseText, secs, taskLabel } from "../lib/format";
 import { Empty, Panel, Shell, Stat, Status, Title, type Tone } from "../lib/ui";
 import type { WorkerStatus } from "../types";
 
@@ -205,7 +205,7 @@ function App() {
                       "Certificate renews in",
                       secs(Math.round(s.cert_expires_in_h * 3600)),
                     ],
-                    ["Release", s.release ? s.release.slice(0, 7) : "local build"],
+                    ["Release", releaseText(s.release)],
                   ]
                     .filter(Boolean)
                     .map((f) => {
