@@ -1,5 +1,6 @@
 """The fog's planner (pyfac_fog/planner.py) over the extractor's, without a database: the decisions it changes, and
 that what it relies on in extractor/ is still there."""
+
 from __future__ import annotations
 
 import json
@@ -57,7 +58,7 @@ async def test_cleanup_starts_beside_linking_as_soon_as_the_merge_is_done(fog):
     new = await p.plan(None, None, JOB, [t("merge")])
     assert [x.type for x in new] == ["link_prepare", "cleanup"]
     assert new[1].kind == "llm"
-    fog["decision"] = None                                   # later: nothing new from the extractor's planner
+    fog["decision"] = None  # later: nothing new from the extractor's planner
     assert await p.plan(None, None, JOB, [t("merge"), t("cleanup", "running")]) is None, "never a second cleanup"
 
 

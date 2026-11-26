@@ -1,4 +1,5 @@
 """LLM and embedding interfaces shared by the orchestrator's local executor and the nodes (README §12)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ T = TypeVar("T", bound=BaseModel)
 
 class LLMError(RuntimeError):
     """Base class; `code` is the node `Fail` code reported to the orchestrator (spec 01 §12.3)."""
+
     code = "model_error"
 
 
@@ -66,8 +68,9 @@ class LLMClient(Protocol):
     model: str
     context_tokens: int
 
-    async def structured(self, *, system: str, user: str, schema: type[T],
-                         max_output_tokens: int = 2048) -> LLMResult[T]: ...
+    async def structured(
+        self, *, system: str, user: str, schema: type[T], max_output_tokens: int = 2048
+    ) -> LLMResult[T]: ...
 
 
 class Embedder(Protocol):

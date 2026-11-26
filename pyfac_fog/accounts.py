@@ -14,6 +14,7 @@ p=1, 16-byte salt), never in clear, and only generated ones are handed out (16 r
 server checks a sign-in (POST /internal/auth/verify, from the apps, with FOG_AUTH_SECRET) and slows guessing down:
 after 5 wrong passwords for a username, or 20 from one browser, within 10 minutes, the next tries are refused for 1
 minute, then 2, 4, … up to 15. Database: CLASS_DB, schema `fog`."""
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,7 @@ import time
 
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{1,39}$")
 IDENTITY = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}$")
-N, R, P, DKLEN = 2 ** 15, 8, 1, 32
+N, R, P, DKLEN = 2**15, 8, 1, 32
 SCHEMA_SQL = """
 CREATE SCHEMA IF NOT EXISTS fog;
 CREATE TABLE IF NOT EXISTS fog.accounts (
@@ -58,8 +59,15 @@ def check_password(password: str, stored: str) -> bool:
         if kind != "scrypt":
             return False
         expected = base64.b64decode(digest)
-        got = hashlib.scrypt(password.encode(), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p),
-                             dklen=len(expected), maxmem=64 * 1024 * 1024)
+        got = hashlib.scrypt(
+            password.encode(),
+            salt=base64.b64decode(salt),
+            n=int(n),
+            r=int(r),
+            p=int(p),
+            dklen=len(expected),
+            maxmem=64 * 1024 * 1024,
+        )
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(got, expected)
@@ -71,7 +79,7 @@ _DUMMY = hash_password(secrets.token_urlsafe(16))
 
 
 def generate_password() -> str:
-    return secrets.token_urlsafe(12)                    # 16 characters, 96 bits
+    return secrets.token_urlsafe(12)  # 16 characters, 96 bits
 
 
 def normalize(username: str) -> str:
@@ -88,7 +96,7 @@ class Throttle:
         self.limits = {"user": user_limit, "client": client_limit}
         self.window, self.now = window, now
         self.failures: dict[tuple[str, str], list[float]] = {}
-        self.locked: dict[tuple[str, str], tuple[float, int]] = {}      # key → (until, how many locks so far)
+        self.locked: dict[tuple[str, str], tuple[float, int]] = {}  # key → (until, how many locks so far)
         self.lock = threading.Lock()
 
     @staticmethod
@@ -98,8 +106,11 @@ class Throttle:
     def retry_after(self, username: str, client: str) -> float:
         with self.lock:
             now = self.now()
-            waits = [until - now for key in self._keys(username, client)
-                     if (until := self.locked.get(key, (0.0, 0))[0]) > now]
+            waits = [
+                until - now
+                for key in self._keys(username, client)
+                if (until := self.locked.get(key, (0.0, 0))[0]) > now
+            ]
             return max(waits, default=0.0)
 
     def failed(self, username: str, client: str) -> None:
@@ -110,7 +121,7 @@ class Throttle:
                 self.failures[key] = recent
                 if len(recent) >= self.limits[key[0]]:
                     _, times = self.locked.get(key, (0.0, 0))
-                    self.locked[key] = (now + min(60 * 2 ** times, 900), times + 1)
+                    self.locked[key] = (now + min(60 * 2**times, 900), times + 1)
                     self.failures[key] = []
 
     def succeeded(self, username: str) -> None:
@@ -122,6 +133,7 @@ class Throttle:
 # ── the database ───────────────────────────────────────────────────────────────────────────────────────────────
 async def _connect(dsn: str):
     import asyncpg
+
     conn = await asyncpg.connect(dsn, timeout=5)
     await conn.execute(SCHEMA_SQL)
     return conn
@@ -133,8 +145,13 @@ async def verify(dsn: str, username: str, password: str) -> dict | None:
     username = normalize(username)
     conn = await _connect(dsn)
     try:
-        row = await conn.fetchrow("SELECT identity, password_hash, disabled_at FROM fog.accounts WHERE username = $1",
-                                  username) if USERNAME.match(username) else None
+        row = (
+            await conn.fetchrow(
+                "SELECT identity, password_hash, disabled_at FROM fog.accounts WHERE username = $1", username
+            )
+            if USERNAME.match(username)
+            else None
+        )
         ok = check_password(password or "", row["password_hash"] if row else _DUMMY)
         if not (row and ok and row["disabled_at"] is None):
             return None
@@ -156,8 +173,12 @@ async def add(dsn: str, username: str, identity: str | None = None, password: st
         raise ValueError("password: at least 12 characters, not the username")
     conn = await _connect(dsn)
     try:
-        await conn.execute("INSERT INTO fog.accounts(username, identity, password_hash) VALUES($1, $2, $3)",
-                           username, identity, hash_password(password))
+        await conn.execute(
+            "INSERT INTO fog.accounts(username, identity, password_hash) VALUES($1, $2, $3)",
+            username,
+            identity,
+            hash_password(password),
+        )
     finally:
         await conn.close()
     return password
@@ -167,8 +188,12 @@ async def reset(dsn: str, username: str) -> str:
     password = generate_password()
     conn = await _connect(dsn)
     try:
-        done = await conn.execute("""UPDATE fog.accounts SET password_hash = $2, password_changed_at = now()
-            WHERE username = $1""", normalize(username), hash_password(password))
+        done = await conn.execute(
+            """UPDATE fog.accounts SET password_hash = $2, password_changed_at = now()
+            WHERE username = $1""",
+            normalize(username),
+            hash_password(password),
+        )
     finally:
         await conn.close()
     if done.endswith(" 0"):
@@ -179,8 +204,11 @@ async def reset(dsn: str, username: str) -> str:
 async def set_disabled(dsn: str, username: str, disabled: bool) -> None:
     conn = await _connect(dsn)
     try:
-        done = await conn.execute("UPDATE fog.accounts SET disabled_at = CASE WHEN $2 THEN now() END WHERE username = $1",
-                                  normalize(username), disabled)
+        done = await conn.execute(
+            "UPDATE fog.accounts SET disabled_at = CASE WHEN $2 THEN now() END WHERE username = $1",
+            normalize(username),
+            disabled,
+        )
     finally:
         await conn.close()
     if done.endswith(" 0"):
@@ -200,8 +228,11 @@ async def remove(dsn: str, username: str) -> None:
 async def listing(dsn: str) -> list[dict]:
     conn = await _connect(dsn)
     try:
-        return [dict(r) for r in await conn.fetch("""SELECT username, identity, created_at, last_signin_at,
-            disabled_at IS NOT NULL AS disabled FROM fog.accounts ORDER BY username""")]
+        return [
+            dict(r)
+            for r in await conn.fetch("""SELECT username, identity, created_at, last_signin_at,
+            disabled_at IS NOT NULL AS disabled FROM fog.accounts ORDER BY username""")
+        ]
     finally:
         await conn.close()
 
@@ -216,8 +247,9 @@ async def count(dsn: str) -> int:
 
 # ── command line (host.ps1 account …) ──────────────────────────────────────────────────────────────────────────
 def main() -> None:
-    ap = argparse.ArgumentParser(prog="python -m pyfac_fog.accounts", description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        prog="python -m pyfac_fog.accounts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("action", choices=["add", "reset", "disable", "enable", "remove", "list", "ensure-owner"])
     ap.add_argument("username", nargs="?")
     ap.add_argument("--identity", help="add: the email-style name the apps know (default <username>@fog.local)")
@@ -248,10 +280,12 @@ def main() -> None:
         else:
             for a in asyncio.run(listing(dsn)):
                 last = a["last_signin_at"].strftime("%Y-%m-%d %H:%M") if a["last_signin_at"] else "never"
-                print(f"{a['username']:<20} {a['identity']:<32} last sign-in {last}{'  (disabled)' if a['disabled'] else ''}")
+                print(
+                    f"{a['username']:<20} {a['identity']:<32} last sign-in {last}{'  (disabled)' if a['disabled'] else ''}"
+                )
     except ValueError as exc:
         sys.exit(str(exc))
-    except Exception as exc:                       # asyncpg: a username taken, an identity taken, …
+    except Exception as exc:  # asyncpg: a username taken, an identity taken, …
         sys.exit(f"{type(exc).__name__}: {exc}")
 
 

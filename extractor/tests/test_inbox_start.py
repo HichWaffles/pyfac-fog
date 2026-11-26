@@ -1,4 +1,5 @@
 """The inbox keeps draining when it may not create its queues (Azure: the app's roles only cover the messages)."""
+
 from __future__ import annotations
 
 import asyncio

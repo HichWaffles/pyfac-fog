@@ -6,6 +6,7 @@
 
 Each scenario prints a timeline, who ran what, and PASS/FAIL checks; the exit code is 1 when a check fails.
 Reports also go to harness/out/<scenario>.md."""
+
 from __future__ import annotations
 
 import argparse
@@ -87,8 +88,9 @@ async def pause(fleet: Fleet, cvs: int, check: Checks) -> list:
     await asyncio.sleep(4)
     resumed_at = (await fleet.control("badr", "resume")) and fleet.log[-1][0]
     all_done(check, await fleet.wait(jobs))
-    during = [a for a in await fleet.attempts(jobs)
-              if a["who"] == "badr" and paused_at + 0.5 < a["assigned"] < resumed_at]
+    during = [
+        a for a in await fleet.attempts(jobs) if a["who"] == "badr" and paused_at + 0.5 < a["assigned"] < resumed_at
+    ]
     check(not during, f"no task reached the paused laptop ({len(during)} did)")
     check(not (fleet.laptops["badr"].agent.dir / "paused").exists(), "resuming clears the saved pause")
     return jobs
@@ -121,8 +123,14 @@ async def stop(fleet: Fleet, cvs: int, check: Checks) -> list:
     return jobs
 
 
-SCENARIOS = {"steady": steady, "slow-and-flaky": slow_and_flaky, "battery": battery, "pause": pause, "drop": drop,
-             "stop": stop}
+SCENARIOS = {
+    "steady": steady,
+    "slow-and-flaky": slow_and_flaky,
+    "battery": battery,
+    "pause": pause,
+    "drop": drop,
+    "stop": stop,
+}
 
 
 # ── report ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -131,7 +139,9 @@ async def report(name: str, fleet: Fleet, jobs: list, check: Checks) -> str:
     seconds = await fleet.job_seconds(jobs)
     lines = [f"# {name}", ""]
     if seconds:
-        lines.append(f"{len(jobs)} CVs · median {statistics.median(seconds):.1f} s per CV · slowest {seconds[-1]:.1f} s")
+        lines.append(
+            f"{len(jobs)} CVs · median {statistics.median(seconds):.1f} s per CV · slowest {seconds[-1]:.1f} s"
+        )
         lines.append("")
     lines += ["| who | succeeded | failed | timeout | cancelled/superseded | hedges |", "|---|---|---|---|---|---|"]
     by = collections.defaultdict(collections.Counter)
@@ -139,8 +149,10 @@ async def report(name: str, fleet: Fleet, jobs: list, check: Checks) -> str:
         by[a["who"]][a["outcome"]] += 1
         by[a["who"]]["hedge"] += a["purpose"] == "hedge"
     for who, c in sorted(by.items()):
-        lines.append(f"| {who} | {c['succeeded']} | {c['failed'] + c['invalid']} | {c['timeout']} | "
-                     f"{c['cancelled'] + c['superseded']} | {c['hedge']} |")
+        lines.append(
+            f"| {who} | {c['succeeded']} | {c['failed'] + c['invalid']} | {c['timeout']} | "
+            f"{c['cancelled'] + c['superseded']} | {c['hedge']} |"
+        )
     lines += ["", "Timeline:", ""] + [f"- {t:5.1f} s  {text}" for t, text in fleet.log]
     lines += ["", "Checks:", ""] + [f"- {'PASS' if ok else 'FAIL'}  {text}" for ok, text in check.items]
     return "\n".join(lines) + "\n"

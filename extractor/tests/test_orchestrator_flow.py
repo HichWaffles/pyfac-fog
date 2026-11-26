@@ -3,6 +3,7 @@ submit → scan → ingest (text + split) → segment jobs → merge → link �
 
 Uses its own database (resume_extractor_test, or TEST_DB_NAME: two test runs at once each need their own),
 recreated per run. Marked `postgres`."""
+
 from __future__ import annotations
 
 import asyncio
@@ -18,8 +19,18 @@ import pymupdf
 import pytest
 
 from core.llm.base import LLMResult
-from core.schemas.tasks import (ExperienceLLM, ExperiencesLLM, LLMBullet, LLMContact, LLMListedSkill, LLMSection, LLMSkill,
-                                PlaceLLM, PlacementLLM, SkillsLLM, SplitLLM, SummaryLLM)
+from core.schemas.tasks import (
+    ExperienceLLM,
+    ExperiencesLLM,
+    LLMBullet,
+    LLMContact,
+    LLMListedSkill,
+    LLMSkill,
+    PlaceLLM,
+    PlacementLLM,
+    SkillsLLM,
+    SummaryLLM,
+)
 from orchestrator.db import create_pool
 from orchestrator.ontology import LANGUAGE_PILLAR, build_index, import_custom, spoken_language_concepts
 from orchestrator.runtime import App
@@ -39,7 +50,7 @@ class FakeLLM:
 
     def __init__(self):
         self.calls = []
-        self.document_type = "resume"        # what the split's gate says ("not_resume" refuses the CV)
+        self.document_type = "resume"  # what the split's gate says ("not_resume" refuses the CV)
 
     async def structured(self, *, system, user, schema, max_output_tokens=2048):
         self.calls.append(schema.__name__)
@@ -49,41 +60,89 @@ class FakeLLM:
             exp, skills = idx["experience"], idx["skills"]
 
             def label(n: int) -> str:
-                return ("contact" if n < exp else "experience_start" if n == exp + 1 else
-                        "experience" if n < skills else "skills")
-            value = schema(document_type=self.document_type, gate_confidence=0.95, gate_reason="cv",
-                           contact=LLMContact(full_name="Jane Doe"), cv_language="en",
-                           labels=[{"n": int(n), "t": label(int(n))} for n, _ in lines])
+                return (
+                    "contact"
+                    if n < exp
+                    else "experience_start"
+                    if n == exp + 1
+                    else "experience"
+                    if n < skills
+                    else "skills"
+                )
+
+            value = schema(
+                document_type=self.document_type,
+                gate_confidence=0.95,
+                gate_reason="cv",
+                contact=LLMContact(full_name="Jane Doe"),
+                cv_language="en",
+                labels=[{"n": int(n), "t": label(int(n))} for n, _ in lines],
+            )
         elif schema is ExperiencesLLM:
-            value = ExperiencesLLM(experiences=[ExperienceLLM(
-                                  company="Acme", title="Backend developer", start_date="2021", end_date="2023",
-                                  bullets=[LLMBullet(text="Built services with FastAPI and PostgreSQL",
-                                                     measured_result=False)],
-                                  skills=[LLMSkill(name=t, kind="technology", evidence=t) for t in TECH if t in user])])
+            value = ExperiencesLLM(
+                experiences=[
+                    ExperienceLLM(
+                        company="Acme",
+                        title="Backend developer",
+                        start_date="2021",
+                        end_date="2023",
+                        bullets=[LLMBullet(text="Built services with FastAPI and PostgreSQL", measured_result=False)],
+                        skills=[LLMSkill(name=t, kind="technology", evidence=t) for t in TECH if t in user],
+                    )
+                ]
+            )
         elif schema is SkillsLLM:
             value = SkillsLLM(skills=[LLMListedSkill(name=t, kind="technology") for t in TECH if t in user])
         elif schema.__name__ == "OneShotLLM":
-            value = schema(document_type="resume", gate_confidence=0.95, gate_reason="cv",
-                           contact=LLMContact(full_name="Jane Doe"), cv_language="en",
-                           experiences=[ExperienceLLM(company="Acme", title="Backend developer", start_date="2021",
-                                                      end_date="2023")],
-                           skills=[LLMSkill(name=t, kind="technology", evidence=t) for t in TECH if t in user])
+            value = schema(
+                document_type="resume",
+                gate_confidence=0.95,
+                gate_reason="cv",
+                contact=LLMContact(full_name="Jane Doe"),
+                cv_language="en",
+                experiences=[
+                    ExperienceLLM(company="Acme", title="Backend developer", start_date="2021", end_date="2023")
+                ],
+                skills=[LLMSkill(name=t, kind="technology", evidence=t) for t in TECH if t in user],
+            )
         elif schema.__name__ == "ReviewLLM":
-            value = schema(verdict="minor", issues=[{"kind": "not_a_skill", "where": "skills", "line": 3,
-                                                     "profile_value": "Acme", "detail": "A company, not a skill."}])
+            value = schema(
+                verdict="minor",
+                issues=[
+                    {
+                        "kind": "not_a_skill",
+                        "where": "skills",
+                        "line": 3,
+                        "profile_value": "Acme",
+                        "detail": "A company, not a skill.",
+                    }
+                ],
+            )
         elif schema.__name__ == "HeaderLLM":
             value = schema(first_name="Jane", last_name="Doe") if "Jane Doe" in user else schema()
         elif schema is SummaryLLM:
             value = SummaryLLM(text="A backend developer.")
         elif schema is PlaceLLM:
             listed = re.findall(r"^(\d+)\. (.*)$", user, re.M)
-            value = PlaceLLM(placements=[PlacementLLM(skill=int(n), reasoning="Services ship in containers.", entries=[1],
-                                                      evidence=["Built services"]) for n, t in listed if t == "Docker"])
+            value = PlaceLLM(
+                placements=[
+                    PlacementLLM(
+                        skill=int(n), reasoning="Services ship in containers.", entries=[1], evidence=["Built services"]
+                    )
+                    for n, t in listed
+                    if t == "Docker"
+                ]
+            )
         elif schema.__name__ == "LinkDecisions":
             fields = {}
             for name, f in schema.model_fields.items():
                 choices = f.annotation.model_fields["concept_uri"].annotation.__args__[0].__args__
-                fields[name] = {"concept_uri": choices[0], "judgement": "equivalent", "confidence": 0.95, "reason": "same"}
+                fields[name] = {
+                    "concept_uri": choices[0],
+                    "judgement": "equivalent",
+                    "confidence": 0.95,
+                    "reason": "same",
+                }
             value = schema.model_validate(fields)
         else:
             value = schema.model_validate({})
@@ -107,8 +166,16 @@ class FakeEmbedder:
 def cv_pdf() -> bytes:
     doc = pymupdf.open()
     page = doc.new_page()
-    for i, line in enumerate(["Jane Doe", "Experience", "Backend developer at Acme 2021 - 2023",
-                              "Built services with FastAPI and PostgreSQL", "Skills", "Python, Docker, FastAPI"]):
+    for i, line in enumerate(
+        [
+            "Jane Doe",
+            "Experience",
+            "Backend developer at Acme 2021 - 2023",
+            "Built services with FastAPI and PostgreSQL",
+            "Skills",
+            "Python, Docker, FastAPI",
+        ]
+    ):
         page.insert_text((72, 72 + 20 * i), line)
     data = doc.tobytes()
     doc.close()
@@ -125,8 +192,15 @@ async def app(tmp_path):
     await import_custom(pool, Path("data/ontology/it_skills.json"))
     embedder = FakeEmbedder()
     await build_index(pool, embedder)
-    settings = Settings(mode="single", database_url=TEST_DSN, blob_dir=str(tmp_path / "blobs"), scan_mode="off",
-                        embed_model="fake-embed", local_concurrency=2, sched_tick_ms=50)
+    settings = Settings(
+        mode="single",
+        database_url=TEST_DSN,
+        blob_dir=str(tmp_path / "blobs"),
+        scan_mode="off",
+        embed_model="fake-embed",
+        local_concurrency=2,
+        sched_tick_ms=50,
+    )
     app = App(settings, pool, llm=FakeLLM(), embedder=embedder)
     await app.start()
     yield app
@@ -139,10 +213,16 @@ async def submit(app: App, data: bytes, profile: str = "staged") -> uuid.UUID:
     key = f"quarantine/{job_id}.pdf"
     await app.blobs.put(key, data)
     async with app.pool.acquire() as conn:
-        await conn.execute("""INSERT INTO jobs(id, source, status, profile, priority, pipeline_version, source_sha256,
+        await conn.execute(
+            """INSERT INTO jobs(id, source, status, profile, priority, pipeline_version, source_sha256,
             blob_key, content_type, size_bytes, deadline_at) VALUES($1,'api','queued',$6,5,'test',$2,$3,'application/pdf',$4,$5)""",
-                           job_id, hashlib.sha256(data).hexdigest(), key, len(data),
-                           dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5), profile)
+            job_id,
+            hashlib.sha256(data).hexdigest(),
+            key,
+            len(data),
+            dt.datetime.now(dt.UTC) + dt.timedelta(minutes=5),
+            profile,
+        )
     await app.advance(job_id)
     return job_id
 
@@ -163,19 +243,33 @@ async def test_single_mode_end_to_end(app):
     assert job["status"] == "completed", (job["error_code"], job["error_detail"])
     async with app.pool.acquire() as conn:
         profile = (await conn.fetchrow("SELECT profile FROM profiles WHERE job_id=$1", job_id))["profile"]
-        types = [r["type"] for r in await conn.fetch("SELECT type FROM tasks WHERE job_id=$1 ORDER BY created_at", job_id)]
+        types = [
+            r["type"] for r in await conn.fetch("SELECT type FROM tasks WHERE job_id=$1 ORDER BY created_at", job_id)
+        ]
         mentions = await conn.fetchval("SELECT count(*) FROM skill_mentions WHERE job_id=$1", job_id)
         vectors = await conn.fetchval("SELECT count(*) FROM embeddings WHERE job_id=$1", job_id)
         blob = await conn.fetchval("SELECT blob_key FROM jobs WHERE id=$1", job_id)
     assert blob.startswith("clean/")
-    for t in ("scan", "ingest", "extract.experience", "embed.segment", "merge", "link_prepare", "finalize_skills",
-              "summarize.experience", "embed.profile", "persist"):
+    for t in (
+        "scan",
+        "ingest",
+        "extract.experience",
+        "embed.segment",
+        "merge",
+        "link_prepare",
+        "finalize_skills",
+        "summarize.experience",
+        "embed.profile",
+        "persist",
+    ):
         assert t in types, t
     assert profile["experiences"][0]["company"] == "Acme" and profile["experiences"][0]["start_date"] == "2021"
     names = {s["name"]: s for s in profile["skills"]}
     assert {"Docker", "FastAPI"} <= set(names)
-    assert names["FastAPI"]["concept_uri"] == "custom:it:fastapi" and names["FastAPI"]["link_method"] == "preferred_label"
-    assert names["FastAPI"]["evidence_count"] >= 2           # experience + skills section
+    assert (
+        names["FastAPI"]["concept_uri"] == "custom:it:fastapi" and names["FastAPI"]["link_method"] == "preferred_label"
+    )
+    assert names["FastAPI"]["evidence_count"] >= 2  # experience + skills section
     assert mentions >= 4 and vectors >= 3
     assert profile["summaries"]["experience"] == "A backend developer."
     # Docker and Python are only listed: the model placed Docker in the job, with a quote from it; Python fits nothing.
@@ -187,7 +281,9 @@ async def test_single_mode_end_to_end(app):
 async def test_malicious_docx_fails_in_scan(app):
     import io
     import zipfile
+
     from docx import Document
+
     buf = io.BytesIO()
     Document().save(buf)
     out = io.BytesIO()
@@ -198,11 +294,14 @@ async def test_malicious_docx_fails_in_scan(app):
     job_id = uuid.uuid4()
     await app.blobs.put(f"quarantine/{job_id}.docx", out.getvalue())
     async with app.pool.acquire() as conn:
-        await conn.execute("""INSERT INTO jobs(id, source, status, priority, pipeline_version, source_sha256, blob_key,
+        await conn.execute(
+            """INSERT INTO jobs(id, source, status, priority, pipeline_version, source_sha256, blob_key,
             content_type, size_bytes, deadline_at) VALUES($1,'api','queued',5,'test','x',$2,$3,1,$4)""",
-                           job_id, f"quarantine/{job_id}.docx",
-                           "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                           dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=5))
+            job_id,
+            f"quarantine/{job_id}.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            dt.datetime.now(dt.UTC) + dt.timedelta(minutes=5),
+        )
     await app.advance(job_id)
     job = await wait_done(app, job_id)
     assert job["status"] == "failed" and job["error_code"] == "active_content"
@@ -223,10 +322,14 @@ async def test_relink_updates_skills_without_reextracting(app):
             if s["name"] == "Docker":
                 s.update(name="docker (unlinked)", concept_uri=None, link_status="unresolved", link_method="no_match")
         await conn.execute("UPDATE profiles SET profile=$2, ontology_revision=NULL WHERE job_id=$1", job_id, stored)
-        assert not await conn.fetchval("SELECT count(*) FROM embeddings WHERE job_id=$1 AND kind='skill' AND ref='Docker'",
-                                       job_id), "a linked skill is found by its concept: it has no vector"
-        await conn.execute("""INSERT INTO embeddings(job_id, kind, ref, model, vec) SELECT job_id, 'skill', 'docker (unlinked)',
-            model, vec FROM embeddings WHERE job_id=$1 LIMIT 1""", job_id)
+        assert not await conn.fetchval(
+            "SELECT count(*) FROM embeddings WHERE job_id=$1 AND kind='skill' AND ref='Docker'", job_id
+        ), "a linked skill is found by its concept: it has no vector"
+        await conn.execute(
+            """INSERT INTO embeddings(job_id, kind, ref, model, vec) SELECT job_id, 'skill', 'docker (unlinked)',
+            model, vec FROM embeddings WHERE job_id=$1 LIMIT 1""",
+            job_id,
+        )
         mentions = await conn.fetchval("SELECT count(*) FROM skill_mentions WHERE job_id=$1", job_id)
         revision = await conn.fetchval("SELECT max(id) FROM ontology_revisions")
     calls = len(app.llm.calls)
@@ -240,8 +343,9 @@ async def test_relink_updates_skills_without_reextracting(app):
     async with app.pool.acquire() as conn:
         row = await conn.fetchrow("SELECT profile, ontology_revision FROM profiles WHERE job_id=$1", job_id)
         types = {r["type"] for r in await conn.fetch("SELECT type FROM tasks WHERE job_id=$1", relink_id)}
-        skill_vectors = {r["ref"] for r in await conn.fetch(
-            "SELECT ref FROM embeddings WHERE job_id=$1 AND kind='skill'", job_id)}
+        skill_vectors = {
+            r["ref"] for r in await conn.fetch("SELECT ref FROM embeddings WHERE job_id=$1 AND kind='skill'", job_id)
+        }
         linked = await conn.fetchval("SELECT concept_uri FROM profile_skills WHERE job_id=$1 AND name='Docker'", job_id)
         assert await conn.fetchval("SELECT count(*) FROM skill_mentions WHERE job_id=$1", job_id) == mentions
     names = {s["name"]: s for s in row["profile"]["skills"]}
@@ -251,29 +355,37 @@ async def test_relink_updates_skills_without_reextracting(app):
     assert "Docker" not in skill_vectors, "linked now: found by its concept, so no vector"
     assert row["profile"]["experiences"][0]["company"] == "Acme", "everything but the skills is untouched"
     assert not types & {"scan", "ingest", "segment", "merge", "summarize.profile"}
-    assert {"relink_prepare", "finalize_skills", "relink_apply"} <= types   # embed.relink only if a skill stays unlinked
+    assert {"relink_prepare", "finalize_skills", "relink_apply"} <= types  # embed.relink only if a skill stays unlinked
     assert not {"SplitLabelsLLM", "ExperiencesLLM", "SkillsLLM", "SummaryLLM"} & set(app.llm.calls[calls:])
     assert await app.schedule_relinks() == 0, "the profile is on the current revision now"
 
 
 async def test_retention_purges_raw_data_but_keeps_the_profile(app):
-    app.settings.keep_source_files = False                 # the file goes too (KEEP_SOURCE_FILES off)
+    app.settings.keep_source_files = False  # the file goes too (KEEP_SOURCE_FILES off)
     job_id = await submit(app, cv_pdf())
     assert (await wait_done(app, job_id))["status"] == "completed"
     async with app.pool.acquire() as conn:
         blob = await conn.fetchval("SELECT blob_key FROM jobs WHERE id=$1", job_id)
     assert await app.blobs.exists(blob)
     assert (await app.purge_raw())["jobs"] == 0, "nothing is old enough yet"
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=app.settings.raw_retention_days + 1)
+    later = dt.datetime.now(dt.UTC) + dt.timedelta(days=app.settings.raw_retention_days + 1)
     stats = await app.purge_raw(now=later)
     assert stats["jobs"] == 1 and stats["payloads"] > 0
     async with app.pool.acquire() as conn:
         assert await conn.fetchval("SELECT count(*) FROM job_documents WHERE job_id=$1", job_id) == 0
-        assert await conn.fetchval("""SELECT count(*) FROM task_payloads p JOIN tasks t ON t.id=p.task_id
-            WHERE t.job_id=$1""", job_id) == 0
+        assert (
+            await conn.fetchval(
+                """SELECT count(*) FROM task_payloads p JOIN tasks t ON t.id=p.task_id
+            WHERE t.job_id=$1""",
+                job_id,
+            )
+            == 0
+        )
         assert await conn.fetchval("SELECT profile FROM profiles WHERE job_id=$1", job_id)
         assert await conn.fetchval("SELECT count(*) FROM skill_mentions WHERE job_id=$1", job_id) > 0
-        assert (await conn.fetchval("SELECT link_state FROM profiles WHERE job_id=$1", job_id))["segment_dates"] is not None
+        assert (await conn.fetchval("SELECT link_state FROM profiles WHERE job_id=$1", job_id))[
+            "segment_dates"
+        ] is not None
     assert not await app.blobs.exists(blob)
     assert (await app.purge_raw(now=later))["jobs"] == 0, "purged once"
 
@@ -286,7 +398,7 @@ async def test_the_source_file_is_kept_indefinitely_unless_the_student_erases_it
     assert (await wait_done(app, job_id))["status"] == "completed"
     async with app.pool.acquire() as conn:
         blob = await conn.fetchval("SELECT blob_key FROM jobs WHERE id=$1", job_id)
-    years_later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=3650)
+    years_later = dt.datetime.now(dt.UTC) + dt.timedelta(days=3650)
     assert (await app.purge_raw(now=years_later))["jobs"] == 1
     async with app.pool.acquire() as conn:
         assert await conn.fetchval("SELECT count(*) FROM job_documents WHERE job_id=$1", job_id) == 0
@@ -302,8 +414,11 @@ async def test_one_shot_profile_skips_split_and_segment_jobs(app):
     assert job["status"] == "completed", (job["error_code"], job["error_detail"])
     async with app.pool.acquire() as conn:
         types = {r["type"] for r in await conn.fetch("SELECT type FROM tasks WHERE job_id=$1", job_id)}
-        ingest = await conn.fetchval("""SELECT p.output FROM task_payloads p JOIN tasks t ON t.id=p.task_id
-            WHERE t.job_id=$1 AND t.type='ingest'""", job_id)
+        ingest = await conn.fetchval(
+            """SELECT p.output FROM task_payloads p JOIN tasks t ON t.id=p.task_id
+            WHERE t.job_id=$1 AND t.type='ingest'""",
+            job_id,
+        )
         profile = await conn.fetchval("SELECT profile FROM profiles WHERE job_id=$1", job_id)
     assert "one_shot" in types and not any(t.startswith(("extract.", "segment", "embed.segment")) for t in types)
     assert ingest["split"] is None and ingest["split_attempts"] == 0
@@ -319,12 +434,19 @@ async def test_a_job_that_cannot_be_planned_stalls_alone(app):
     other = await submit(app, cv_pdf())
     async with app.pool.acquire() as conn:
         await conn.execute("UPDATE jobs SET status='running' WHERE id=$1", job_id)
-        await conn.execute("""UPDATE task_payloads SET output = '{"split": "not a split"}'::jsonb WHERE task_id IN
-            (SELECT id FROM tasks WHERE job_id=$1 AND type='ingest')""", job_id)
-    await app.advance(job_id)                                 # must not raise
+        await conn.execute(
+            """UPDATE task_payloads SET output = '{"split": "not a split"}'::jsonb WHERE task_id IN
+            (SELECT id FROM tasks WHERE job_id=$1 AND type='ingest')""",
+            job_id,
+        )
+    await app.advance(job_id)  # must not raise
     async with app.pool.acquire() as conn:
         row = await conn.fetchrow("SELECT status, error_code, error_detail FROM jobs WHERE id=$1", job_id)
-    assert row["status"] == "stalled" and row["error_code"] == "internal_error" and "planning failed" in row["error_detail"]
+    assert (
+        row["status"] == "stalled"
+        and row["error_code"] == "internal_error"
+        and "planning failed" in row["error_detail"]
+    )
     assert (await wait_done(app, other))["status"] == "completed", "other jobs carry on"
 
 
@@ -375,26 +497,35 @@ async def test_an_attempt_left_by_another_orchestrator_runs_again(app, monkeypat
     then stop mid-step. Its attempt stays 'active' with no process running it; the lease loop hands the step back
     (without using up a retry) and the job completes, instead of hanging until its deadline."""
     import orchestrator.runtime as runtime
+
     hung, real = asyncio.Event(), runtime.run_task
 
     async def first_call_dies(*args, **kwargs):
         if not hung.is_set():
             hung.set()
-            await asyncio.Event().wait()                   # the other orchestrator, stopped mid-step
+            await asyncio.Event().wait()  # the other orchestrator, stopped mid-step
         return await real(*args, **kwargs)
 
     monkeypatch.setattr(runtime, "run_task", first_call_dies)
     job_id = await submit(app, cv_pdf())
     await asyncio.wait_for(hung.wait(), 30)
     async with app.pool.acquire() as conn:
-        [orphan] = await conn.fetch("""SELECT a.id, t.local_attempts FROM task_attempts a JOIN tasks t ON t.id = a.task_id
-            WHERE t.job_id = $1 AND a.outcome = 'active' AND a.executor = 'local'""", job_id)
-        await conn.execute("UPDATE task_attempts SET assigned_at = now() - interval '1 minute' WHERE id = $1", orphan["id"])
-    app._mine.discard(str(orphan["id"]))                   # not this process's
+        [orphan] = await conn.fetch(
+            """SELECT a.id, t.local_attempts FROM task_attempts a JOIN tasks t ON t.id = a.task_id
+            WHERE t.job_id = $1 AND a.outcome = 'active' AND a.executor = 'local'""",
+            job_id,
+        )
+        await conn.execute(
+            "UPDATE task_attempts SET assigned_at = now() - interval '1 minute' WHERE id = $1", orphan["id"]
+        )
+    app._mine.discard(str(orphan["id"]))  # not this process's
     job = await wait_done(app, job_id)
     assert job["status"] == "completed", job
     async with app.pool.acquire() as conn:
-        assert await conn.fetchval("SELECT error_code FROM task_attempts WHERE id=$1", orphan["id"]) == "orchestrator_restart"
+        assert (
+            await conn.fetchval("SELECT error_code FROM task_attempts WHERE id=$1", orphan["id"])
+            == "orchestrator_restart"
+        )
         assert await conn.fetchval("SELECT system_retries FROM jobs WHERE id=$1", job_id) == 0
 
 
@@ -404,7 +535,7 @@ async def test_repeated_failures_on_our_side_stall_the_job_until_a_person_retrie
     job_id = await submit(app, cv_pdf())
     job = await wait_done(app, job_id)
     assert job["status"] == "stalled" and job["error_code"] == "embedding_failed", job
-    flaky.left = 0                                      # the cause is fixed
+    flaky.left = 0  # the cause is fixed
     assert await app.retry_job(job_id)
     assert (await wait_done(app, job_id))["status"] == "completed"
     assert not await app.retry_job(job_id), "only a stalled job can be retried"
@@ -432,10 +563,12 @@ async def test_quarantine_orphans_are_listed_and_deleted_only_on_request(app):
     only while the queue is empty, and leaves files that a job uses or that are still fresh."""
     import os
     import time as _time
+
     from orchestrator.maintenance import quarantine_orphans
+
     job_id = await submit(app, cv_pdf())
     async with app.pool.acquire() as conn:
-        await conn.execute("UPDATE jobs SET status='stalled' WHERE id=$1", job_id)          # holds on to its file
+        await conn.execute("UPDATE jobs SET status='stalled' WHERE id=$1", job_id)  # holds on to its file
         used = await conn.fetchval("SELECT blob_key FROM jobs WHERE id=$1", job_id)
     if not used.startswith("quarantine/"):
         await app.blobs.put(f"quarantine/{job_id}.pdf", b"%PDF-1.4")
@@ -461,7 +594,9 @@ async def test_quarantine_orphans_are_listed_and_deleted_only_on_request(app):
 async def test_admin_overview_and_allowlist(app):
     """The admin app's two needs: one overview call (counts and health, no CV content) and the email allowlist."""
     import httpx
+
     from orchestrator.api import build_api
+
     job_id = await submit(app, cv_pdf())
     await wait_done(app, job_id)
     api = build_api(app)
@@ -471,9 +606,15 @@ async def test_admin_overview_and_allowlist(app):
         assert set(o["health"]) >= {"database", "llm", "embeddings", "clamav", "ontology"}
         assert o["health"]["database"]["ok"] and o["health"]["clamav"]["ok"] is False, "scanning is off in tests"
         assert "Jane" not in str(o), "no CV content in the overview"
-        assert (await client.get("/admin/admins/check", params={"email": "Admin@Example.com"})).json() == {"allowed": False}
-        assert (await client.post("/admin/admins", data={"email": " Admin@Example.com ", "added_by": "boot@x.org"})).status_code == 201
-        assert (await client.get("/admin/admins/check", params={"email": "admin@example.com"})).json() == {"allowed": True}
+        assert (await client.get("/admin/admins/check", params={"email": "Admin@Example.com"})).json() == {
+            "allowed": False
+        }
+        assert (
+            await client.post("/admin/admins", data={"email": " Admin@Example.com ", "added_by": "boot@x.org"})
+        ).status_code == 201
+        assert (await client.get("/admin/admins/check", params={"email": "admin@example.com"})).json() == {
+            "allowed": True
+        }
         assert [a["email"] for a in (await client.get("/admin/admins")).json()] == ["admin@example.com"]
         assert (await client.post("/admin/admins", data={"email": "not-an-email", "added_by": "x"})).status_code == 422
         assert (await client.delete("/admin/admins/admin@example.com")).status_code == 200
@@ -484,9 +625,10 @@ async def test_admin_app_reads_views_as_a_role_that_cannot_see_cv_data(app):
     """The admin app connects as pyfac_admin: the status views, the health snapshot and the allowlist; never profiles,
     task data or job documents. The orchestrator records its health without being asked (the admin app never wakes it)."""
     from orchestrator.admin import ensure_admin_role, record_health
+
     job_id = await submit(app, cv_pdf())
     await wait_done(app, job_id)
-    await record_health(app, dt.datetime.now(dt.timezone.utc))
+    await record_health(app, dt.datetime.now(dt.UTC))
     password = "ab" * 20
     await ensure_admin_role(app.pool, password)
     with pytest.raises(ValueError):
@@ -496,9 +638,13 @@ async def test_admin_app_reads_views_as_a_role_that_cannot_see_cv_data(app):
     try:
         counts = {r["status"]: r["n"] for r in await conn.fetch("SELECT status, n FROM admin_job_counts")}
         assert counts.get("completed") == 1
-        snap = await conn.fetchrow("SELECT mode, checks, student_failure_codes FROM health_snapshots WHERE id='orchestrator'")
+        snap = await conn.fetchrow(
+            "SELECT mode, checks, student_failure_codes FROM health_snapshots WHERE id='orchestrator'"
+        )
         assert snap["mode"] == "single" and "not_a_resume" in snap["student_failure_codes"]
-        assert await conn.fetchval("SELECT jsonb_typeof(checks) FROM health_snapshots") == "object", "stored as an object"
+        assert (
+            await conn.fetchval("SELECT jsonb_typeof(checks) FROM health_snapshots") == "object"
+        ), "stored as an object"
         assert await conn.fetchval("SELECT checks -> 'database' ->> 'ok' FROM health_snapshots") == "true"
         await conn.execute("INSERT INTO admin_users(email, added_by) VALUES('a@example.com', 'test')")
         assert await conn.fetchval("SELECT count(*) FROM admin_users") == 1
@@ -525,7 +671,9 @@ async def test_owner_reextraction_skips_the_gate_and_keeps_the_scan(app):
     job = await wait_done(app, job_id)
     assert job["status"] == "completed", (job["error_code"], job["error_detail"])
     async with app.pool.acquire() as conn:
-        row = await conn.fetchrow("SELECT skip_gate, error_code, completed_at, pipeline_version FROM jobs WHERE id=$1", job_id)
+        row = await conn.fetchrow(
+            "SELECT skip_gate, error_code, completed_at, pipeline_version FROM jobs WHERE id=$1", job_id
+        )
         scans = await conn.fetch("SELECT finished_at FROM tasks WHERE job_id=$1 AND type='scan'", job_id)
         types = {r["type"] for r in await conn.fetch("SELECT type FROM tasks WHERE job_id=$1", job_id)}
         profile = await conn.fetchval("SELECT profile FROM profiles WHERE job_id=$1", job_id)
@@ -536,9 +684,13 @@ async def test_owner_reextraction_skips_the_gate_and_keeps_the_scan(app):
 
     unscanned = uuid.uuid4()
     async with app.pool.acquire() as conn:
-        await conn.execute("""INSERT INTO jobs(id, source, status, pipeline_version, source_sha256, blob_key, content_type,
+        await conn.execute(
+            """INSERT INTO jobs(id, source, status, pipeline_version, source_sha256, blob_key, content_type,
             size_bytes, deadline_at) VALUES($1,'api','failed','test',$2,$3,'application/pdf',1,now())""",
-                           unscanned, "0" * 64, f"quarantine/{unscanned}.pdf")
+            unscanned,
+            "0" * 64,
+            f"quarantine/{unscanned}.pdf",
+        )
     assert await app.reextract_job(unscanned, "owner@example.com") == "no_clean_file"
     assert await app.reextract_job(uuid.uuid4(), "owner@example.com") == "not_found"
 
@@ -547,13 +699,18 @@ async def test_owner_batch_reextraction_runs_behind_new_uploads(app):
     """runtime.reextract_jobs (POST /admin/jobs/reextract): every CV given, at batch priority with a deadline that grows
     with its place in the batch; unknown ids are counted, not fatal."""
     from orchestrator.runtime import REEXTRACT_BATCH_PRIORITY, REEXTRACT_BATCH_SPACING_S
+
     first, second = await submit(app, cv_pdf()), await submit(app, cv_pdf())
     assert (await wait_done(app, first))["status"] == (await wait_done(app, second))["status"] == "completed"
     counts = await app.reextract_jobs([first, second, first, uuid.uuid4()], "owner@example.com")
     assert counts == {"started": 2, "not_found": 1}, "a repeated id counts once"
     async with app.pool.acquire() as conn:
-        rows = {r["id"]: r for r in await conn.fetch(
-            "SELECT id, priority, deadline_at - now() AS left FROM jobs WHERE id = ANY($1::uuid[])", [first, second])}
+        rows = {
+            r["id"]: r
+            for r in await conn.fetch(
+                "SELECT id, priority, deadline_at - now() AS left FROM jobs WHERE id = ANY($1::uuid[])", [first, second]
+            )
+        }
     assert rows[first]["priority"] == rows[second]["priority"] == REEXTRACT_BATCH_PRIORITY
     gap = (rows[second]["left"] - rows[first]["left"]).total_seconds()
     assert REEXTRACT_BATCH_SPACING_S - 30 < gap < REEXTRACT_BATCH_SPACING_S + 30, "the later one has more time"
@@ -565,11 +722,13 @@ async def test_clamav_still_loading_after_a_wake_is_starting_not_down(app, monke
     """ClamAV starts with the extractor (at every wake) and loads its signatures for ~15 s: a failed ping in the first
     minutes is recorded as starting (the admin app shows it amber, not as a problem); later it is a failure."""
     import orchestrator.admin as admin
+
     async def fake_health(_app):
         return {"database": {"ok": True}, "clamav": {"ok": False, "detail": "no PONG (starting, or down)"}}
+
     monkeypatch.setattr(admin, "health", fake_health)
     monkeypatch.setattr(app.settings, "scan_mode", "clamd")
-    now = dt.datetime.now(dt.timezone.utc)
+    now = dt.datetime.now(dt.UTC)
     fresh = await admin.record_health(app, now - dt.timedelta(seconds=20))
     assert fresh["clamav"]["starting"] is True and "starting" in fresh["clamav"]["detail"]
     async with app.pool.acquire() as conn:
@@ -583,12 +742,24 @@ async def test_spoken_language_concepts_are_those_under_esco_languages(app):
     """English (a language) and "write Arabic" (a use of one) sit under ESCO's language group; Python does not."""
     esco = "http://data.europa.eu/esco/skill/"
     async with app.pool.acquire() as conn:
-        await conn.executemany("INSERT INTO concepts(uri, namespace, kind) VALUES($1, 'esco', $2)",
-                               [(LANGUAGE_PILLAR, "SkillGroup"), (f"{esco}languages", "SkillGroup"),
-                                (f"{esco}en", "Knowledge"), (f"{esco}write-ar", "Skill"), (f"{esco}py", "Knowledge")])
-        await conn.executemany("INSERT INTO concept_relations(subject, predicate, object) VALUES($1, 'BROADER', $2)",
-                               [(f"{esco}languages", LANGUAGE_PILLAR), (f"{esco}en", f"{esco}languages"),
-                                (f"{esco}write-ar", LANGUAGE_PILLAR)])
+        await conn.executemany(
+            "INSERT INTO concepts(uri, namespace, kind) VALUES($1, 'esco', $2)",
+            [
+                (LANGUAGE_PILLAR, "SkillGroup"),
+                (f"{esco}languages", "SkillGroup"),
+                (f"{esco}en", "Knowledge"),
+                (f"{esco}write-ar", "Skill"),
+                (f"{esco}py", "Knowledge"),
+            ],
+        )
+        await conn.executemany(
+            "INSERT INTO concept_relations(subject, predicate, object) VALUES($1, 'BROADER', $2)",
+            [
+                (f"{esco}languages", LANGUAGE_PILLAR),
+                (f"{esco}en", f"{esco}languages"),
+                (f"{esco}write-ar", LANGUAGE_PILLAR),
+            ],
+        )
         found = await spoken_language_concepts(conn, [f"{esco}en", f"{esco}write-ar", f"{esco}py"])
     assert found == {f"{esco}en": "Knowledge", f"{esco}write-ar": "Skill"}
 
@@ -598,6 +769,7 @@ async def test_alike_skills_are_the_other_members_of_a_group(app):
     backend-as-a-service platforms (a group of the local vocabulary); the group itself is not one of them, and a
     skill in no group has none."""
     from orchestrator.ontology import alike_names
+
     async with app.pool.acquire() as conn:
         names = await alike_names(conn, ["custom:it:firebase", "custom:it:fastapi"])
     assert "Supabase" in names["custom:it:firebase"]

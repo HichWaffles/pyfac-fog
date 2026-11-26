@@ -25,6 +25,7 @@ image its containers already name, and only for the services listed. Configurati
   UPDATE_STOP_S        service=seconds,… of grace on stop (default 30)
   UPDATE_INTERVAL_S    between checks (default 120; ±15 % so a classroom of laptops doesn't pull at once)
   UPDATES              off: change nothing (the machine stays on its build, and a laptop left behind gets no work)"""
+
 from __future__ import annotations
 
 import json
@@ -49,7 +50,9 @@ class Docker:
     """The few Engine API calls the updater needs, over the local socket."""
 
     def __init__(self, client: httpx.Client | None = None):
-        self.c = client or httpx.Client(transport=httpx.HTTPTransport(uds=SOCKET), base_url="http://docker", timeout=600)
+        self.c = client or httpx.Client(
+            transport=httpx.HTTPTransport(uds=SOCKET), base_url="http://docker", timeout=600
+        )
 
     def get(self, path: str, **params):
         r = self.c.get(path, params=params)
@@ -70,7 +73,7 @@ class Docker:
         with self.c.stream("POST", "/images/create", params={"fromImage": repo, "tag": tag}) as r:
             if r.status_code != 200:
                 raise RuntimeError(f"pull {ref}: {r.status_code}")
-            for line in r.iter_lines():                  # progress; an error comes as {"error": …} in the stream
+            for line in r.iter_lines():  # progress; an error comes as {"error": …} in the stream
                 if line and '"error"' in line:
                     raise RuntimeError(f"pull {ref}: {json.loads(line).get('error')}")
 
@@ -93,8 +96,11 @@ def create_body(info: dict, image_config: dict, ref: str) -> dict:
     cfg = info["Config"]
     old_env = set(image_config.get("Env") or [])
     old_labels = image_config.get("Labels") or {}
-    body: dict = {"Image": ref, "Env": [e for e in cfg.get("Env") or [] if e not in old_env],
-                  "Labels": {k: v for k, v in (cfg.get("Labels") or {}).items() if old_labels.get(k) != v}}
+    body: dict = {
+        "Image": ref,
+        "Env": [e for e in cfg.get("Env") or [] if e not in old_env],
+        "Labels": {k: v for k, v in (cfg.get("Labels") or {}).items() if old_labels.get(k) != v},
+    }
     for key in ("Cmd", "Entrypoint", "WorkingDir", "User", "Healthcheck", "StopSignal", "ExposedPorts"):
         if cfg.get(key) not in (None, image_config.get(key)):
             body[key] = cfg[key]
@@ -106,15 +112,24 @@ def create_body(info: dict, image_config: dict, ref: str) -> dict:
     if networks:
         name, net = networks[0]
         short = info.get("Id", "")[:12]
-        aliases = [a for a in net.get("Aliases") or [] if a != short]      # Docker adds the id itself
+        aliases = [a for a in net.get("Aliases") or [] if a != short]  # Docker adds the id itself
         body["NetworkingConfig"] = {"EndpointsConfig": {name: {"Aliases": aliases}}}
     return body
 
 
 class Updater:
-    def __init__(self, docker: Docker, project: str, services: list[str], drain: dict[str, str] | None = None,
-                 stop_s: dict[str, int] | None = None, drain_max_s: float = 900, healthy_s: float = 240,
-                 control: httpx.Client | None = None, sleep=time.sleep):
+    def __init__(
+        self,
+        docker: Docker,
+        project: str,
+        services: list[str],
+        drain: dict[str, str] | None = None,
+        stop_s: dict[str, int] | None = None,
+        drain_max_s: float = 900,
+        healthy_s: float = 240,
+        control: httpx.Client | None = None,
+        sleep=time.sleep,
+    ):
         self.d, self.project, self.services = docker, project, services
         self.drain_urls, self.stop_s = drain or {}, stop_s or {}
         self.drain_max_s, self.healthy_s, self.sleep = drain_max_s, healthy_s, sleep
@@ -165,7 +180,9 @@ class Updater:
 
     # ── the docker side ───────────────────────────────────────────────────────────────────────────────────────────
     def containers(self) -> dict[str, dict]:
-        rows = self.d.get("/containers/json", all="1", filters=json.dumps({"label": [f"{COMPOSE_PROJECT}={self.project}"]}))
+        rows = self.d.get(
+            "/containers/json", all="1", filters=json.dumps({"label": [f"{COMPOSE_PROJECT}={self.project}"]})
+        )
         return {r["Labels"].get(COMPOSE_SERVICE): r for r in rows}
 
     def healthy(self, cid: str, steady_s: float = 30) -> bool:
@@ -206,7 +223,7 @@ class Updater:
         log.info("%s: updating to %s (%s)", svc, new_image[7:19], ref)
         self.d.post(f"/containers/{old}/stop", t=str(self.stop_s.get(svc, 30)))
         self.d.post(f"/containers/{old}/rename", name=f"{name}-previous")
-        if "com.docker.compose.image" in body["Labels"]:          # compose's own record of the image: the new one
+        if "com.docker.compose.image" in body["Labels"]:  # compose's own record of the image: the new one
             body["Labels"]["com.docker.compose.image"] = new_image
         new = None
         try:
@@ -216,7 +233,7 @@ class Updater:
         except Exception:
             log.exception("%s: the new container didn't start", svc)
             ok = False
-        if not ok:                                           # the old one comes back
+        if not ok:  # the old one comes back
             if new:
                 self.d.delete(f"/containers/{new}", force="1")
             self.d.post(f"/containers/{old}/rename", name=name)
@@ -226,7 +243,7 @@ class Updater:
             log.error("%s: the new build isn't healthy: back on the previous one", svc)
             return "rolled back"
         self.d.delete(f"/containers/{old}")
-        self.d.delete(f"/images/{info['Image']}")            # refused while another container uses it: fine
+        self.d.delete(f"/images/{info['Image']}")  # refused while another container uses it: fine
         if drained and owner_paused is False:
             self.resume(svc)
         log.info("%s: updated", svc)
@@ -239,7 +256,7 @@ class Updater:
                 continue
             try:
                 out[svc] = self.update(svc, found[svc])
-            except Exception as exc:                         # a registry hiccup, Docker busy: next round
+            except Exception as exc:  # a registry hiccup, Docker busy: next round
                 log.warning("%s: no update this round (%s: %s)", svc, type(exc).__name__, str(exc)[:200])
                 out[svc] = "error"
         return out
@@ -249,15 +266,22 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s updater %(levelname)s %(message)s")
     env = os.environ
     if env.get("UPDATES", "on").strip().lower() in ("off", "false", "0", "no"):
-        log.info("updates are off (UPDATES=off): this machine stays on the build it runs; `fog update` updates it by hand")
+        log.info(
+            "updates are off (UPDATES=off): this machine stays on the build it runs; `fog update` updates it by hand"
+        )
         while True:
             time.sleep(3600)
-    updater = Updater(Docker(), env["UPDATE_PROJECT"], [s.strip() for s in env.get("UPDATE_SERVICES", "").split(",") if s.strip()],
-                      drain=pairs(env.get("UPDATE_DRAIN", "")), stop_s={k: int(v) for k, v in pairs(env.get("UPDATE_STOP_S", "")).items()},
-                      drain_max_s=float(env.get("UPDATE_DRAIN_MAX_S", "900")))
+    updater = Updater(
+        Docker(),
+        env["UPDATE_PROJECT"],
+        [s.strip() for s in env.get("UPDATE_SERVICES", "").split(",") if s.strip()],
+        drain=pairs(env.get("UPDATE_DRAIN", "")),
+        stop_s={k: int(v) for k, v in pairs(env.get("UPDATE_STOP_S", "")).items()},
+        drain_max_s=float(env.get("UPDATE_DRAIN_MAX_S", "900")),
+    )
     interval = float(env.get("UPDATE_INTERVAL_S", "120"))
     log.info("following %s for %s, every %.0f s", updater.project, ", ".join(updater.services), interval)
-    time.sleep(30)                                           # let the stack settle after a start
+    time.sleep(30)  # let the stack settle after a start
     while True:
         result = updater.check()
         if any(v != "current" for v in result.values()):

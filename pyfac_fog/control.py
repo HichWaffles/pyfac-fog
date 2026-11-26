@@ -8,6 +8,7 @@
 Only the laptop itself can reach it: docker-compose.yml publishes the port on 127.0.0.1. On top of that, requests
 must name localhost as their Host (a web page can't use DNS tricks to reach it), and the POSTs need the X-Fog header,
 which a page on another site can't send without a CORS preflight that only localhost origins pass."""
+
 from __future__ import annotations
 
 import asyncio
@@ -20,8 +21,14 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger("fog.control")
 LOCAL = {"localhost", "127.0.0.1", "[::1]", "::1"}
-REASONS = {200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found",
-           405: "Method Not Allowed"}
+REASONS = {
+    200: "OK",
+    204: "No Content",
+    400: "Bad Request",
+    403: "Forbidden",
+    404: "Not Found",
+    405: "Method Not Allowed",
+}
 
 
 def _host(value: str) -> str:
@@ -39,14 +46,18 @@ def peers() -> list[int]:
 def status_page() -> bytes:
     """The React status page (ui/: built into the image as pyfac_fog/status.html; in a checkout, ui/dist after
     `npm run build`). Without either, a plain line that still says how to pause."""
-    for path in (resources.files("pyfac_fog").joinpath("status.html"),
-                 Path(__file__).resolve().parent.parent / "ui" / "dist" / "status.html"):
+    for path in (
+        resources.files("pyfac_fog").joinpath("status.html"),
+        Path(__file__).resolve().parent.parent / "ui" / "dist" / "status.html",
+    ):
         try:
             return path.read_bytes()
         except OSError:
             continue
-    return (b"<!doctype html><title>PYFAC fog laptop</title><p>The status page isn't built (ui: npm run build). "
-            b"Pause or resume this worker with: fog pause, fog resume.</p>")
+    return (
+        b"<!doctype html><title>PYFAC fog laptop</title><p>The status page isn't built (ui: npm run build). "
+        b"Pause or resume this worker with: fog pause, fog resume.</p>"
+    )
 
 
 async def serve(agent, host: str, port: int) -> asyncio.base_events.Server:
@@ -66,11 +77,17 @@ async def serve(agent, host: str, port: int) -> asyncio.base_events.Server:
             if length:
                 await reader.readexactly(min(length, 65536))
             status, ctype, body, extra = route(method, urlsplit(target).path, headers)
-        except (asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError):
+        except (TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError):
             status, ctype, body, extra = 400, "text/plain", b"bad request", {}
-        reply = [f"HTTP/1.1 {status} {REASONS.get(status, '')}", f"Content-Type: {ctype}",
-                 f"Content-Length: {len(body)}", "Cache-Control: no-store", "X-Content-Type-Options: nosniff",
-                 "Connection: close", *[f"{k}: {v}" for k, v in extra.items()]]
+        reply = [
+            f"HTTP/1.1 {status} {REASONS.get(status, '')}",
+            f"Content-Type: {ctype}",
+            f"Content-Length: {len(body)}",
+            "Cache-Control: no-store",
+            "X-Content-Type-Options: nosniff",
+            "Connection: close",
+            *[f"{k}: {v}" for k, v in extra.items()],
+        ]
         try:
             writer.write(("\r\n".join(reply) + "\r\n\r\n").encode("latin-1") + body)
             await writer.drain()
@@ -85,14 +102,24 @@ async def serve(agent, host: str, port: int) -> asyncio.base_events.Server:
         if origin:
             if _host(origin) not in LOCAL:
                 return 403, "text/plain", b"local pages only", {}
-            cors = {"Access-Control-Allow-Origin": origin, "Vary": "Origin",
-                    "Access-Control-Allow-Headers": "X-Fog", "Access-Control-Allow-Methods": "GET, POST"}
+            cors = {
+                "Access-Control-Allow-Origin": origin,
+                "Vary": "Origin",
+                "Access-Control-Allow-Headers": "X-Fog",
+                "Access-Control-Allow-Methods": "GET, POST",
+            }
         if method == "OPTIONS":
             return 204, "text/plain", b"", cors
         if path == "/" and method == "GET":
-            return 200, "text/html; charset=utf-8", page, {"Content-Security-Policy":
-                    "default-src 'self'; connect-src http://localhost:* http://127.0.0.1:*; "
-                    "style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:"}
+            return (
+                200,
+                "text/html; charset=utf-8",
+                page,
+                {
+                    "Content-Security-Policy": "default-src 'self'; connect-src http://localhost:* http://127.0.0.1:*; "
+                    "style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:"
+                },
+            )
         if path == "/status" and method == "GET":
             return 200, "application/json", json.dumps({**agent.status(), "peers": peers()}).encode(), cors
         if path in ("/pause", "/resume"):

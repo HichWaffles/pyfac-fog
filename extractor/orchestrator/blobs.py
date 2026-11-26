@@ -1,6 +1,7 @@
 """Blob storage behind a tiny interface (spec 01 §16.0). `local` (dev, single mode) keeps files on disk in
 quarantine/ and clean/ folders; `azure` uses Azure Blob containers with the same names. Keys are always
 "<container>/<name>"."""
+
 from __future__ import annotations
 
 import asyncio
@@ -51,8 +52,11 @@ class LocalBlobStore:
 
     async def list(self, container: str) -> list[tuple[str, dt.datetime]]:
         """Every file in `container`, as (key, last modified, UTC)."""
-        return [(f"{container}/{f.name}", dt.datetime.fromtimestamp(f.stat().st_mtime, dt.timezone.utc))
-                for f in (self.root / container).iterdir() if f.is_file() and not f.name.endswith(".part")]
+        return [
+            (f"{container}/{f.name}", dt.datetime.fromtimestamp(f.stat().st_mtime, dt.UTC))
+            for f in (self.root / container).iterdir()
+            if f.is_file() and not f.name.endswith(".part")
+        ]
 
 
 class AzureBlobStore:
@@ -60,10 +64,12 @@ class AzureBlobStore:
 
     def __init__(self, *, connection_string: str = "", account_url: str = ""):
         from azure.storage.blob.aio import BlobServiceClient
+
         if connection_string:
             self.client = BlobServiceClient.from_connection_string(connection_string)
         else:
             from azure.identity.aio import DefaultAzureCredential
+
             self.client = BlobServiceClient(account_url, credential=DefaultAzureCredential())
         self._ready = False
 
@@ -71,6 +77,7 @@ class AzureBlobStore:
         if self._ready:
             return
         from azure.core.exceptions import ResourceExistsError
+
         for container in CONTAINERS:
             try:
                 await self.client.create_container(container)
@@ -105,6 +112,7 @@ class AzureBlobStore:
 
     async def delete(self, key: str) -> None:
         from azure.core.exceptions import ResourceNotFoundError
+
         try:
             await self._blob(key).delete_blob()
         except ResourceNotFoundError:
@@ -118,6 +126,7 @@ class AzureBlobStore:
 
 def blob_store(settings):
     if settings.blob_backend == "azure":
-        return AzureBlobStore(connection_string=settings.azure_storage_connection_string,
-                              account_url=settings.azure_storage_account_url)
+        return AzureBlobStore(
+            connection_string=settings.azure_storage_connection_string, account_url=settings.azure_storage_account_url
+        )
     return LocalBlobStore(settings.blob_dir)

@@ -22,8 +22,11 @@ class CEFRLevel(str, Enum):
 
 class SpokenLanguage(BaseModel):
     """Natural (human) language. Output of `extract.languages`."""
+
     language: str = Field(..., description="Language name in English, e.g. 'French', 'Arabic'")
     code: str | None = Field(None, description="ISO 639 code chosen by the model, for indexing")
     proficiency: LanguageProficiency | None = None
-    cefr: CEFRLevel | None = Field(None, description="CEFR level, only if stated or unambiguous (e.g. 'TOEIC 950' → C1)")
+    cefr: CEFRLevel | None = Field(
+        None, description="CEFR level, only if stated or unambiguous (e.g. 'TOEIC 950' → C1)"
+    )
     raw: str | None = Field(None, description="Level as written in the CV, e.g. 'Bilingue', 'TOEFL 105'")

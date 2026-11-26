@@ -7,6 +7,7 @@ A laptop declares its hardware and the exact models it holds (pyfac-fog). The ha
 speed estimate that measured tasks replace; the models decide which history applies (a laptop that switches models
 or quantisations starts that history again) and which laptops it is compared with. node_scores() sums it all up as
 one reliability and one performance score per laptop, for the admin app."""
+
 from __future__ import annotations
 
 import math
@@ -16,14 +17,14 @@ from dataclasses import dataclass, field
 HALF_LIFE_S = 86400.0
 
 WEIGHTS: dict[str, dict[str, float]] = {
-    "document":  {"R": .25, "S": .20, "L": .15, "A": .10, "N": .15, "Q": .10, "F": .05, "C": .00, "D": .00},
-    "segment":   {"R": .25, "S": .25, "L": .10, "A": .10, "N": .05, "Q": .15, "F": .10, "C": .00, "D": .00},
-    "extract":   {"R": .20, "S": .15, "L": .20, "A": .05, "N": .05, "Q": .20, "F": .05, "C": .05, "D": .05},
-    "link":      {"R": .20, "S": .15, "L": .10, "A": .05, "N": .05, "Q": .25, "F": .15, "C": .05, "D": .00},
-    "summarize": {"R": .15, "S": .10, "L": .10, "A": .05, "N": .05, "Q": .35, "F": .15, "C": .05, "D": .00},
-    "embed":     {"R": .20, "S": .25, "L": .20, "A": .05, "N": .10, "Q": .05, "F": .05, "C": .05, "D": .05},
+    "document": {"R": 0.25, "S": 0.20, "L": 0.15, "A": 0.10, "N": 0.15, "Q": 0.10, "F": 0.05, "C": 0.00, "D": 0.00},
+    "segment": {"R": 0.25, "S": 0.25, "L": 0.10, "A": 0.10, "N": 0.05, "Q": 0.15, "F": 0.10, "C": 0.00, "D": 0.00},
+    "extract": {"R": 0.20, "S": 0.15, "L": 0.20, "A": 0.05, "N": 0.05, "Q": 0.20, "F": 0.05, "C": 0.05, "D": 0.05},
+    "link": {"R": 0.20, "S": 0.15, "L": 0.10, "A": 0.05, "N": 0.05, "Q": 0.25, "F": 0.15, "C": 0.05, "D": 0.00},
+    "summarize": {"R": 0.15, "S": 0.10, "L": 0.10, "A": 0.05, "N": 0.05, "Q": 0.35, "F": 0.15, "C": 0.05, "D": 0.00},
+    "embed": {"R": 0.20, "S": 0.25, "L": 0.20, "A": 0.05, "N": 0.10, "Q": 0.05, "F": 0.05, "C": 0.05, "D": 0.05},
     # merge: CPU only and short, so speed, load and the link to the orchestrator decide (the input is the whole job).
-    "merge":     {"R": .25, "S": .20, "L": .20, "A": .10, "N": .20, "Q": .05, "F": .00, "C": .00, "D": .00},
+    "merge": {"R": 0.25, "S": 0.20, "L": 0.20, "A": 0.10, "N": 0.20, "Q": 0.05, "F": 0.00, "C": 0.00, "D": 0.00},
 }
 
 
@@ -50,13 +51,14 @@ def ewma(old: float | None, new: float, alpha: float) -> float:
 @dataclass
 class TypeStats:
     """Per (node, task type). Mirrors node_stats.stats (JSON)."""
+
     succ: float = 0.0
     fail: float = 0.0
     decayed_at: float = field(default_factory=time.time)
-    throughput: float | None = None          # work units per second
+    throughput: float | None = None  # work units per second
     overhead_ms: float | None = None
     duration_ms: float | None = None
-    durations: list[float] = field(default_factory=list)   # last 200, for p95
+    durations: list[float] = field(default_factory=list)  # last 200, for p95
     first_pass_valid: float = 0.9
     evidence_pass: float = 0.9
     agreement: float = 0.8
@@ -64,7 +66,7 @@ class TypeStats:
     consecutive_failures: int = 0
     last_failure_at: float | None = None
     cooldown_until: float | None = None
-    model: str = ""                          # model_key() the history was measured with
+    model: str = ""  # model_key() the history was measured with
 
     def decay(self, now: float) -> None:
         factor = 0.5 ** ((now - self.decayed_at) / HALF_LIFE_S)
@@ -79,8 +81,15 @@ class TypeStats:
         ordered = sorted(self.durations)
         return ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))]
 
-    def record(self, outcome: str, *, duration_ms: float | None, work_units: float, evidence_ratio: float | None,
-               now: float | None = None) -> None:
+    def record(
+        self,
+        outcome: str,
+        *,
+        duration_ms: float | None,
+        work_units: float,
+        evidence_ratio: float | None,
+        now: float | None = None,
+    ) -> None:
         now = now or time.time()
         self.decay(now)
         self.assignments += 1
@@ -118,10 +127,11 @@ class TypeStats:
 class Presence:
     """Per node, across sessions. Mirrors nodes.presence (JSON). A NodeView's own heartbeat counts cover the current
     session only; they are folded in here when it ends, so a laptop that drops and reconnects keeps its record."""
-    expected: float = 0.0                    # heartbeats due while connected
+
+    expected: float = 0.0  # heartbeats due while connected
     received: float = 0.0
     sessions: float = 0.0
-    drops: float = 0.0                       # sessions that ended with tasks still running on the laptop
+    drops: float = 0.0  # sessions that ended with tasks still running on the laptop
     decayed_at: float = field(default_factory=time.time)
 
     def decay(self, now: float) -> None:
@@ -136,6 +146,7 @@ class Presence:
 @dataclass
 class NodeView:
     """What the scheduler knows about a live node right now."""
+
     id: str
     trust_tier: str
     capabilities: dict
@@ -190,7 +201,7 @@ class TaskView:
     pii: bool = False
     content_type: str | None = None
     excluded: frozenset[str] = frozenset()
-    previous_node: str | None = None        # node that ran the previous step of the same segment (affinity)
+    previous_node: str | None = None  # node that ran the previous step of the same segment (affinity)
 
 
 def is_embed_type(task_type: str) -> bool:
@@ -216,7 +227,7 @@ def model_key(caps: dict, task_type: str) -> str:
     return f"{m['model']}@{quant}" if quant else str(m["model"])
 
 
-def reconcile_models(view: "NodeView") -> list[str]:
+def reconcile_models(view: NodeView) -> list[str]:
     """Drops the history measured with another model than the one the node now declares. Returns those task types.
     History from before models were declared (model '') is kept and adopted."""
     reset = []
@@ -253,7 +264,7 @@ def hardware_factor(caps: dict, task_type: str) -> float:
     elif vendor == "apple":
         f = 0.7 if (hw.get("ram_mb") or 0) < 15000 else 1.0
     else:
-        f = 0.08                                       # the LLM on the CPU: minutes per CV
+        f = 0.08  # the LLM on the CPU: minutes per CV
     quant = ((caps.get("llm") or {}).get("quantization") or "Q4_K_M").upper()
     return max(0.05, min(2.0, f * QUANT_SPEED.get(quant, 1.0)))
 
@@ -265,8 +276,10 @@ def release_compatible(caps: dict, ours: str) -> tuple[dict, str | None]:
     theirs = str(caps.get("release") or "")
     if not ours or theirs == ours:
         return caps, None
-    why = (f"outdated: runs release {theirs[:7] or 'unknown'}, the host runs {ours[:7]}; "
-           "it gets no work until its updater brings it to the new release")
+    why = (
+        f"outdated: runs release {theirs[:7] or 'unknown'}, the host runs {ours[:7]}; "
+        "it gets no work until its updater brings it to the new release"
+    )
     return caps | {"outdated": why}, why
 
 
@@ -292,15 +305,20 @@ def embedding_compatible(caps: dict, model: str, dim: int, digest: str = "") -> 
     same_model = embedder.get("model") == model and int(embedder.get("dim") or 0) == dim
     ours = digest.removeprefix("sha256:")
     # Ollama shows the first 12 characters (ollama list, ollama.com): a short EMBED_DIGEST matches as a prefix.
-    same_build = not ours or (len(ours) >= 12 and len(theirs) >= 12 and (theirs.startswith(ours) or ours.startswith(theirs)))
+    same_build = not ours or (
+        len(ours) >= 12 and len(theirs) >= 12 and (theirs.startswith(ours) or ours.startswith(theirs))
+    )
     if same_model and same_build:
         return caps, None
     probe = NodeView(id="", trust_tier="", capabilities=caps, max_concurrency=1)
     if not any(supports(probe, TaskView(id="", type=t, work_units=1)) for t in ("embed.segment", "link_embed")):
         return caps, None
-    why = (f"embedder {embedder.get('model')}/{embedder.get('dim')} is not {model}/{dim}: no embedding tasks" if not same_model
-           else f"embedder {model} is another build ({theirs[:12] or 'undeclared'}, ours {digest.removeprefix('sha256:')[:12]}): "
-                "no embedding tasks")
+    why = (
+        f"embedder {embedder.get('model')}/{embedder.get('dim')} is not {model}/{dim}: no embedding tasks"
+        if not same_model
+        else f"embedder {model} is another build ({theirs[:12] or 'undeclared'}, ours {digest.removeprefix('sha256:')[:12]}): "
+        "no embedding tasks"
+    )
     return caps | {"no_embedding": why}, why
 
 
@@ -333,7 +351,7 @@ def eligible(node: NodeView, task: TaskView, now: float, min_battery: float = 30
     return True
 
 
-DEFAULT_FLEET_TP = {"document": 1.0, "embed": 20.0, "merge": 50.0}      # work units per second, before any history
+DEFAULT_FLEET_TP = {"document": 1.0, "embed": 20.0, "merge": 50.0}  # work units per second, before any history
 
 
 def hedge_after_ms(node: NodeView | None, task: TaskView, floor_ms: float) -> float:
@@ -366,16 +384,23 @@ def reference_throughput(nodes: list[NodeView], task_type: str, *, capped: bool 
     """The fleet's speed at a task type on the reference laptop: the median of each node's measured throughput over
     its hardware factor, so one CPU-only laptop doesn't make every new laptop look slow. Capped (for choosing), a
     factor above 1 counts as 1, so no declaration moves the estimate up. None before any history."""
-    factor = (lambda caps: min(1.0, hardware_factor(caps, task_type))) if capped else (lambda caps: hardware_factor(caps, task_type))
-    ratios = [st.throughput / factor(n.capabilities) for n in nodes
-              if (st := n.stats.get(task_type)) and st.throughput and st.measured >= 3]
+    factor = (
+        (lambda caps: min(1.0, hardware_factor(caps, task_type)))
+        if capped
+        else (lambda caps: hardware_factor(caps, task_type))
+    )
+    ratios = [
+        st.throughput / factor(n.capabilities)
+        for n in nodes
+        if (st := n.stats.get(task_type)) and st.throughput and st.measured >= 3
+    ]
     return _median(ratios) if ratios else None
 
 
 def expected_ms(node: NodeView, task: TaskView, fleet_throughput: float, fleet_overhead: float) -> float:
     st = node.stats.get(task.type)
     throughput = expected_throughput(node, task.type, fleet_throughput)
-    overhead = (st.overhead_ms if st and st.overhead_ms is not None else fleet_overhead)
+    overhead = st.overhead_ms if st and st.overhead_ms is not None else fleet_overhead
     return overhead + task.work_units / throughput * 1000.0
 
 
@@ -404,8 +429,16 @@ def factors(node: NodeView, task: TaskView, d_hat: float, d_min: float) -> dict[
     }
 
 
-def score(node: NodeView, task: TaskView, d_hat: float, d_min: float, total_assignments: int,
-          now: float, explore_c: float = 0.1, affinity_bonus: float = 0.10) -> tuple[float, dict[str, float]]:
+def score(
+    node: NodeView,
+    task: TaskView,
+    d_hat: float,
+    d_min: float,
+    total_assignments: int,
+    now: float,
+    explore_c: float = 0.1,
+    affinity_bonus: float = 0.10,
+) -> tuple[float, dict[str, float]]:
     w = WEIGHTS[weight_class(task.type)]
     f = factors(node, task, d_hat, d_min)
     base = sum(w[k] * f[k] for k in w)
@@ -415,12 +448,24 @@ def score(node: NodeView, task: TaskView, d_hat: float, d_min: float, total_assi
     penalty = min(0.6, 0.15 * st.consecutive_failures) if recent else 0.0
     affinity = affinity_bonus if task.previous_node == node.id else 0.0
     total = base + explore + affinity - penalty
-    return total, f | {"base": round(base, 4), "explore": round(explore, 4), "affinity": affinity,
-                       "penalty": round(penalty, 4)}
+    return total, f | {
+        "base": round(base, 4),
+        "explore": round(explore, 4),
+        "affinity": affinity,
+        "penalty": round(penalty, 4),
+    }
 
 
-def choose(nodes: list[NodeView], task: TaskView, now: float, *, total_assignments: int, explore_c: float = 0.1,
-           affinity_bonus: float = 0.10, min_battery: float = 30.0) -> tuple[NodeView | None, list[dict]]:
+def choose(
+    nodes: list[NodeView],
+    task: TaskView,
+    now: float,
+    *,
+    total_assignments: int,
+    explore_c: float = 0.1,
+    affinity_bonus: float = 0.10,
+    min_battery: float = 30.0,
+) -> tuple[NodeView | None, list[dict]]:
     """Best eligible node and the ranked breakdown (for /admin/decisions)."""
     candidates = [n for n in nodes if eligible(n, task, now, min_battery)]
     if not candidates:
@@ -434,13 +479,21 @@ def choose(nodes: list[NodeView], task: TaskView, now: float, *, total_assignmen
     ranked = []
     for n in candidates:
         s, breakdown = score(n, task, d_hats[n.id], d_min, total_assignments, now, explore_c, affinity_bonus)
-        ranked.append({"node": n.id, "score": round(s, 4), "expected_ms": round(d_hats[n.id]), **{k: round(v, 3) for k, v in breakdown.items()}})
+        ranked.append(
+            {
+                "node": n.id,
+                "score": round(s, 4),
+                "expected_ms": round(d_hats[n.id]),
+                **{k: round(v, 3) for k, v in breakdown.items()},
+            }
+        )
     ranked.sort(key=lambda r: -r["score"])
     best = next(n for n in candidates if n.id == ranked[0]["node"])
     return best, ranked
 
 
 # ── per-laptop scores (admin app) ───────────────────────────────────────────────────────────────────────────────
+
 
 def _geomean(pairs: list[tuple[float, float]]) -> float | None:
     """Weighted geometric mean of (value, weight)."""
@@ -469,12 +522,19 @@ def node_scores(node: NodeView, fleet: list[NodeView]) -> dict:
         if not st.throughput or st.measured < 3:
             continue
         measured += st.measured
-        peers = [s.throughput for n in compared if (s := n.stats.get(ttype))
-                 and s.throughput and s.measured >= 3 and s.model == st.model]
+        peers = [
+            s.throughput
+            for n in compared
+            if (s := n.stats.get(ttype)) and s.throughput and s.measured >= 3 and s.model == st.model
+        ]
         if peers:
             speed.append((st.throughput / _median(peers + [st.throughput]), st.measured))
         others = [n for n in compared if (s := n.stats.get(ttype)) and s.throughput and s.measured >= 3]
-        if node.capabilities.get("hardware") and others and (ref := reference_throughput(others + [node], ttype, capped=False)):
+        if (
+            node.capabilities.get("hardware")
+            and others
+            and (ref := reference_throughput(others + [node], ttype, capped=False))
+        ):
             pace.append((st.throughput / (ref * hardware_factor(node.capabilities, ttype)), st.measured))
     rel_speed, vs_hardware = _geomean(speed), _geomean(pace)
     performance = None if rel_speed is None else round(max(0.0, min(100.0, 50 + 25 * math.log2(rel_speed))))
@@ -485,8 +545,14 @@ def node_scores(node: NodeView, fleet: list[NodeView]) -> dict:
         flags.append("drops_off")
     if success < 0.8 and sum(s.succ + s.fail for s in node.stats.values()) >= 10:
         flags.append("fails_often")
-    return {"reliability": reliability, "performance": performance,
-            "success_rate": round(success, 3), "availability": round(node.availability, 3),
-            "drop_rate": round(node.drop_rate, 3), "relative_speed": None if rel_speed is None else round(rel_speed, 2),
-            "vs_hardware": None if vs_hardware is None else round(vs_hardware, 2),
-            "measured_tasks": measured, "flags": flags}
+    return {
+        "reliability": reliability,
+        "performance": performance,
+        "success_rate": round(success, 3),
+        "availability": round(node.availability, 3),
+        "drop_rate": round(node.drop_rate, 3),
+        "relative_speed": None if rel_speed is None else round(rel_speed, 2),
+        "vs_hardware": None if vs_hardware is None else round(vs_hardware, 2),
+        "measured_tasks": measured,
+        "flags": flags,
+    }

@@ -11,6 +11,7 @@ searches are), so the same text is read once. Uncached readings are limited per 
 limit, or if the model fails or no model is set, the call is refused (429 / 503): a posting's words alone would rank
 nothing well.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -32,7 +33,7 @@ from retrieval.intent import normalize_query
 
 log = logging.getLogger("retrieval.custom")
 
-MAX_TEXT = 12_000            # characters: a full posting or a two-page resume
+MAX_TEXT = 12_000  # characters: a full posting or a two-page resume
 READS_PER_CALLER_HOUR = 300  # uncached readings; cached ones are free
 READS_PER_HOUR = 3000
 READ_TIMEOUT_S = 90.0
@@ -43,11 +44,14 @@ GIST_PROMPT = (Path(__file__).parent / "prompts" / "resume_gist.md").read_text(e
 
 class GistSkill(BaseModel):
     name: str = Field(..., min_length=1, max_length=80, description="The skill by its usual name")
-    quote: str = Field(..., min_length=1, max_length=200, description="The words of the text that say they have it, copied exactly")
+    quote: str = Field(
+        ..., min_length=1, max_length=200, description="The words of the text that say they have it, copied exactly"
+    )
 
 
 class ResumeGist(BaseModel):
     """One person, read from a short text."""
+
     headline: str | None = Field(None, max_length=200)
     summary: str = Field("", max_length=800)
     skills: list[GistSkill] = Field(default_factory=list, max_length=30)
@@ -55,6 +59,7 @@ class ResumeGist(BaseModel):
 
 class CustomJob(BaseModel):
     """A posting as JSON: what it asks for, as a recruiter's corrections of an offer would say it."""
+
     title: str = Field(..., min_length=1, max_length=200)
     summary: str = Field("", max_length=2000, description="What the work is, in a few sentences")
     must: list[str] = Field(default_factory=list, max_length=8, description="Skills it needs")
@@ -64,6 +69,7 @@ class CustomJob(BaseModel):
 
 class CustomResume(BaseModel):
     """A resume as JSON: what a profile's candidate vector is made of, and its skills, strongest first."""
+
     headline: str | None = Field(None, max_length=200)
     summary: str = Field("", max_length=2000)
     skills: list[str] = Field(default_factory=list, max_length=40)
@@ -109,7 +115,9 @@ class TextReader:
 
     def key(self, kind: str, text: str) -> str:
         system, schema, _ = self.KINDS[kind]
-        version = hashlib.sha256((system + json.dumps(schema.model_json_schema(), sort_keys=True)).encode()).hexdigest()[:16]
+        version = hashlib.sha256(
+            (system + json.dumps(schema.model_json_schema(), sort_keys=True)).encode()
+        ).hexdigest()[:16]
         return hashlib.sha256(f"custom|{kind}|{version}|{self.llm.model}|{normalize_query(text)}".encode()).hexdigest()
 
     def _budget(self, caller: str) -> bool:
@@ -141,8 +149,11 @@ class TextReader:
         task = self.flying.get(key)
         if task is None:
             if not self._budget(caller):
-                raise Refused(429, f"at most {READS_PER_CALLER_HOUR} new texts read an hour per key: send the JSON "
-                                   "form, or a text already read")
+                raise Refused(
+                    429,
+                    f"at most {READS_PER_CALLER_HOUR} new texts read an hour per key: send the JSON "
+                    "form, or a text already read",
+                )
             task = asyncio.get_running_loop().create_task(self._read_and_keep(kind, key, text))
             self.flying[key] = task
             task.add_done_callback(lambda _: self.flying.pop(key, None))
@@ -159,20 +170,29 @@ class TextReader:
 
     async def _read_and_keep(self, kind: str, key: str, text: str) -> BaseModel | None:
         system, schema, tokens = self.KINDS[kind]
-        user = f"Organisation: not said\n\nContext lines (true of every offer):\n(none)\n\nThis offer's lines:\n{text}" \
-            if kind == "offer" else f"Text:\n{text}"
+        user = (
+            f"Organisation: not said\n\nContext lines (true of every offer):\n(none)\n\nThis offer's lines:\n{text}"
+            if kind == "offer"
+            else f"Text:\n{text}"
+        )
         try:
-            result = await asyncio.wait_for(self.llm.structured(system=system, user=user, schema=schema,
-                                                                max_output_tokens=tokens), READ_TIMEOUT_S)
+            result = await asyncio.wait_for(
+                self.llm.structured(system=system, user=user, schema=schema, max_output_tokens=tokens), READ_TIMEOUT_S
+            )
         except Exception as exc:
             log.warning("the model could not read a custom %s: %s", kind, exc)
             return None
         value = verify_offer(result.value, text)[0] if kind == "offer" else keep_quoted(result.value, text)
         self._remember(key, value)
         try:
-            await self.pool.execute("""INSERT INTO search_intents(key, query, intent, model) VALUES($1,$2,$3,$4)
-                                       ON CONFLICT (key) DO NOTHING""", key, f"[{kind}] {normalize_query(text)}"[:700],
-                                    value.model_dump(), self.llm.model)
+            await self.pool.execute(
+                """INSERT INTO search_intents(key, query, intent, model) VALUES($1,$2,$3,$4)
+                                       ON CONFLICT (key) DO NOTHING""",
+                key,
+                f"[{kind}] {normalize_query(text)}"[:700],
+                value.model_dump(),
+                self.llm.model,
+            )
         except Exception:
             log.exception("could not keep the reading of a custom %s", kind)
         return value

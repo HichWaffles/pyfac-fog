@@ -1,6 +1,7 @@
 """retrieval/domains.py on a small made-up hierarchy: where the cut lands (groups some but not most students have, the
 most general on each path, never a root nor a single skill), a too-broad group of skills only that still shows, and
 students placed under every group above their linked skills."""
+
 from __future__ import annotations
 
 from retrieval.domains import Hierarchy, tree
@@ -19,10 +20,18 @@ from retrieval.domains import Hierarchy, tree
 #   └── business
 #       └── accounting
 PARENTS = {
-    "ict": {"root"}, "business": {"root"},
-    "programming": {"ict"}, "web": {"ict"}, "ai": {"ict"},
-    "python": {"programming"}, "java": {"programming"}, "html": {"web"}, "react": {"web"},
-    "ml": {"ai"}, "pytorch": {"ml"}, "accounting": {"business"},
+    "ict": {"root"},
+    "business": {"root"},
+    "programming": {"ict"},
+    "web": {"ict"},
+    "ai": {"ict"},
+    "python": {"programming"},
+    "java": {"programming"},
+    "html": {"web"},
+    "react": {"web"},
+    "ml": {"ai"},
+    "pytorch": {"ml"},
+    "accounting": {"business"},
 }
 
 
@@ -38,8 +47,19 @@ def students(h: Hierarchy, *skill_sets: list[str]) -> list[frozenset[str]]:
 
 def test_the_cut_lands_on_groups_that_tell_students_apart():
     h = hierarchy()
-    pool = students(h, ["python", "html"], ["java", "react"], ["python", "html", "pytorch"], ["java", "react", "pytorch"],
-                    ["html"], ["html", "accounting"], ["react", "accounting"], ["html"], ["react"], ["html"])
+    pool = students(
+        h,
+        ["python", "html"],
+        ["java", "react"],
+        ["python", "html", "pytorch"],
+        ["java", "react", "pytorch"],
+        ["html"],
+        ["html", "accounting"],
+        ["react", "accounting"],
+        ["html"],
+        ["react"],
+        ["html"],
+    )
     domains = {d["id"]: d for d in tree(h, pool)}
     # ICT (everyone) and the root never show; their sub-groups do.
     assert "ict" not in domains and "root" not in domains

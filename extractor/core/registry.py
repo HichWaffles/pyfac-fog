@@ -1,21 +1,54 @@
 """Task type → (input model, handler, output model). Shared by nodes and the orchestrator's local executor, so a
 task runs the same code wherever it lands (spec 01 §4.1)."""
+
 from __future__ import annotations
 
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Awaitable, Callable
 
 from pydantic import BaseModel
 
-from core.handlers import (Context, handle_cleanup, handle_embed, handle_extract, handle_ingest, handle_link, handle_merge,
-                           handle_one_shot, handle_place, handle_review, handle_segment, handle_summarize)
+from core.handlers import (
+    Context,
+    handle_cleanup,
+    handle_embed,
+    handle_extract,
+    handle_ingest,
+    handle_link,
+    handle_merge,
+    handle_one_shot,
+    handle_place,
+    handle_review,
+    handle_segment,
+    handle_summarize,
+)
 from core.llm.base import LLMError
 from core.offers import handle_offer_extract, handle_offer_split
 from core.schemas.offers import OfferExtractInput, OfferExtractOutput, OfferSplitInput, OfferSplitResult
-from core.schemas.tasks import (CleanupInput, CleanupOutput, EmbedInput, EmbedOutput, ExtractInput, ExtractOutput, IngestOutput, LinkInput,
-                                LinkOutput, MergeInput, MergeOutput, OneShotInput, PlaceInput, PlaceOutput, ReviewInput, ReviewLLM, OneShotLLM, SegmentInput, SplitResult, SummarizeInput,
-                                SummarizeOutput)
+from core.schemas.tasks import (
+    CleanupInput,
+    CleanupOutput,
+    EmbedInput,
+    EmbedOutput,
+    ExtractInput,
+    ExtractOutput,
+    IngestOutput,
+    LinkInput,
+    LinkOutput,
+    MergeInput,
+    MergeOutput,
+    OneShotInput,
+    OneShotLLM,
+    PlaceInput,
+    PlaceOutput,
+    ReviewInput,
+    ReviewLLM,
+    SegmentInput,
+    SplitResult,
+    SummarizeInput,
+    SummarizeOutput,
+)
 from core.schemas.text import ExtractTextInput
 from core.text.extract import DocumentError
 from core.text.ocr import OcrUnavailable
@@ -83,5 +116,13 @@ async def run_task(task_type: str, input_json: dict, ctx: Context) -> RunResult:
         out_json, code, detail = None, exc.code, str(exc)[:300]
     except Exception as exc:  # anything else is a bug or an environment problem on this executor
         out_json, code, detail = None, "internal", f"{type(exc).__name__}: {str(exc)[:300]}"
-    return RunResult(out_json, code, detail, int((time.perf_counter() - started) * 1000),
-                     ctx.usage.input_tokens, ctx.usage.output_tokens, ctx.usage.llm_calls, ctx.usage.model)
+    return RunResult(
+        out_json,
+        code,
+        detail,
+        int((time.perf_counter() - started) * 1000),
+        ctx.usage.input_tokens,
+        ctx.usage.output_tokens,
+        ctx.usage.llm_calls,
+        ctx.usage.model,
+    )

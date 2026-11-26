@@ -1,5 +1,6 @@
 """The class host's join desk (host/server.py) without an orchestrator: the code gate, its rate limit, and what a
 laptop gets back. The tokens come from a stand-in for the orchestrator's API."""
+
 from __future__ import annotations
 
 import importlib.util

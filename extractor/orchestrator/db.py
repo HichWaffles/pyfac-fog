@@ -1,4 +1,5 @@
 """Postgres access (asyncpg) and the migrator: plain SQL files applied in order, recorded in a table."""
+
 from __future__ import annotations
 
 import json
@@ -24,8 +25,13 @@ async def create_pool(dsn: str, *, min_size: int = 2, max_size: int = 10) -> asy
     finally:
         await conn.close()
     # search_path as a server setting: a pool's RESET ALL on release would undo a SET.
-    return await asyncpg.create_pool(dsn, min_size=min_size, max_size=max_size, init=_init_connection,
-                                     server_settings={"search_path": f"{SCHEMA},public"})
+    return await asyncpg.create_pool(
+        dsn,
+        min_size=min_size,
+        max_size=max_size,
+        init=_init_connection,
+        server_settings={"search_path": f"{SCHEMA},public"},
+    )
 
 
 async def migrate(conn: asyncpg.Connection) -> list[str]:
@@ -33,9 +39,11 @@ async def migrate(conn: asyncpg.Connection) -> list[str]:
     # and the extension already there, and the orchestrator logs in as pyfac_orchestrator (orchestrator/admin.py).
     if not await conn.fetchval("SELECT 1 FROM pg_extension WHERE extname = 'vector'"):
         await conn.execute("CREATE EXTENSION vector")
-    await conn.execute("CREATE SCHEMA IF NOT EXISTS resume_extractor;"
-                       "CREATE TABLE IF NOT EXISTS resume_extractor.schema_migrations "
-                       "(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())")
+    await conn.execute(
+        "CREATE SCHEMA IF NOT EXISTS resume_extractor;"
+        "CREATE TABLE IF NOT EXISTS resume_extractor.schema_migrations "
+        "(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+    )
     applied = {r["name"] for r in await conn.fetch("SELECT name FROM resume_extractor.schema_migrations")}
     done = []
     for path in sorted(MIGRATIONS.glob("*.sql")):

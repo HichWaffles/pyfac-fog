@@ -25,6 +25,7 @@ same.
 
 The model decides; code only bounds what it may pick and records it (README: the model extracts, code validates).
 """
+
 from __future__ import annotations
 
 import logging
@@ -38,20 +39,30 @@ from orchestrator.broader import AUTO, IT_USED, SKILL_KINDS
 log = logging.getLogger(__name__)
 
 CANDIDATES = 12
-NAMED = 5                    # candidates first taken from the names a skill's description says
+NAMED = 5  # candidates first taken from the names a skill's description says
 
 
 class ImpliesPick(BaseModel):
     number: int = Field(..., ge=1, description="The candidate's number in the list")
-    reason: str = Field(..., min_length=5, max_length=200,
-                        description="Why having the skill does or does not mean having it, in one short sentence")
-    holds: bool = Field(..., description="True only if nobody can have the skill without this candidate; false for a "
-                                         "tool often used alongside, a sibling, a field or a kind")
+    reason: str = Field(
+        ...,
+        min_length=5,
+        max_length=200,
+        description="Why having the skill does or does not mean having it, in one short sentence",
+    )
+    holds: bool = Field(
+        ...,
+        description="True only if nobody can have the skill without this candidate; false for a "
+        "tool often used alongside, a sibling, a field or a kind",
+    )
 
 
 class ImpliesAnswer(BaseModel):
-    implies: list[ImpliesPick] = Field(default_factory=list, max_length=4,
-                                       description="The candidates considered; usually none or one holds, never more than two")
+    implies: list[ImpliesPick] = Field(
+        default_factory=list,
+        max_length=4,
+        description="The candidates considered; usually none or one holds, never more than two",
+    )
 
 
 class ImpliesVerdict(BaseModel):
@@ -61,8 +72,11 @@ class ImpliesVerdict(BaseModel):
 
 async def todo(conn, limit: int) -> list[dict]:
     """IT skills used by students or offers, and approved tools, not asked about yet: most used first."""
-    return [dict(r) for r in await conn.fetch(
-        IT_USED + """
+    return [
+        dict(r)
+        for r in await conn.fetch(
+            IT_USED
+            + """
            SELECT u.concept_uri AS uri, sum(u.uses)::int AS uses,
                   (SELECT label FROM concept_labels WHERE concept_uri = u.concept_uri AND label_type = 'preferred'
                    ORDER BY language <> 'en' LIMIT 1) AS label
@@ -71,7 +85,10 @@ async def todo(conn, limit: int) -> list[dict]:
              AND (u.concept_uri IN (SELECT top FROM ict) OR u.concept_uri LIKE 'custom:tool:%')
              AND NOT EXISTS (SELECT 1 FROM implies_asked a WHERE a.concept_uri = u.concept_uri)
            GROUP BY u.concept_uri ORDER BY sum(u.uses) DESC, u.concept_uri LIMIT $2""",
-        list(SKILL_KINDS), limit)]
+            list(SKILL_KINDS),
+            limit,
+        )
+    ]
 
 
 async def linked(conn, uri: str) -> set[str]:
@@ -83,7 +100,9 @@ async def linked(conn, uri: str) -> set[str]:
            down(uri, depth) AS (SELECT $1::text, 0 UNION
              SELECT p.subject, d.depth + 1 FROM implies_proposals p JOIN down d ON p.object = d.uri
              WHERE p.status <> 'rejected' AND d.depth < 6)
-           SELECT uri FROM up UNION SELECT uri FROM down""", uri)
+           SELECT uri FROM up UNION SELECT uri FROM down""",
+        uri,
+    )
     return {r["uri"] for r in rows}
 
 
@@ -91,27 +110,44 @@ async def candidates(conn, uri: str, document: str, model: str) -> list[dict]:
     """The IT skills in use whose name the skill's description says, then the nearest by the ontology's vectors (module
     docstring), with their documents."""
     skip = await linked(conn, uri)
-    pool = IT_USED + """, inuse AS (SELECT DISTINCT u.concept_uri AS uri FROM used u JOIN concepts c ON c.uri = u.concept_uri
+    pool = (
+        IT_USED
+        + """, inuse AS (SELECT DISTINCT u.concept_uri AS uri FROM used u JOIN concepts c ON c.uri = u.concept_uri
                                     WHERE c.kind = ANY($3::text[])
                                       AND (u.concept_uri IN (SELECT top FROM ict) OR u.concept_uri LIKE 'custom:tool:%'))"""
+    )
     named = []
     if document:
         rows = await conn.fetch(
-            pool + """
+            pool
+            + """
                SELECT DISTINCT ON (i.uri) i.uri, l.label, e.document FROM inuse i
                JOIN concept_labels l ON l.concept_uri = i.uri AND l.label_type = 'preferred' AND l.language = 'en'
                JOIN concept_embeddings e ON e.concept_uri = i.uri AND e.model = $2
-               WHERE i.uri <> $1""", uri, model, list(SKILL_KINDS))
+               WHERE i.uri <> $1""",
+            uri,
+            model,
+            list(SKILL_KINDS),
+        )
         text = document.lower()
-        named = [r for r in rows
-                 if len(r["label"]) > 1 and re.search(rf"(?<![\w+#.]){re.escape(r['label'].lower())}(?![\w+#])", text)]
-        named.sort(key=lambda r: -len(r["label"]))                   # "JavaScript" before "Java"
+        named = [
+            r
+            for r in rows
+            if len(r["label"]) > 1 and re.search(rf"(?<![\w+#.]){re.escape(r['label'].lower())}(?![\w+#])", text)
+        ]
+        named.sort(key=lambda r: -len(r["label"]))  # "JavaScript" before "Java"
     nearest = await conn.fetch(
-        pool + """
+        pool
+        + """
            SELECT i.uri, e.document FROM inuse i
            JOIN concept_embeddings e ON e.concept_uri = i.uri AND e.model = $2,
            (SELECT vec FROM concept_embeddings WHERE concept_uri = $1 AND model = $2) own
-           WHERE i.uri <> $1 ORDER BY e.vec <=> own.vec LIMIT $4""", uri, model, list(SKILL_KINDS), CANDIDATES * 2)
+           WHERE i.uri <> $1 ORDER BY e.vec <=> own.vec LIMIT $4""",
+        uri,
+        model,
+        list(SKILL_KINDS),
+        CANDIDATES * 2,
+    )
     out: dict[str, dict] = {}
     for r in [*named[:NAMED], *nearest]:
         if r["uri"] not in skip:
@@ -135,28 +171,42 @@ async def propose(app, limit: int = 40) -> dict:
         skills = await todo(conn, limit)
     for skill in skills:
         async with app.pool.acquire() as conn:
-            document = await conn.fetchval("SELECT document FROM concept_embeddings WHERE concept_uri = $1 AND model = $2",
-                                           skill["uri"], model)
+            document = await conn.fetchval(
+                "SELECT document FROM concept_embeddings WHERE concept_uri = $1 AND model = $2", skill["uri"], model
+            )
             options = await candidates(conn, skill["uri"], document or "", model)
         picks: list[ImpliesPick] = []
         if options:
             try:
-                result = await app.llm.structured(system=system, user=user_message(skill, document, options),
-                                                  schema=ImpliesAnswer, max_output_tokens=400)
+                result = await app.llm.structured(
+                    system=system,
+                    user=user_message(skill, document, options),
+                    schema=ImpliesAnswer,
+                    max_output_tokens=400,
+                )
                 picks = result.value.implies
-            except Exception:                                # one skill's failure never stops the run
+            except Exception:  # one skill's failure never stops the run
                 log.exception("implies: no answer for %s", skill["uri"])
                 continue
         held = [p for p in picks if p.holds and 1 <= p.number <= len(options)][:2]
         kept = {options[p.number - 1]["uri"]: p.reason for p in held}
         async with app.pool.acquire() as conn, conn.transaction():
             for obj, reason in kept.items():
-                await conn.execute("""INSERT INTO implies_proposals(subject, object, reason, model)
+                await conn.execute(
+                    """INSERT INTO implies_proposals(subject, object, reason, model)
                                       VALUES($1, $2, $3, $4) ON CONFLICT DO NOTHING""",
-                                   skill["uri"], obj, reason, app.llm.model)
-            await conn.execute("""INSERT INTO implies_asked(concept_uri, model, proposed) VALUES($1, $2, $3)
+                    skill["uri"],
+                    obj,
+                    reason,
+                    app.llm.model,
+                )
+            await conn.execute(
+                """INSERT INTO implies_asked(concept_uri, model, proposed) VALUES($1, $2, $3)
                                   ON CONFLICT (concept_uri) DO UPDATE SET model = $2, proposed = $3, asked_at = now()""",
-                               skill["uri"], app.llm.model, len(kept))
+                skill["uri"],
+                app.llm.model,
+                len(kept),
+            )
         asked += 1
         proposed += len(kept)
     log.info("implies: %d skills asked, %d links proposed", asked, proposed)
@@ -175,13 +225,17 @@ async def review(app, limit: int = 100) -> dict:
                   (SELECT document FROM concept_embeddings WHERE concept_uri = p.subject AND model = $2) AS a_doc,
                   (SELECT document FROM concept_embeddings WHERE concept_uri = p.object AND model = $2) AS b_doc
            FROM implies_proposals p JOIN admin_implies_proposals v ON v.subject = p.subject AND v.object = p.object
-           WHERE p.status = 'proposed' ORDER BY p.proposed_at LIMIT $1""", limit, model)
+           WHERE p.status = 'proposed' ORDER BY p.proposed_at LIMIT $1""",
+        limit,
+        model,
+    )
     for p in rows:
         user = f"A: {p['a_doc'] or p['subject_label']}\n\nB: {p['b_doc'] or p['object_label']}"
         try:
-            verdict = (await app.llm.structured(system=system, user=user, schema=ImpliesVerdict,
-                                                max_output_tokens=300)).value
-        except Exception:                                    # one link's failure never stops the review
+            verdict = (
+                await app.llm.structured(system=system, user=user, schema=ImpliesVerdict, max_output_tokens=300)
+            ).value
+        except Exception:  # one link's failure never stops the review
             log.exception("implies review: no verdict for %s -> %s", p["subject"], p["object"])
             continue
         status = "approved" if verdict.implies else "rejected"
@@ -189,7 +243,12 @@ async def review(app, limit: int = 100) -> dict:
         await app.pool.execute(
             """UPDATE implies_proposals SET status = $3, reviewed_by = $4, reviewed_at = now(), review_reason = $5
                WHERE subject = $1 AND object = $2 AND status = 'proposed'""",
-            p["subject"], p["object"], status, f"model:{app.llm.model}", verdict.reason[:400])
+            p["subject"],
+            p["object"],
+            status,
+            f"model:{app.llm.model}",
+            verdict.reason[:400],
+        )
         approved += status == "approved"
         rejected += status == "rejected"
     log.info("implies review: %d approved, %d rejected", approved, rejected)
@@ -199,20 +258,30 @@ async def review(app, limit: int = 100) -> dict:
 async def approve_waiting(app) -> dict:
     """Every link still proposed approved, oldest first; one whose opposite link counts already is rejected instead."""
     approved = rejected = 0
-    for p in await app.pool.fetch("SELECT subject, object FROM implies_proposals WHERE status = 'proposed' ORDER BY proposed_at"):
+    for p in await app.pool.fetch(
+        "SELECT subject, object FROM implies_proposals WHERE status = 'proposed' ORDER BY proposed_at"
+    ):
         changed = await app.pool.execute(
             """UPDATE implies_proposals SET status = 'approved', reviewed_by = $3, reviewed_at = now(),
                       review_reason = 'Approved as proposed.'
                WHERE subject = $1 AND object = $2 AND status = 'proposed'
                  AND NOT EXISTS (SELECT 1 FROM implies_proposals r WHERE r.subject = $2 AND r.object = $1
-                                 AND r.status = 'approved')""", p["subject"], p["object"], AUTO)
+                                 AND r.status = 'approved')""",
+            p["subject"],
+            p["object"],
+            AUTO,
+        )
         if changed.endswith(" 1"):
             approved += 1
             continue
         await app.pool.execute(
             """UPDATE implies_proposals SET status = 'rejected', reviewed_by = $3, reviewed_at = now(),
                       review_reason = 'The opposite link counts already.'
-               WHERE subject = $1 AND object = $2 AND status = 'proposed'""", p["subject"], p["object"], AUTO)
+               WHERE subject = $1 AND object = $2 AND status = 'proposed'""",
+            p["subject"],
+            p["object"],
+            AUTO,
+        )
         rejected += 1
     log.info("implies: %d approved as proposed, %d rejected", approved, rejected)
     return {"approved": approved, "rejected": rejected}

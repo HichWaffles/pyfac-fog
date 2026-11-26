@@ -9,17 +9,24 @@
 
 The model reads and decides; code only checks what it copied (README: the model extracts, code validates).
 """
+
 from __future__ import annotations
 
 import re
 
 from core import prompts
 from core.evidence import strip_line_numbers
-from core.offer_check import _fold, verify_offer  # noqa: F401  (re-exported)
 from core.handlers import Context, _structured
 from core.llm.base import InvalidOutput
-from core.schemas.offers import (OfferExtractInput, OfferExtractOutput, OfferLLM, OfferSplitInput, OfferSplitLLM,
-                                 OfferSplitResult)
+from core.offer_check import _fold, verify_offer
+from core.schemas.offers import (
+    OfferExtractInput,
+    OfferExtractOutput,
+    OfferLLM,
+    OfferSplitInput,
+    OfferSplitLLM,
+    OfferSplitResult,
+)
 
 SPLIT_RETRIES = 2
 EXTRACT_RETRIES = 1
@@ -87,15 +94,21 @@ async def handle_offer_split(inp: OfferSplitInput, ctx: Context) -> OfferSplitRe
         errors = check_offer_split(split, inp.numbered_text)
         if not errors:
             return OfferSplitResult(split=split, attempts=attempt + 1)
-        user = (inp.numbered_text + "\n\nYour previous answer was rejected:\n- " + "\n- ".join(errors)
-                + "\nAnswer again, whole.")
+        user = (
+            inp.numbered_text
+            + "\n\nYour previous answer was rejected:\n- "
+            + "\n- ".join(errors)
+            + "\nAnswer again, whole."
+        )
     raise InvalidOutput("offer split rejected: " + "; ".join(errors[:3]))
 
 
 async def handle_offer_extract(inp: OfferExtractInput, ctx: Context) -> OfferExtractOutput:
     system = prompts.system_prompt("offer_extract", with_skills=False)
-    base = (f"Organisation: {inp.organization or 'not said'}\n\nContext lines (true of every offer):\n"
-            f"{inp.context_text or '(none)'}\n\nThis offer's lines:\n{inp.offer_text}")
+    base = (
+        f"Organisation: {inp.organization or 'not said'}\n\nContext lines (true of every offer):\n"
+        f"{inp.context_text or '(none)'}\n\nThis offer's lines:\n{inp.offer_text}"
+    )
     source = strip_line_numbers(inp.context_text + "\n" + inp.offer_text)
     user, best = base, None
     for attempt in range(EXTRACT_RETRIES + 1):
@@ -109,8 +122,12 @@ async def handle_offer_extract(inp: OfferExtractInput, ctx: Context) -> OfferExt
             best = (kept, dropped, attempt + 1)
         if not (lost >= 2 and lost * 2 > asked):
             break
-        user = (base + "\n\nIn your previous answer these quotes are not in the document:\n- "
-                + "\n- ".join(dropped[:10]) + "\nCopy each quote exactly from the lines above. Answer again, whole.")
+        user = (
+            base
+            + "\n\nIn your previous answer these quotes are not in the document:\n- "
+            + "\n- ".join(dropped[:10])
+            + "\nCopy each quote exactly from the lines above. Answer again, whole."
+        )
     kept, dropped, attempts = best
     return OfferExtractOutput(offer=kept, dropped=dropped, attempts=attempts)
 
@@ -118,7 +135,11 @@ async def handle_offer_extract(inp: OfferExtractInput, ctx: Context) -> OfferExt
 def offer_embed_text(offer: OfferLLM) -> str:
     """What an offer's vector is made of: the same kind of text as a candidate's (role, summary, skills), so the two
     compare well."""
-    parts = [offer.title, offer.role or "", offer.summary,
-             "Skills: " + ", ".join(r.skill for r in offer.requirements) if offer.requirements else "",
-             "Topics: " + ", ".join(offer.topics) if offer.topics else ""]
+    parts = [
+        offer.title,
+        offer.role or "",
+        offer.summary,
+        "Skills: " + ", ".join(r.skill for r in offer.requirements) if offer.requirements else "",
+        "Topics: " + ", ".join(offer.topics) if offer.topics else "",
+    ]
     return "\n".join(p for p in parts if p)

@@ -24,7 +24,9 @@ class ExtractTextInput(BaseModel):
     ocr_mode: Literal["auto", "always", "off"] = "auto"
     ocr_languages: list[str] = Field(default_factory=lambda: ["eng", "fra"])
     ocr_dpi: int = Field(300, ge=72, le=600)
-    reject_active_content: bool = Field(True, description="Refuse PDFs with JavaScript, launch actions, embedded files, RichMedia or XFA")
+    reject_active_content: bool = Field(
+        True, description="Refuse PDFs with JavaScript, launch actions, embedded files, RichMedia or XFA"
+    )
     split: bool = Field(True, description="Run the LLM split after extraction (false for one_shot jobs)")
 
 
@@ -33,10 +35,14 @@ PageMethod = Literal["native", "ocr", "native+ocr", "blank", "docx", "text"]
 
 class PageInfo(BaseModel):
     page_number: int
-    first_line: int | None = Field(None, description="First numbered line from this page; null if the page gave no text")
+    first_line: int | None = Field(
+        None, description="First numbered line from this page; null if the page gave no text"
+    )
     last_line: int | None = None
     extraction_method: PageMethod
-    ocr_confidence: float | None = Field(None, description="Mean Tesseract word confidence 0–100; not a calibrated accuracy")
+    ocr_confidence: float | None = Field(
+        None, description="Mean Tesseract word confidence 0–100; not a calibrated accuracy"
+    )
     needs_ocr: bool = False
     warnings: list[str] = Field(default_factory=list)
 

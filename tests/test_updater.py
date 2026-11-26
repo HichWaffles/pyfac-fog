@@ -1,5 +1,6 @@
 """Updates without Docker: the updater against a fake engine and fake worker control APIs, the orchestrator's release
 gate, and a laptop's drain ending with the next session."""
+
 from __future__ import annotations
 
 import asyncio
@@ -18,33 +19,58 @@ class FakeDocker:
     """One compose project in memory: containers, images, a registry tag that may have moved."""
 
     def __init__(self, *, new_image: str | None = "sha256:new", healthy: bool = True):
-        self.images = {"sha256:old": {"Id": "sha256:old", "Config": {"Env": ["FOG_BUILD=old", "PATH=/usr/bin"],
-                                                                     "Labels": {"org.opencontainers.image.revision": "old"},
-                                                                     "Entrypoint": ["python", "-m", "pyfac_fog.agent"]}}}
+        self.images = {
+            "sha256:old": {
+                "Id": "sha256:old",
+                "Config": {
+                    "Env": ["FOG_BUILD=old", "PATH=/usr/bin"],
+                    "Labels": {"org.opencontainers.image.revision": "old"},
+                    "Entrypoint": ["python", "-m", "pyfac_fog.agent"],
+                },
+            }
+        }
         self.tags = {REF: "sha256:old"}
-        self.registry = new_image                     # what `stable` points to upstream
+        self.registry = new_image  # what `stable` points to upstream
         self.healthy_new = healthy
         self.calls: list[str] = []
         self.containers = {"c-old": self._container("c-old", "pyfac-fog-worker-llm-1", "sha256:old")}
         self.created: dict | None = None
 
     def _container(self, cid, name, image, running=True):
-        return {"Id": cid, "Name": "/" + name, "Image": image,
-                "Config": {"Image": REF, "Env": ["FOG_BUILD=old", "PATH=/usr/bin", "NODE_NAME=hich-llm"],
-                           "Labels": {"com.docker.compose.project": PROJECT, "com.docker.compose.service": "worker-llm",
-                                      "com.docker.compose.image": image, "org.opencontainers.image.revision": "old"},
-                           "Entrypoint": ["python", "-m", "pyfac_fog.agent"]},
-                "HostConfig": {"Binds": None, "PortBindings": {"7801/tcp": [{"HostIp": "127.0.0.1", "HostPort": "7801"}]},
-                               "ReadonlyRootfs": True},
-                "NetworkSettings": {"Networks": {"pyfac-fog_default": {"Aliases": ["worker-llm", cid[:12]]}}},
-                "State": {"Running": running, "Restarting": False}, "RestartCount": 0}
+        return {
+            "Id": cid,
+            "Name": "/" + name,
+            "Image": image,
+            "Config": {
+                "Image": REF,
+                "Env": ["FOG_BUILD=old", "PATH=/usr/bin", "NODE_NAME=hich-llm"],
+                "Labels": {
+                    "com.docker.compose.project": PROJECT,
+                    "com.docker.compose.service": "worker-llm",
+                    "com.docker.compose.image": image,
+                    "org.opencontainers.image.revision": "old",
+                },
+                "Entrypoint": ["python", "-m", "pyfac_fog.agent"],
+            },
+            "HostConfig": {
+                "Binds": None,
+                "PortBindings": {"7801/tcp": [{"HostIp": "127.0.0.1", "HostPort": "7801"}]},
+                "ReadonlyRootfs": True,
+            },
+            "NetworkSettings": {"Networks": {"pyfac-fog_default": {"Aliases": ["worker-llm", cid[:12]]}}},
+            "State": {"Running": running, "Restarting": False},
+            "RestartCount": 0,
+        }
 
     # the Docker API surface the updater uses
     def get(self, path, **params):
         if path == "/containers/json":
             label = json.loads(params["filters"])["label"][0]
-            return [{"Id": c["Id"], "Labels": c["Config"]["Labels"]} for c in self.containers.values()
-                    if label == f"com.docker.compose.project={c['Config']['Labels']['com.docker.compose.project']}"]
+            return [
+                {"Id": c["Id"], "Labels": c["Config"]["Labels"]}
+                for c in self.containers.values()
+                if label == f"com.docker.compose.project={c['Config']['Labels']['com.docker.compose.project']}"
+            ]
         if path.startswith("/containers/"):
             return self.containers[path.split("/")[2]]
         if path.startswith("/images/"):
@@ -96,7 +122,7 @@ class Worker:
         self.log: list[str] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        assert request.headers["host"] == "127.0.0.1:7801"          # the control API takes only localhost names
+        assert request.headers["host"] == "127.0.0.1:7801"  # the control API takes only localhost names
         path = request.url.path
         self.log.append(f"{request.method} {path}")
         if path == "/pause":
@@ -104,17 +130,34 @@ class Worker:
         elif path == "/resume":
             self.paused_by = None
         elif path == "/status" and self.running:
-            self.running -= 1                                         # a task finishes between two looks
-            return httpx.Response(200, json={"paused": bool(self.paused_by), "paused_by": self.paused_by and "laptop",
-                                             "running": [{"type": "extract"}] * (self.running + 1)})
-        return httpx.Response(200, json={"paused": bool(self.paused_by), "paused_by": self.paused_by and "laptop", "running": []})
+            self.running -= 1  # a task finishes between two looks
+            return httpx.Response(
+                200,
+                json={
+                    "paused": bool(self.paused_by),
+                    "paused_by": self.paused_by and "laptop",
+                    "running": [{"type": "extract"}] * (self.running + 1),
+                },
+            )
+        return httpx.Response(
+            200, json={"paused": bool(self.paused_by), "paused_by": self.paused_by and "laptop", "running": []}
+        )
 
 
 def make(docker, worker=None, **kw) -> Updater:
     worker = worker or Worker()
     control = httpx.Client(transport=httpx.MockTransport(worker.handler))
-    return Updater(docker, PROJECT, ["worker-llm"], drain={"worker-llm": "http://worker-llm:7801"},
-                   stop_s={"worker-llm": 20}, control=control, sleep=lambda s: None, healthy_s=5, **kw)
+    return Updater(
+        docker,
+        PROJECT,
+        ["worker-llm"],
+        drain={"worker-llm": "http://worker-llm:7801"},
+        stop_s={"worker-llm": 20},
+        control=control,
+        sleep=lambda s: None,
+        healthy_s=5,
+        **kw,
+    )
 
 
 def test_split_ref():
@@ -145,10 +188,10 @@ def test_the_new_container_drops_what_came_from_the_old_image():
     d = FakeDocker()
     info = d.containers["c-old"]
     body = create_body(info, d.images["sha256:old"]["Config"], REF)
-    assert body["Env"] == ["NODE_NAME=hich-llm"]                    # FOG_BUILD=old came from the image: gone
+    assert body["Env"] == ["NODE_NAME=hich-llm"]  # FOG_BUILD=old came from the image: gone
     assert "org.opencontainers.image.revision" not in body["Labels"]
     assert body["Labels"]["com.docker.compose.service"] == "worker-llm"
-    assert "Entrypoint" not in body                                  # the image's own, so the new image's applies
+    assert "Entrypoint" not in body  # the image's own, so the new image's applies
     assert body["HostConfig"]["PortBindings"]["7801/tcp"][0]["HostIp"] == "127.0.0.1"
     assert body["NetworkingConfig"] == {"EndpointsConfig": {"pyfac-fog_default": {"Aliases": ["worker-llm"]}}}
 
@@ -167,7 +210,7 @@ def test_an_unhealthy_build_rolls_back():
     assert list(d.containers) == ["c-old"]
     old = d.containers["c-old"]
     assert old["Name"] == "/pyfac-fog-worker-llm-1" and old["State"]["Running"]
-    assert w.log[-1] == "POST /resume"                               # the worker takes work again on the old build
+    assert w.log[-1] == "POST /resume"  # the worker takes work again on the old build
 
 
 def test_a_pause_its_owner_set_stays(monkeypatch):
@@ -181,8 +224,15 @@ def test_a_pause_its_owner_set_stays(monkeypatch):
 def test_a_worker_that_does_not_answer_is_swapped_anyway(monkeypatch):
     d = FakeDocker()
     down = httpx.Client(transport=httpx.MockTransport(lambda r: (_ for _ in ()).throw(httpx.ConnectError("no"))))
-    u = Updater(d, PROJECT, ["worker-llm"], drain={"worker-llm": "http://worker-llm:7801"}, control=down,
-                sleep=lambda s: None, healthy_s=5)
+    u = Updater(
+        d,
+        PROJECT,
+        ["worker-llm"],
+        drain={"worker-llm": "http://worker-llm:7801"},
+        control=down,
+        sleep=lambda s: None,
+        healthy_s=5,
+    )
     monkeypatch.setattr(u, "healthy", lambda cid, steady_s=30: True)
     monkeypatch.setattr(u, "resume", lambda svc: pytest.fail("never paused, so never resumed"))
     assert u.check() == {"worker-llm": "updated"}
@@ -206,7 +256,7 @@ def test_healthy_waits_for_a_steady_run():
     u = make(d)
     d.containers["c-old"]["State"]["Health"] = {"Status": "starting"}
     assert u.healthy("c-old", steady_s=0) is True
-    d.containers["c-old"]["RestartCount"] = 1                       # a crash loop is not healthy
+    d.containers["c-old"]["RestartCount"] = 1  # a crash loop is not healthy
     assert u.healthy("c-old", steady_s=0) is False
 
 
@@ -215,7 +265,7 @@ def test_release_gate():
     from orchestrator import qos
 
     caps = {"task_types": ["extract"], "release": "a" * 40}
-    assert qos.release_compatible(caps, "") == (caps, None)                  # a local build checks nothing
+    assert qos.release_compatible(caps, "") == (caps, None)  # a local build checks nothing
     assert qos.release_compatible(caps, "a" * 40) == (caps, None)
     marked, why = qos.release_compatible(caps, "b" * 40)
     assert why and "aaaaaaa" in why and "bbbbbbb" in why and marked["outdated"] == why
@@ -234,13 +284,13 @@ async def test_drain_ends_when_the_orchestrator_is_back(tmp_path, monkeypatch):
     agent = make_agent(tmp_path)
     assert agent.capabilities()["release"] == "c" * 40 and agent.status()["release"] == "c" * 40
     agent.out = asyncio.Queue()
-    agent.paused = True                                  # what the orchestrator's drain leaves
+    agent.paused = True  # what the orchestrator's drain leaves
     task = asyncio.create_task(agent._heartbeats(3600))
     await asyncio.sleep(0.05)
     task.cancel()
     assert agent.paused is False
 
-    agent.pause()                                         # the owner's pause survives a new session
+    agent.pause()  # the owner's pause survives a new session
     task = asyncio.create_task(agent._heartbeats(3600))
     await asyncio.sleep(0.05)
     task.cancel()

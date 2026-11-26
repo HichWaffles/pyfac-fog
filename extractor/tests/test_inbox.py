@@ -1,5 +1,6 @@
 """Site integration against Azurite (Azure Storage emulator): queue inbox → job → signed status webhooks.
 Needs `docker run -p 10000:10000 -p 10001:10001 mcr.microsoft.com/azure-storage/azurite` and the dev Postgres."""
+
 from __future__ import annotations
 
 import asyncio
@@ -17,11 +18,12 @@ from fastapi import FastAPI, Request
 from orchestrator.runtime import App
 from orchestrator.settings import Settings
 from tests.test_fog_flow import free_port
-from tests.test_orchestrator_flow import FakeEmbedder, FakeLLM, TEST_DSN, cv_pdf, wait_done
-from tests.test_orchestrator_flow import app  # noqa: F401  (fresh test DB + ontology)
+from tests.test_orchestrator_flow import TEST_DSN, FakeEmbedder, FakeLLM, cv_pdf, wait_done
+
 
 def _azurite_up() -> bool:
     import socket
+
     try:
         with socket.create_connection(("127.0.0.1", 10001), timeout=1):
             return True
@@ -30,11 +32,15 @@ def _azurite_up() -> bool:
 
 
 # Without Azurite the Azure SDK retries for minutes: skip with a reason instead of hanging the suite.
-pytestmark = [pytest.mark.postgres,
-              pytest.mark.skipif(not _azurite_up(), reason="Azurite is not running on 127.0.0.1:10000/10001")]
-AZURITE = ("DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
-           "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
-           "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;QueueEndpoint=http://127.0.0.1:10001/devstoreaccount1;")
+pytestmark = [
+    pytest.mark.postgres,
+    pytest.mark.skipif(not _azurite_up(), reason="Azurite is not running on 127.0.0.1:10000/10001"),
+]
+AZURITE = (
+    "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;"
+    "AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;"
+    "BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;QueueEndpoint=http://127.0.0.1:10001/devstoreaccount1;"
+)
 SECRET = "site-webhook-secret"
 
 
@@ -62,14 +68,25 @@ async def site(app, tmp_path):
     server = uvicorn.Server(uvicorn.Config(hook, host="127.0.0.1", port=port, log_level="warning"))
     serve = asyncio.create_task(server.serve())
     queue = f"q{uuid.uuid4().hex[:10]}"
-    settings = Settings(mode="single", database_url=TEST_DSN, scan_mode="off", embed_model="fake-embed",
-                        sched_tick_ms=50, blob_backend="azure", azure_storage_connection_string=AZURITE,
-                        inbox_backend="azure_queue", inbox_queue=queue, inbox_poison_queue=queue + "-poison",
-                        inbox_poll_s=0.3, site_callback_url=f"http://127.0.0.1:{port}/api/resumes/callback",
-                        site_callback_secret=SECRET)
+    settings = Settings(
+        mode="single",
+        database_url=TEST_DSN,
+        scan_mode="off",
+        embed_model="fake-embed",
+        sched_tick_ms=50,
+        blob_backend="azure",
+        azure_storage_connection_string=AZURITE,
+        inbox_backend="azure_queue",
+        inbox_queue=queue,
+        inbox_poison_queue=queue + "-poison",
+        inbox_poll_s=0.3,
+        site_callback_url=f"http://127.0.0.1:{port}/api/resumes/callback",
+        site_callback_secret=SECRET,
+    )
     site_app = App(settings, app.pool, llm=FakeLLM(), embedder=FakeEmbedder())
     await site_app.start()
     from azure.storage.queue.aio import QueueClient
+
     q = QueueClient.from_connection_string(AZURITE, queue)
     for _ in range(50):
         try:
@@ -91,9 +108,18 @@ async def site_submit(app: App, q, user="user_123", job_id: uuid.UUID | None = N
     job_id = job_id or uuid.uuid4()
     if upload:
         await app.blobs.put(f"quarantine/{job_id}.pdf", data)
-    msg = {"v": 1, "type": "submit", "job_id": str(job_id), "source": "pyfac-site", "client_ref": user,
-           "blob_key": f"quarantine/{job_id}.pdf", "content_type": "application/pdf", "size_bytes": len(data),
-           "sha256": hashlib.sha256(data).hexdigest(), "priority": 5}
+    msg = {
+        "v": 1,
+        "type": "submit",
+        "job_id": str(job_id),
+        "source": "pyfac-site",
+        "client_ref": user,
+        "blob_key": f"quarantine/{job_id}.pdf",
+        "content_type": "application/pdf",
+        "size_bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "priority": 5,
+    }
     await q.send_message(base64.b64encode(json.dumps(msg).encode()).decode())
     return job_id
 
@@ -118,16 +144,26 @@ async def test_queue_submission_completes_with_signed_webhooks(site):
     assert all(r["ok"] for r in received), "every webhook verifies with the site's algorithm"
     assert received[0]["body"]["client_ref"] == "user_123"
     ready = next(r["body"] for r in received if r["body"]["status"] == "ready")
-    assert ready["prefill"]["first_name"] == "Jane" and ready["prefill"]["last_name"] == "Doe",         "the ready event carries what the site needs to prefill the profile card"
+    assert (
+        ready["prefill"]["first_name"] == "Jane" and ready["prefill"]["last_name"] == "Doe"
+    ), "the ready event carries what the site needs to prefill the profile card"
 
 
 async def test_duplicate_and_invalid_messages(site):
     app, q, _ = site
     job_id = await site_submit(app, q)
     await wait_for(lambda: _job_exists(app, job_id))
-    msg = {"v": 1, "type": "submit", "job_id": str(job_id), "client_ref": "user_123", "blob_key": f"quarantine/{job_id}.pdf",
-           "content_type": "application/pdf", "size_bytes": 10, "sha256": "x"}
-    await q.send_message(base64.b64encode(json.dumps(msg).encode()).decode())       # redelivery of the same job
+    msg = {
+        "v": 1,
+        "type": "submit",
+        "job_id": str(job_id),
+        "client_ref": "user_123",
+        "blob_key": f"quarantine/{job_id}.pdf",
+        "content_type": "application/pdf",
+        "size_bytes": 10,
+        "sha256": "x",
+    }
+    await q.send_message(base64.b64encode(json.dumps(msg).encode()).decode())  # redelivery of the same job
     await q.send_message("not json at all")
     await wait_for(lambda: _stat(app, "poison", 1))
     await wait_for(lambda: _stat(app, "duplicate", 1))
@@ -140,7 +176,9 @@ async def test_erase_removes_everything(site):
     job_id = await site_submit(app, q)
     await wait_for(lambda: _job_exists(app, job_id))
     await wait_done(app, job_id)
-    await q.send_message(base64.b64encode(json.dumps({"v": 1, "type": "erase", "job_id": str(job_id)}).encode()).decode())
+    await q.send_message(
+        base64.b64encode(json.dumps({"v": 1, "type": "erase", "job_id": str(job_id)}).encode()).decode()
+    )
     await wait_for(lambda: _gone(app, job_id))
     async with app.pool.acquire() as conn:
         assert await conn.fetchval("SELECT count(*) FROM profiles WHERE job_id=$1", job_id) == 0
@@ -168,7 +206,7 @@ async def test_a_valid_submission_that_keeps_failing_stays_queued(site):
     real, failures = app.inbox.handle, []
 
     async def flaky(m):
-        if len(failures) < app.settings.inbox_alert_dequeue + 2:     # more attempts than the old poison limit
+        if len(failures) < app.settings.inbox_alert_dequeue + 2:  # more attempts than the old poison limit
             failures.append(m.job_id)
             raise ConnectionError("database unavailable")
         await real(m)
@@ -184,7 +222,9 @@ async def test_an_erase_that_arrives_before_its_submit_drops_the_submission(site
     picked up later, must not create a job for the withdrawn CV."""
     app, q, received = site
     job_id = uuid.uuid4()
-    await q.send_message(base64.b64encode(json.dumps({"v": 1, "type": "erase", "job_id": str(job_id)}).encode()).decode())
+    await q.send_message(
+        base64.b64encode(json.dumps({"v": 1, "type": "erase", "job_id": str(job_id)}).encode()).decode()
+    )
     await wait_for(lambda: _stat(app, "erased", 1))
     await site_submit(app, q, job_id=job_id)
     await wait_for(lambda: _stat(app, "erased", 2))
@@ -217,9 +257,10 @@ async def test_held_messages_keep_the_queue_non_empty_until_the_job_settles(site
     app.settings.inbox_visibility_s = 3
     fast = app.llm.structured
 
-    async def slow(**kw):                     # a job that takes a few seconds, like a real one
+    async def slow(**kw):  # a job that takes a few seconds, like a real one
         await asyncio.sleep(0.5)
         return await fast(**kw)
+
     app.llm.structured = slow
     job_id = await site_submit(app, q)
     await wait_for(lambda: _held(app, job_id))

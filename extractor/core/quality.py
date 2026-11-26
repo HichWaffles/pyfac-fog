@@ -5,6 +5,7 @@ the LLM reviewer's job (the `review` task, core/prompts/review.md): LLM over cod
 understanding. What stays here can be decided by comparing strings: a summary that repeats its own instructions or
 copies its input, a value listed twice, a company that is not in the CV's experience lines, a skill from the skills
 list named in a job's own lines but not listed for it. `issues()` runs in bench.golden and bench.run."""
+
 from __future__ import annotations
 
 from core import prompts
@@ -12,10 +13,41 @@ from core.evidence import find_evidence, normalize_label, strip_line_numbers
 from core.handlers import copies_input, echoes_instructions
 from core.schemas.tasks import ACTIVITY_MATTERS
 
-_ENGLISH_LANGUAGES = {"arabic", "french", "english", "german", "spanish", "italian", "portuguese", "dutch", "turkish",
-                      "russian", "chinese", "japanese", "korean", "hindi", "urdu", "persian", "hebrew", "greek", "polish",
-                      "romanian", "swedish", "norwegian", "danish", "finnish", "czech", "hungarian", "ukrainian",
-                      "berber", "swahili", "malay", "indonesian", "vietnamese", "thai"}
+_ENGLISH_LANGUAGES = {
+    "arabic",
+    "french",
+    "english",
+    "german",
+    "spanish",
+    "italian",
+    "portuguese",
+    "dutch",
+    "turkish",
+    "russian",
+    "chinese",
+    "japanese",
+    "korean",
+    "hindi",
+    "urdu",
+    "persian",
+    "hebrew",
+    "greek",
+    "polish",
+    "romanian",
+    "swedish",
+    "norwegian",
+    "danish",
+    "finnish",
+    "czech",
+    "hungarian",
+    "ukrainian",
+    "berber",
+    "swahili",
+    "malay",
+    "indonesian",
+    "vietnamese",
+    "thai",
+}
 
 
 def _summary_brief(kind: str) -> str:
@@ -54,7 +86,9 @@ def issues(profile: dict, numbered_text: str | None = None) -> list[str]:
     for e in experiences:
         both = set(e.get("responsibilities") or []) & set(e.get("achievements") or [])
         if both:
-            found.append(f"experience at {e.get('company')!r}: {len(both)} bullet(s) in both responsibilities and achievements")
+            found.append(
+                f"experience at {e.get('company')!r}: {len(both)} bullet(s) in both responsibilities and achievements"
+            )
     keys = [(e.get("company"), e.get("title"), e.get("start_date")) for e in experiences]
     if len(keys) != len(set(keys)):
         found.append("the same experience appears twice")
@@ -79,11 +113,16 @@ def issues(profile: dict, numbered_text: str | None = None) -> list[str]:
         provenance = profile.get("provenance") or {}
 
         def text_of(prov: dict) -> str:
-            return "\n".join(l for x, y in (prov.get("ranges") or [prov["lines"]]) for l in lines[x - 1:y])
+            return "\n".join(l for x, y in (prov.get("ranges") or [prov["lines"]]) for l in lines[x - 1 : y])
 
         # A company not in any experience line: a value the literal check should have rejected.
-        exp_lines = {n for p in provenance.values() if p.get("matter") == "experience"
-                     for x, y in (p.get("ranges") or [p["lines"]]) for n in range(x, y + 1)}
+        exp_lines = {
+            n
+            for p in provenance.values()
+            if p.get("matter") == "experience"
+            for x, y in (p.get("ranges") or [p["lines"]])
+            for n in range(x, y + 1)
+        }
         exp_text = strip_line_numbers("\n".join(lines[n - 1] for n in sorted(exp_lines)))
         for e in experiences:
             if e.get("company") and not find_evidence(exp_text, e["company"]):
@@ -93,17 +132,24 @@ def issues(profile: dict, numbered_text: str | None = None) -> list[str]:
         listed: dict[str, set[str]] = {}
         for s in profile.get("skills") or []:
             for m in s.get("mentions") or []:
-                listed.setdefault((m.get("source_ref") or {}).get("segment_id"), set()).add(normalize_label(m["surface_form"]))
-        entries = {sid: p for sid, p in provenance.items()
-                   if p.get("matter") in ("experience", "projects", "education", *ACTIVITY_MATTERS)}
+                listed.setdefault((m.get("source_ref") or {}).get("segment_id"), set()).add(
+                    normalize_label(m["surface_form"])
+                )
+        entries = {
+            sid: p
+            for sid, p in provenance.items()
+            if p.get("matter") in ("experience", "projects", "education", *ACTIVITY_MATTERS)
+        }
         for s in profile.get("skills") or []:
             for m in s.get("mentions") or []:
                 if m.get("source_stage") != "extract.skills":
                     continue
                 key = normalize_label(m["surface_form"])
                 for sid, prov in entries.items():
-                    if key not in listed.get(sid, set()) and find_evidence(strip_line_numbers(text_of(prov)),
-                                                                         m["surface_form"]):
-                        found.append(f"skill {m['surface_form']!r} is named in {sid} ({prov['matter']}) but not listed for it")
+                    if key not in listed.get(sid, set()) and find_evidence(
+                        strip_line_numbers(text_of(prov)), m["surface_form"]
+                    ):
+                        found.append(
+                            f"skill {m['surface_form']!r} is named in {sid} ({prov['matter']}) but not listed for it"
+                        )
     return found
-

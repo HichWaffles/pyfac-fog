@@ -63,6 +63,7 @@ ones too), which is also what the per-hour limits count.
                                                  that student's latest reviewed resume
   GET  /internal/books/{id}/file                 a public book's original file
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -80,30 +81,43 @@ import unicodedata
 import uuid
 import zipfile
 from collections import OrderedDict
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Callable
 
 import asyncpg
 import numpy as np
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
-from pydantic import BaseModel, Field, model_validator
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field, model_validator
 
 from core.cleanup import ESTABLISHMENTS
-from retrieval import domains as domain_tree
 from retrieval import certificates as cert_catalogue
-from retrieval import explain, ranking, skills as skill_links
+from retrieval import domains as domain_tree
+from retrieval import explain, ranking
+from retrieval import skills as skill_links
 from retrieval.custom import MAX_TEXT, CustomJob, CustomResume, Refused, TextReader
-from retrieval.ranking import fold, phrase_in, search_words  # noqa: F401  (re-exported)
-from retrieval.intent import (MAX_QUERY, Certified, Said, SearchIntent, SearchReader, Spoken, certificates_asked,
-                              normalize_query, said_in, spoken)
+from retrieval.intent import (
+    MAX_QUERY,
+    Certified,
+    Said,
+    SearchIntent,
+    SearchReader,
+    Spoken,
+    certificates_asked,
+    normalize_query,
+    said_in,
+    spoken,
+)
+from retrieval.ranking import fold, phrase_in, search_words
 
 log = logging.getLogger("retrieval")
 
 EMAIL_RE = re.compile(r"^[^@\s]{1,200}@[^@\s]{1,100}$")
-EXTENSIONS = {"application/pdf": "pdf",
-              "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx"}
+EXTENSIONS = {
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+}
 PAGE_SIZE = 24
 
 # Per recruiter, per hour: (profiles opened, files read, downloads of the whole pool). A recruiter going through
@@ -139,8 +153,10 @@ async def connect(dsn: str) -> asyncpg.Pool:
     async def init(conn: asyncpg.Connection) -> None:
         await conn.set_type_codec("jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog")
         await register_vector(conn)
-    return await asyncpg.create_pool(dsn, min_size=1, max_size=5, init=init,
-                                     server_settings={"search_path": "resume_extractor,public"})
+
+    return await asyncpg.create_pool(
+        dsn, min_size=1, max_size=5, init=init, server_settings={"search_path": "resume_extractor,public"}
+    )
 
 
 @dataclass
@@ -164,6 +180,7 @@ class Sponsor:
 @dataclass
 class Student:
     """One student in a pool: their latest reviewed resume, and what they confirmed on the site."""
+
     job_id: uuid.UUID
     student_id: str
     completed_at: dt.datetime
@@ -218,17 +235,36 @@ class Student:
         site's names for the school's key, which carry the city: "École Nationale d'Ingénieurs de Sfax")."""
         loc = self.contact.get("location") or {}
         names = SCHOOL_NAMES.get(self.school or "", [])
-        return fold(" | ".join(x for x in (loc.get("city"), loc.get("state_or_region"), loc.get("country"), loc.get("raw"),
-                                           self.school_name, *names) if x))
+        return fold(
+            " | ".join(
+                x
+                for x in (
+                    loc.get("city"),
+                    loc.get("state_or_region"),
+                    loc.get("country"),
+                    loc.get("raw"),
+                    self.school_name,
+                    *names,
+                )
+                if x
+            )
+        )
 
-    def skills(self, n: int | None = None, first: Callable[[dict], bool] | None = None,
-               then: Callable[[dict], bool] | None = None) -> list[str]:
+    def skills(
+        self,
+        n: int | None = None,
+        first: Callable[[dict], bool] | None = None,
+        then: Callable[[dict], bool] | None = None,
+    ) -> list[str]:
         """Their skills' names, strongest first; with `first`, the skills it picks (those a search asked for) before
         the others, then those `then` picks (near them), so a card's few show them."""
-        ranked = sorted(self.profile.get("skills") or [],
-                        key=lambda s: (s.get("strength") or 0, s.get("evidence_count") or 0), reverse=True)
+        ranked = sorted(
+            self.profile.get("skills") or [],
+            key=lambda s: (s.get("strength") or 0, s.get("evidence_count") or 0),
+            reverse=True,
+        )
         if first is not None or then is not None:
-            ranked = sorted(ranked, key=lambda s: (not (first and first(s)), not (then and then(s))))   # stable
+            ranked = sorted(ranked, key=lambda s: (not (first and first(s)), not (then and then(s))))  # stable
         return [s["name"] for s in ranked if s.get("name")][:n]
 
     def card(self, asked: Callable[[dict], bool] | None = None, near: Callable[[dict], bool] | None = None) -> dict:
@@ -236,17 +272,29 @@ class Student:
         first and are named in `asked_skills` (the site sets them in the accent), with no word on why. `near`: a skill
         near one asked (computer vision when OCR is asked) comes next, plain."""
         meta = self.profile.get("metadata") or {}
-        location = (self.contact.get("location") or {})
+        location = self.contact.get("location") or {}
         return {
-            "job_id": str(self.job_id), "name": self.name, "email": self.email, "headline": meta.get("headline"),
+            "job_id": str(self.job_id),
+            "name": self.name,
+            "email": self.email,
+            "headline": meta.get("headline"),
             # Who they are and their strongest skills, in a few lines (the extractor's profile summary, ≤ 60 words).
             "summary": (self.profile.get("summaries") or {}).get("profile"),
-            "academic_status": self.status, "study_year": int(self.year) if self.year else None, "school": self.school,
-            "school_name": self.school_name, "city": location.get("city"), "skills": self.skills(8, asked, near),
-            **({"asked_skills": [k["name"] for k in self.profile.get("skills") or [] if k.get("name") and asked(k)]}
-               if asked else {}),
-            "languages": [{"language": lang.get("language"), "cefr": lang.get("cefr"), "proficiency": lang.get("proficiency")}
-                          for lang in self.profile.get("languages") or []],
+            "academic_status": self.status,
+            "study_year": int(self.year) if self.year else None,
+            "school": self.school,
+            "school_name": self.school_name,
+            "city": location.get("city"),
+            "skills": self.skills(8, asked, near),
+            **(
+                {"asked_skills": [k["name"] for k in self.profile.get("skills") or [] if k.get("name") and asked(k)]}
+                if asked
+                else {}
+            ),
+            "languages": [
+                {"language": lang.get("language"), "cefr": lang.get("cefr"), "proficiency": lang.get("proficiency")}
+                for lang in self.profile.get("languages") or []
+            ],
             "experiences": len(self.profile.get("experiences") or []),
             "projects": len(self.profile.get("projects") or []),
             "updated_at": self.completed_at.isoformat(),
@@ -254,35 +302,65 @@ class Student:
 
     def detail(self) -> dict:
         """The whole profile, minus what was never meant for an index: the pipeline's own bookkeeping."""
-        keep = ("metadata", "experiences", "education", "projects", "certifications", "languages", "activities",
-                "interests", "summaries")
+        keep = (
+            "metadata",
+            "experiences",
+            "education",
+            "projects",
+            "certifications",
+            "languages",
+            "activities",
+            "interests",
+            "summaries",
+        )
         profile = {k: self.profile.get(k) for k in keep}
-        profile["skills"] = [{k: s.get(k) for k in ("name", "kind", "explicit", "years_estimated", "last_used", "aliases")}
-                             for s in sorted(self.profile.get("skills") or [],
-                                             key=lambda s: (s.get("strength") or 0, s.get("evidence_count") or 0),
-                                             reverse=True)]
-        return {**self.card(), "site": {k: self.site.get(k) for k in ("github_url", "linkedin_url")},
-                "has_file": self.content_type in EXTENSIONS, "profile": profile}
+        profile["skills"] = [
+            {k: s.get(k) for k in ("name", "kind", "explicit", "years_estimated", "last_used", "aliases")}
+            for s in sorted(
+                self.profile.get("skills") or [],
+                key=lambda s: (s.get("strength") or 0, s.get("evidence_count") or 0),
+                reverse=True,
+            )
+        ]
+        return {
+            **self.card(),
+            "site": {k: self.site.get(k) for k in ("github_url", "linkedin_url")},
+            "has_file": self.content_type in EXTENSIONS,
+            "profile": profile,
+        }
 
     def search_fields(self) -> list[tuple[int, str]]:
         """(weight, folded text) of everything a recruiter may search by: who, what they know, where they studied
         and worked, what they did."""
         p, meta = self.profile, self.profile.get("metadata") or {}
         skills = p.get("skills") or []
-        out = [(6, fold(self.name)), (2, fold(self.email)), (4, fold(meta.get("headline"))),
-               (5, fold(" ".join(s.get("name", "") + " " + " ".join(s.get("aliases") or []) for s in skills))),
-               (3, fold(" ".join(f"{self.school or ''} {self.school_name or ''}".split())))]
+        out = [
+            (6, fold(self.name)),
+            (2, fold(self.email)),
+            (4, fold(meta.get("headline"))),
+            (5, fold(" ".join(s.get("name", "") + " " + " ".join(s.get("aliases") or []) for s in skills))),
+            (3, fold(" ".join(f"{self.school or ''} {self.school_name or ''}".split()))),
+        ]
         for e in p.get("experiences") or []:
             out.append((3, fold(f"{e.get('title') or ''} {e.get('company') or ''}")))
             out.append((2, fold(" ".join(e.get("technologies") or []))))
             out.append((1, fold(" ".join((e.get("responsibilities") or []) + (e.get("achievements") or [])))))
         for e in p.get("education") or []:
-            out.append((3, fold(f"{e.get('degree') or ''} {e.get('field_of_study') or ''} {e.get('institution') or ''}")))
+            out.append(
+                (3, fold(f"{e.get('degree') or ''} {e.get('field_of_study') or ''} {e.get('institution') or ''}"))
+            )
         for e in p.get("projects") or []:
             out.append((2, fold(f"{e.get('name') or ''} {' '.join(e.get('technologies') or [])}")))
             out.append((1, fold(e.get("description"))))
         for e in (p.get("certifications") or []) + (p.get("activities") or []):
-            out.append((2, fold(f"{e.get('name') or ''} {e.get('issuer') or e.get('organization') or ''} {e.get('role') or ''}")))
+            out.append(
+                (
+                    2,
+                    fold(
+                        f"{e.get('name') or ''} {e.get('issuer') or e.get('organization') or ''} {e.get('role') or ''}"
+                    ),
+                )
+            )
         out.append((2, fold(" ".join(lang.get("language") or "" for lang in p.get("languages") or []))))
         out.append((1, fold(" ".join(filter(None, [meta.get("summary"), *(p.get("summaries") or {}).values()])))))
         return [(w, t) for w, t in out if t.strip()]
@@ -316,6 +394,7 @@ def as_array(vec) -> np.ndarray:
 
 class MatchRequest(BaseModel):
     """What the data API forwards of a team's POST /v1/match."""
+
     query: str = Field(..., min_length=1, max_length=MAX_QUERY)
     limit: int = Field(20, ge=1, le=50)
     offset: int = Field(0, ge=0, le=5000)
@@ -332,6 +411,7 @@ def exactly_one(model: BaseModel, fields: tuple[str, ...]) -> BaseModel:
 
 class JobMatchRequest(BaseModel):
     """A team's own posting (the data API's POST /v1/match/job): as text, read like an offer, or as JSON."""
+
     text: str | None = Field(None, min_length=1, max_length=MAX_TEXT)
     job: CustomJob | None = None
     limit: int = Field(20, ge=1, le=50)
@@ -346,6 +426,7 @@ class JobMatchRequest(BaseModel):
 
 class ResumeRelevantRequest(BaseModel):
     """A team's own resume (the data API's POST /v1/relevant): as text, read by the model, or as JSON."""
+
     text: str | None = Field(None, min_length=1, max_length=MAX_TEXT)
     resume: CustomResume | None = None
     limit: int = Field(10, ge=1, le=50)
@@ -362,6 +443,7 @@ SIDES = ("text", "resume", "job", "job_id", "offer_id", "sponsor_id")
 class Side(BaseModel):
     """One of two things compared: a text (embedded as it is, not read), a resume or a posting as JSON, or a stored
     resume (job_id: the student's latest reviewed one), offer or sponsor."""
+
     text: str | None = Field(None, min_length=1, max_length=MAX_TEXT)
     resume: CustomResume | None = None
     job: CustomJob | None = None
@@ -382,11 +464,13 @@ class SimilarRequest(BaseModel):
 
 class Visibility(BaseModel):
     """Whether students see a PFE book (migration 0030)."""
+
     public: bool
 
 
 class OfferEdit(BaseModel):
     """A recruiter's corrections of what an offer asks for."""
+
     must: list[str] = Field(default_factory=list, max_length=8)
     nice: list[str] = Field(default_factory=list, max_length=8)
     topics: list[str] = Field(default_factory=list, max_length=6)
@@ -425,9 +509,19 @@ class _Sink(io.RawIOBase):
         return out
 
 
-def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret: str = "", admin_secret: str = "",
-               match_secret: str = "", admin_emails: frozenset[str] = frozenset(), orchestrator_url: str = "",
-               orchestrator_key: str = "") -> FastAPI:
+def create_app(
+    pool: asyncpg.Pool,
+    blobs,
+    embedder,
+    *,
+    llm=None,
+    recruit_secret: str = "",
+    admin_secret: str = "",
+    match_secret: str = "",
+    admin_emails: frozenset[str] = frozenset(),
+    orchestrator_url: str = "",
+    orchestrator_key: str = "",
+) -> FastAPI:
     """`blobs`: the extractor's blob store (orchestrator/blobs.py), read only. `embedder`: the extractor's embedding
     model (orchestrator/models.py make_embedder), for sponsors' descriptions. A secret left empty turns its routes
     off (404). `admin_emails`: admins who are always admins (the admin app's ADMIN_BOOTSTRAP_EMAILS). `llm`: the model
@@ -467,25 +561,53 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             given = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
             if not hmac.compare_digest(given.encode(), secret.encode()):
                 raise HTTPException(401, "unknown caller")
+
         return check
 
-    async def record(recruiter: str, sponsor_id: int | None, action: str, status: int, *,
-                     job_id: uuid.UUID | None = None, detail: dict | None = None) -> None:
+    async def record(
+        recruiter: str,
+        sponsor_id: int | None,
+        action: str,
+        status: int,
+        *,
+        job_id: uuid.UUID | None = None,
+        detail: dict | None = None,
+    ) -> None:
         try:
-            await pool.execute("""INSERT INTO recruit_events(recruiter, sponsor_id, action, job_id, status, detail)
-                                  VALUES($1,$2,$3,$4,$5,$6)""", recruiter[:320], sponsor_id, action, job_id, status,
-                               detail or {})
+            await pool.execute(
+                """INSERT INTO recruit_events(recruiter, sponsor_id, action, job_id, status, detail)
+                                  VALUES($1,$2,$3,$4,$5,$6)""",
+                recruiter[:320],
+                sponsor_id,
+                action,
+                job_id,
+                status,
+                detail or {},
+            )
         except Exception:
             log.exception("could not record %s by %s", action, recruiter)
 
     async def within_limit(recruiter: str, action: str) -> bool:
-        used = await pool.fetchval("""SELECT count(*) FROM recruit_events WHERE recruiter = $1 AND action = $2
-                                      AND status = 200 AND at > now() - interval '1 hour'""", recruiter, action)
+        used = await pool.fetchval(
+            """SELECT count(*) FROM recruit_events WHERE recruiter = $1 AND action = $2
+                                      AND status = 200 AND at > now() - interval '1 hour'""",
+            recruiter,
+            action,
+        )
         return used < LIMITS[action]
 
     async def load_sponsor(row) -> Sponsor:
-        return Sponsor(row["sponsor_id"], row["name"], row["tier"], row["description"], row["description_vec"],
-                       row["vec_model"], row["vec_sha256"], row["pool_percent"], tuple(row["skill_tags"] or ()))
+        return Sponsor(
+            row["sponsor_id"],
+            row["name"],
+            row["tier"],
+            row["description"],
+            row["description_vec"],
+            row["vec_model"],
+            row["vec_sha256"],
+            row["pool_percent"],
+            tuple(row["skill_tags"] or ()),
+        )
 
     SPONSOR_SQL = """SELECT s.sponsor_id, s.name, s.tier, s.description, s.description_vec, s.vec_model, s.vec_sha256,
                             s.skill_tags, t.pool_percent
@@ -506,8 +628,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         email = named(request)
         if await is_admin(email):
             return email, Sponsor(0, "PYFAC 12", "ADMIN", "", None, None, None, 100.0, admin=True)
-        row = await pool.fetchrow(f"{SPONSOR_SQL} JOIN recruiters r ON r.sponsor_id = s.sponsor_id WHERE r.email = $1",
-                                  email)
+        row = await pool.fetchrow(
+            f"{SPONSOR_SQL} JOIN recruiters r ON r.sponsor_id = s.sponsor_id WHERE r.email = $1", email
+        )
         if row is None:
             detail = {"path": request.url.path[:200]} | ({"reason": refused} if refused else {})
             await record(email, None, "denied", 403, detail=detail)
@@ -523,9 +646,11 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         if await is_admin(email):
             return None
         async with pool.acquire() as conn, conn.transaction():
-            row = await conn.fetchrow("""SELECT d.sponsor_id, d.workspace_only, s.seat_cap FROM recruit_domains d
+            row = await conn.fetchrow(
+                """SELECT d.sponsor_id, d.workspace_only, s.seat_cap FROM recruit_domains d
                                          JOIN recruit_sponsors s ON s.sponsor_id = d.sponsor_id WHERE d.domain = $1""",
-                                      domain)
+                domain,
+            )
             if row is None or await conn.fetchval("SELECT 1 FROM recruiters WHERE email = $1", email):
                 return None
             if row["workspace_only"] and hd != domain:
@@ -537,9 +662,14 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             seats = await conn.fetchval("SELECT count(*) FROM recruiters WHERE sponsor_id = $1", row["sponsor_id"])
             if row["seat_cap"] is not None and seats >= row["seat_cap"]:
                 return "the sponsor's seat cap is reached"
-            await conn.execute("""INSERT INTO recruiters(email, sponsor_id, added_by, via_domain) VALUES($1, $2, $3, $4)
+            await conn.execute(
+                """INSERT INTO recruiters(email, sponsor_id, added_by, via_domain) VALUES($1, $2, $3, $4)
                                   ON CONFLICT (email) DO NOTHING""",
-                               email, row["sponsor_id"], f"domain {domain}", domain)
+                email,
+                row["sponsor_id"],
+                f"domain {domain}",
+                domain,
+            )
         await record(email, row["sponsor_id"], "joined", 200, detail={"domain": domain, "workspace": hd == domain})
         return None
 
@@ -549,20 +679,29 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         than recruiters seeing nobody)."""
         if not sponsor.description.strip():
             return None, None
-        if sponsor.vec is not None and sponsor.vec_sha256 == sha256(sponsor.description) \
-                and sponsor.vec_model == embedder.model_id:
+        if (
+            sponsor.vec is not None
+            and sponsor.vec_sha256 == sha256(sponsor.description)
+            and sponsor.vec_model == embedder.model_id
+        ):
             return sponsor.vec, sponsor.vec_model
         try:
             [vector] = await embedder.embed([sponsor.description])
-        except Exception:
+        except Exception as exc:
             log.exception("could not embed the description of sponsor %s", sponsor.id)
             if sponsor.vec is not None:
                 return sponsor.vec, sponsor.vec_model
-            raise HTTPException(503, "the search is not available right now, try again in a minute")
+            raise HTTPException(503, "the search is not available right now, try again in a minute") from exc
         vec = np.array(vector, dtype=np.float32)
-        await pool.execute("""UPDATE recruit_sponsors SET description_vec = $2, vec_model = $3, vec_sha256 = $4
+        await pool.execute(
+            """UPDATE recruit_sponsors SET description_vec = $2, vec_model = $3, vec_sha256 = $4
                               WHERE sponsor_id = $1 AND description = $5""",
-                           sponsor.id, vec, embedder.model_id, sha256(sponsor.description), sponsor.description)
+            sponsor.id,
+            vec,
+            embedder.model_id,
+            sha256(sponsor.description),
+            sponsor.description,
+        )
         return vec, embedder.model_id
 
     warned = {"site": False}
@@ -577,13 +716,18 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
                 """SELECT u.id, u.email AS account_email, u.name AS account_name, p.first_name, p.last_name,
                           p.academic_status, p.establishment, p.establishment_other, p.github_url, p.linkedin_url
                    FROM pyfac.users u LEFT JOIN pyfac.attendee_profiles p ON p.user_id = u.id
-                   WHERE u.id = ANY($1::text[])""", student_ids)
+                   WHERE u.id = ANY($1::text[])""",
+                student_ids,
+            )
         except (asyncpg.UndefinedTableError, asyncpg.InsufficientPrivilegeError, asyncpg.InvalidSchemaNameError) as exc:
             # Recruiters then see what the CVs say, without the students' own corrections: said once, not per request.
             if not warned["site"]:
                 warned["site"] = True
-                log.warning("cannot read the site's student tables (%s): profiles show the CVs only until the "
-                            "orchestrator restarts and grants them again (STUDENT_RECRUIT_GRANTS)", type(exc).__name__)
+                log.warning(
+                    "cannot read the site's student tables (%s): profiles show the CVs only until the "
+                    "orchestrator restarts and grants them again (STUDENT_RECRUIT_GRANTS)",
+                    type(exc).__name__,
+                )
             return {}
         warned["site"] = False
         return {r["id"]: dict(r) for r in rows}
@@ -603,8 +747,16 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         return hierarchy_held["value"]
 
     ERASED_SQL = "SELECT count(*) || ':' || coalesce(max(erased_at)::text, '') FROM erased_jobs"
-    held: dict = {"fingerprint": None, "erased": None, "checked_at": 0.0, "rows": {}, "rankings": {}, "entries": {},
-                  "bm25": ranking.BM25({}), "credits": {}}
+    held: dict = {
+        "fingerprint": None,
+        "erased": None,
+        "checked_at": 0.0,
+        "rows": {},
+        "rankings": {},
+        "entries": {},
+        "bm25": ranking.BM25({}),
+        "credits": {},
+    }
 
     async def entry_vectors(rows: dict) -> dict:
         """Each candidate's entry vectors (migration 0014) of their candidate vector's model, as unit rows."""
@@ -619,14 +771,19 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             if row is not None and e["model"] == row["model"]:
                 grouped.setdefault(e["job_id"], []).append(as_array(e["vec"]))
         return {job: ranking.unit_rows(vs) for job, vs in grouped.items()}
+
     holding = asyncio.Lock()
 
     async def candidates(check: bool = False) -> dict:
         """The held candidates: loaded on first need; checked when `check`, when REFRESH_S has passed, or when a
         resume was erased since (always looked at); reloaded only if the resumes' fingerprint changed."""
         erased = await pool.fetchval(ERASED_SQL)
-        due = check or held["fingerprint"] is None or erased != held["erased"] \
+        due = (
+            check
+            or held["fingerprint"] is None
+            or erased != held["erased"]
             or time.monotonic() - held["checked_at"] >= REFRESH_S
+        )
         if not due:
             return held
         async with holding:
@@ -634,18 +791,34 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             if fingerprint != held["fingerprint"]:
                 rows = await pool.fetch("""SELECT job_id, student_id, completed_at, content_type, blob_key, profile,
                                                   model, vec FROM recruit_resumes""")
-                loaded = {r["job_id"]: {**dict(r), "profile": r["profile"] or {}, "vec": as_array(r["vec"])}
-                          for r in rows}
-                held.update(fingerprint=fingerprint, rankings={}, credits={}, rows=loaded,
-                            entries=await entry_vectors(loaded),
-                            bm25=ranking.BM25({j: ranking.profile_fields(r["profile"]) for j, r in loaded.items()}))
-                log.info("candidates loaded: %d, entry vectors for %d (fingerprint %s)", len(rows),
-                         len(held["entries"]), fingerprint[:12])
+                loaded = {
+                    r["job_id"]: {**dict(r), "profile": r["profile"] or {}, "vec": as_array(r["vec"])} for r in rows
+                }
+                held.update(
+                    fingerprint=fingerprint,
+                    rankings={},
+                    credits={},
+                    rows=loaded,
+                    entries=await entry_vectors(loaded),
+                    bm25=ranking.BM25({j: ranking.profile_fields(r["profile"]) for j, r in loaded.items()}),
+                )
+                log.info(
+                    "candidates loaded: %d, entry vectors for %d (fingerprint %s)",
+                    len(rows),
+                    len(held["entries"]),
+                    fingerprint[:12],
+                )
             held.update(erased=erased, checked_at=time.monotonic())
         return held
 
-    def rank(rows: dict, vec: np.ndarray, model: str, tags: list, weights: list[float] | None = None,
-             shown: list[dict] | None = None) -> list[tuple[float, float, float, uuid.UUID]]:
+    def rank(
+        rows: dict,
+        vec: np.ndarray,
+        model: str,
+        tags: list,
+        weights: list[float] | None = None,
+        shown: list[dict] | None = None,
+    ) -> list[tuple[float, float, float, uuid.UUID]]:
         """(closeness, cosine, cover, job id) of every candidate embedded by `model`, closest first. `shown`: per tag,
         each candidate's credit by meaning (a team's matching; never a pool's)."""
         mine = [r for r in rows.values() if r["model"] == model]
@@ -667,11 +840,22 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         Admins: every student with a reviewed resume, vector or not, newest first."""
         if sponsor.admin:
             rows = await everyone()
-            site = await site_profiles([r["student_id"] for r in rows])   # fresh: names and schools change
-            students = [Student(r["job_id"], r["student_id"], r["completed_at"], r["content_type"], r["blob_key"],
-                                r["profile"] or {}, site.get(r["student_id"], {}), 1.0) for r in rows]
+            site = await site_profiles([r["student_id"] for r in rows])  # fresh: names and schools change
+            students = [
+                Student(
+                    r["job_id"],
+                    r["student_id"],
+                    r["completed_at"],
+                    r["content_type"],
+                    r["blob_key"],
+                    r["profile"] or {},
+                    site.get(r["student_id"], {}),
+                    1.0,
+                )
+                for r in rows
+            ]
             return await certified(students), len(students)
-        if not sponsor.percent:                     # no share for the tier: nobody, and nothing to embed
+        if not sponsor.percent:  # no share for the tier: nobody, and nothing to embed
             return [], 0
         vec, model = await sponsor_vector(sponsor)
         if vec is None:
@@ -679,8 +863,13 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         held_now = await candidates()
         vec = as_array(vec)
         # The vector as used now, and the skill links its tags are matched through (an approval changes coverage).
-        key = (sponsor.id, hashlib.sha1(vec.tobytes()).hexdigest(), model, sponsor.tags,
-               await skill_links.version(pool) if sponsor.tags else None)
+        key = (
+            sponsor.id,
+            hashlib.sha1(vec.tobytes()).hexdigest(),
+            model,
+            sponsor.tags,
+            await skill_links.version(pool) if sponsor.tags else None,
+        )
         ranked = held_now["rankings"].get(key)
         if ranked is None:
             # With key skills, coverage can lift a student past a closer one: every candidate is ranked.
@@ -692,10 +881,25 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         size = min(total, math.ceil(total * sponsor.percent / 100 - 1e-9))
         chosen = ranked[:size]
         rows = {job: held_now["rows"][job] for *_, job in chosen if job in held_now["rows"]}
-        site = await site_profiles([r["student_id"] for r in rows.values()])   # fresh: names and schools change
-        return await certified([Student(r["job_id"], r["student_id"], r["completed_at"], r["content_type"], r["blob_key"],
-                                        r["profile"] or {}, site.get(r["student_id"], {}), close, cosine, cover)
-                                for close, cosine, cover, job in chosen if (r := rows.get(job)) is not None]), total
+        site = await site_profiles([r["student_id"] for r in rows.values()])  # fresh: names and schools change
+        return await certified(
+            [
+                Student(
+                    r["job_id"],
+                    r["student_id"],
+                    r["completed_at"],
+                    r["content_type"],
+                    r["blob_key"],
+                    r["profile"] or {},
+                    site.get(r["student_id"], {}),
+                    close,
+                    cosine,
+                    cover,
+                )
+                for close, cosine, cover, job in chosen
+                if (r := rows.get(job)) is not None
+            ]
+        ), total
 
     async def certified(students: list[Student]) -> list[Student]:
         """The students, each profile with the skills its certificates attest (`certified_skills`: matched like the
@@ -713,14 +917,15 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
     everyone_held: dict = {"key": None, "rows": []}
 
     async def everyone() -> list:
-        held_now = await candidates()                     # also notices erasures at once
+        held_now = await candidates()  # also notices erasures at once
         key = (await pool.fetchval(EVERYONE_FINGERPRINT_SQL), held_now["fingerprint"], held_now["erased"])
         if everyone_held["key"] != key:
             rows = await pool.fetch(
                 """SELECT * FROM (SELECT DISTINCT ON (student_id) job_id, student_id, completed_at, content_type, blob_key,
                           profile FROM data_api_resumes WHERE student_id IS NOT NULL
                           ORDER BY student_id, completed_at DESC) latest
-                   ORDER BY completed_at DESC, job_id""")
+                   ORDER BY completed_at DESC, job_id"""
+            )
             everyone_held.update(key=key, rows=[dict(r) for r in rows])
         return everyone_held["rows"]
 
@@ -734,7 +939,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             return None
         try:
             return await asyncio.wait_for(asyncio.shield(task), QUERY_VECTOR_WAIT_S)
-        except Exception:                                 # slow or failed: without the vector channels this time
+        except Exception:  # slow or failed: without the vector channels this time
             return None
 
     async def query_relevance(vec: np.ndarray | None, students: list[Student]) -> dict[uuid.UUID, float]:
@@ -761,12 +966,12 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         they only rank (nice-to-haves) and nobody is left out. The other words are left to the embedding. None when no
         phrase is a skill."""
         words = [w for w in re.split(r"[\s,;]+", q.strip()) if w][:12]
-        spans = [(i, n, " ".join(words[i:i + n])) for n in (3, 2, 1) for i in range(len(words) - n + 1)]
+        spans = [(i, n, " ".join(words[i : i + n])) for n in (3, 2, 1) for i in range(len(words) - n + 1)]
         known = {x.label: x for x in await linked(tuple(dict.fromkeys(text for *_, text in spans))) if x.concepts}
         taken: set[int] = set()
         skills: list[str] = []
         said: list[Said] = []
-        for i, n, text in spans:                          # longest phrases first, each word used once
+        for i, n, text in spans:  # longest phrases first, each word used once
             if text in known and not taken & set(range(i, i + n)):
                 taken |= set(range(i, i + n))
                 link = known[text]
@@ -777,7 +982,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         if not skills:
             return None
         rest = [w for i, w in enumerate(words) if i not in taken and len(fold(w)) > 2]
-        if len(rest) <= 1:                                # "ML", "react docker", "python developers"
+        if len(rest) <= 1:  # "ML", "react docker", "python developers"
             return SearchIntent(must_have=skills[:8], said=said[:20])
         return SearchIntent(nice_to_have=skills[:8], said=said[:20])
 
@@ -832,32 +1037,47 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
                     out[k] = out.get(k, 0.0) + c
         return out or None
 
-    async def search_by_intent(found: list[Student], intent: SearchIntent, q: str, vec: np.ndarray | None,
-                               recheck_as: str | None, members: list[Student] | None = None) -> tuple[list[Student], dict]:
+    async def search_by_intent(
+        found: list[Student],
+        intent: SearchIntent,
+        q: str,
+        vec: np.ndarray | None,
+        recheck_as: str | None,
+        members: list[Student] | None = None,
+    ) -> tuple[list[Student], dict]:
         """The students matching a search as the model read it (retrieval/ranking.py), in SEARCH_ORDER: the reading
         settled against the whole pool (`members`, else `found`: never the filtered students, so ticking a filter
         never asks the model again; a must-have nobody has is shown back to the model once, as `recheck_as`'s
         budget, then searched as a topic), selected among `found`, and ordered. Also returns what the search should say and log:
         the settled reading, relaxed, the must-haves dropped, near names, the skills asked, each student's credit by
         meaning for each (`shown`, by label), and each student's rank in each fused channel (for the log)."""
+
         async def link(labels: list[str]) -> list:
             return await linked(tuple(labels))
 
         async def recheck(labels: list[str]):
             return await reader.recheck(q, intent, labels, recheck_as)
 
-        intent, dropped = await ranking.settle(intent, members if members is not None else found, link, skill_links,
-                                               recheck if recheck_as else None)
+        intent, dropped = await ranking.settle(
+            intent, members if members is not None else found, link, skill_links, recheck if recheck_as else None
+        )
         must = await linked(tuple(intent.must_have))
         nice = await linked(tuple(intent.nice_to_have))
         shown = await by_meaning(found, [*must, *nice])
         rows, relaxed, notes = ranking.select(found, intent, must, nice, skill_links, shown)
         held_certs = await cert_catalogue.catalogue(pool)
-        info = {"intent": intent, "relaxed": relaxed, "dropped": dropped, "near_names": bool(notes.get("near_names")),
-                "with_all": sum(1 for row in rows if row[7] == len(must)) if must else None,
-                "must": must, "nice": nice, "channels": {},
-                "certificates": [(c, held_certs.asked(c.name)) for c in intent.certifications],
-                "shown": {w.label: credits for w, credits in zip([*must, *nice], shown)}}
+        info = {
+            "intent": intent,
+            "relaxed": relaxed,
+            "dropped": dropped,
+            "near_names": bool(notes.get("near_names")),
+            "with_all": sum(1 for row in rows if row[7] == len(must)) if must else None,
+            "must": must,
+            "nice": nice,
+            "channels": {},
+            "certificates": [(c, held_certs.asked(c.name)) for c in intent.certifications],
+            "shown": {w.label: credits for w, credits in zip([*must, *nice], shown)},
+        }
         dense = await query_relevance(vec, [row[5] for row in rows])
         if SEARCH_ORDER == "lexicographic":
             return ranking.lexicographic(rows, dense), info
@@ -868,12 +1088,21 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         entries = ranking.best_entry(held_now["entries"], vec, keys) if vec is not None else None
         roles = await role_closeness([row[5] for row in rows], intent.roles)
         languages = ranking.language_scores([row[5] for row in rows], intent.languages)
-        certificates = ranking.certificate_scores([row[5] for row in rows], info["certificates"],
-                                                  await cert_catalogue.catalogue(pool))
-        return ranking.fused(rows, skills_asked=bool(must or nice), bm25=bm25, dense=dense, entries=entries,
-                             roles=roles, languages=languages, certificates=certificates,
-                             languages_only=not (intent.skills or intent.topics or intent.names or intent.roles),
-                             explain=info["channels"]), info
+        certificates = ranking.certificate_scores(
+            [row[5] for row in rows], info["certificates"], await cert_catalogue.catalogue(pool)
+        )
+        return ranking.fused(
+            rows,
+            skills_asked=bool(must or nice),
+            bm25=bm25,
+            dense=dense,
+            entries=entries,
+            roles=roles,
+            languages=languages,
+            certificates=certificates,
+            languages_only=not (intent.skills or intent.topics or intent.names or intent.roles),
+            explain=info["channels"],
+        ), info
 
     async def by_words(found: list[Student], words: list[str], q: str, vec: np.ndarray | None) -> list[Student]:
         """A search without a reading (no model, over budget, or slow this time): every student stays (2026-10-26:
@@ -884,11 +1113,15 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         keys = [s.job_id for s in found]
         named = [s for s in found if set(words) <= set(search_words(s.name))]
         held_now = await candidates()
-        channels = [("words", ranking.MUST_WEIGHT, {s.job_id: float(s.found(words)) for s in found}),
-                    ("bm25", 1.0, held_now["bm25"].scores(ranking.query_terms(q, None), keys))]
+        channels = [
+            ("words", ranking.MUST_WEIGHT, {s.job_id: float(s.found(words)) for s in found}),
+            ("bm25", 1.0, held_now["bm25"].scores(ranking.query_terms(q, None), keys)),
+        ]
         if vec is not None:
-            channels += [("dense", 1.0, await query_relevance(vec, found)),
-                         ("entries", 1.0, ranking.best_entry(held_now["entries"], vec, keys))]
+            channels += [
+                ("dense", 1.0, await query_relevance(vec, found)),
+                ("entries", 1.0, ranking.best_entry(held_now["entries"], vec, keys)),
+            ]
         fused_score = ranking.weighted_rrf(channels, keys)
         first = {s.job_id for s in named}
         position = {k: i for i, k in enumerate(keys)}
@@ -910,30 +1143,63 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             if not sponsor.admin:
                 await pool.execute("UPDATE recruiters SET last_seen_at = now() WHERE email = $1", email)
             await record(email, sponsor.record_id, "signin", 200)
-        return {"email": email, "admin": sponsor.admin,
-                "sponsor": None if sponsor.admin else {"id": sponsor.id, "name": sponsor.name}}
+        return {
+            "email": email,
+            "admin": sponsor.admin,
+            "sponsor": None if sponsor.admin else {"id": sponsor.id, "name": sponsor.name},
+        }
 
-    def given_reading(must: list[str], nice: list[str], stress: list[str], topic: list[str], place: list[str],
-                      name: list[str], role: list[str], lang: list[str] = (), lang_nice: list[str] = (),
-                      cert: list[str] = (), cert_nice: list[str] = ()) -> SearchIntent:
+    def given_reading(
+        must: list[str],
+        nice: list[str],
+        stress: list[str],
+        topic: list[str],
+        place: list[str],
+        name: list[str],
+        role: list[str],
+        lang: list[str] = (),
+        lang_nice: list[str] = (),
+        cert: list[str] = (),
+        cert_nice: list[str] = (),
+    ) -> SearchIntent:
         """A reading the recruiter edited on the page (moved, removed or added skills, places, names, roles, languages,
         certificates), as the model's would be: no item twice, none longer than 60 characters, a skill never both
         required and optional, nor a language or certificate asked."""
+
         def clean(items: list[str], n: int, skip: set[str] = frozenset()) -> list[str]:
             return dedupe([x.strip()[:60] for x in items if x and x.strip()], skip)[:n]
-        languages = spoken([x for required, items in ((True, lang), (False, lang_nice)) for text in items[:4]
-                            if (x := Spoken.from_sent(text[:60], required)) is not None])
-        certifications = certificates_asked([Certified(name=text[:60], plus=not required)
-                                             for required, items in ((True, cert), (False, cert_nice))
-                                             for text in items[:4] if text and text.strip()])
+
+        languages = spoken(
+            [
+                x
+                for required, items in ((True, lang), (False, lang_nice))
+                for text in items[:4]
+                if (x := Spoken.from_sent(text[:60], required)) is not None
+            ]
+        )
+        certifications = certificates_asked(
+            [
+                Certified(name=text[:60], plus=not required)
+                for required, items in ((True, cert), (False, cert_nice))
+                for text in items[:4]
+                if text and text.strip()
+            ]
+        )
         speaks = {fold(x.language) for x in languages} | {fold(x.name) for x in certifications}
         must_have = clean(must, 8, speaks)
         nice_to_have = clean(nice, 8, {fold(x) for x in must_have} | speaks)
         asked = {fold(x) for x in [*must_have, *nice_to_have]}
-        return SearchIntent(must_have=must_have, nice_to_have=nice_to_have,
-                            stressed=[x for x in clean(stress, 4) if fold(x) in asked],
-                            topics=clean(topic, 6), locations=clean(place, 4), names=clean(name, 4),
-                            roles=clean(role, 3), languages=languages, certifications=certifications)
+        return SearchIntent(
+            must_have=must_have,
+            nice_to_have=nice_to_have,
+            stressed=[x for x in clean(stress, 4) if fold(x) in asked],
+            topics=clean(topic, 6),
+            locations=clean(place, 4),
+            names=clean(name, 4),
+            roles=clean(role, 3),
+            languages=languages,
+            certifications=certifications,
+        )
 
     def with_codes(intent: SearchIntent, students: list[Student]) -> SearchIntent:
         """Each language asked without its ISO code (one the recruiter typed) given the code the pool's CVs give that
@@ -945,37 +1211,70 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             for lang in s.profile.get("languages") or []:
                 if lang.get("code") and lang.get("language"):
                     codes.setdefault(fold(lang["language"]), set()).add(lang["code"])
-        return intent.model_copy(update={"languages": [
-            x if x.code or len(found := codes.get(fold(x.language), set())) != 1 else x.model_copy(update={"code": next(iter(found))})
-            for x in intent.languages]})
+        return intent.model_copy(
+            update={
+                "languages": [
+                    x
+                    if x.code or len(found := codes.get(fold(x.language), set())) != 1
+                    else x.model_copy(update={"code": next(iter(found))})
+                    for x in intent.languages
+                ]
+            }
+        )
 
     def reading_json(intent: SearchIntent, q: str, source: str, info: dict) -> dict:
         """The reading as the page shows it and sends it back (`q`: the search it belongs to). Statuses and schools are
         not in it: they are the sidebar's ticks."""
         exact = {c.name: a.exact for c, a in info.get("certificates") or []}
-        return {"q": q, "source": source, "must": intent.must_have, "nice": intent.nice_to_have,
-                "stressed": intent.stressed, "topics": intent.topics, "places": intent.locations, "names": intent.names,
-                "roles": intent.roles, "said": [x.model_dump() for x in intent.said],
-                "languages": [{"label": x.label, "sent": x.sent(), "required": x.required, **x.model_dump(exclude={"plus"})}
-                              for x in intent.languages],
-                # A certificate asked, and the certificate it names when the catalogue knows exactly one ("CCNA":
-                # Cisco Certified Network Associate).
-                "certifications": [{"name": x.name, "sent": x.sent(), "required": x.required,
-                                    "certificate": exact.get(x.name)} for x in intent.certifications],
-                "dropped": info.get("dropped") or [], "relaxed": bool(info.get("relaxed")),
-                "near_names": bool(info.get("near_names"))}
+        return {
+            "q": q,
+            "source": source,
+            "must": intent.must_have,
+            "nice": intent.nice_to_have,
+            "stressed": intent.stressed,
+            "topics": intent.topics,
+            "places": intent.locations,
+            "names": intent.names,
+            "roles": intent.roles,
+            "said": [x.model_dump() for x in intent.said],
+            "languages": [
+                {"label": x.label, "sent": x.sent(), "required": x.required, **x.model_dump(exclude={"plus"})}
+                for x in intent.languages
+            ],
+            # A certificate asked, and the certificate it names when the catalogue knows exactly one ("CCNA":
+            # Cisco Certified Network Associate).
+            "certifications": [
+                {"name": x.name, "sent": x.sent(), "required": x.required, "certificate": exact.get(x.name)}
+                for x in intent.certifications
+            ],
+            "dropped": info.get("dropped") or [],
+            "relaxed": bool(info.get("relaxed")),
+            "near_names": bool(info.get("near_names")),
+        }
 
     @app.get("/internal/recruit/students", dependencies=recruit)
-    async def students(request: Request, q: str = Query("", max_length=MAX_QUERY),
-                       status: list[str] = Query([]), school: list[str] = Query([]),
-                       year: list[str] = Query([]),
-                       skill: list[str] = Query([]), domain: list[str] = Query([]),
-                       rq: str | None = Query(None, max_length=MAX_QUERY),
-                       must: list[str] = Query([]), nice: list[str] = Query([]), stress: list[str] = Query([]),
-                       topic: list[str] = Query([]), place: list[str] = Query([]), name: list[str] = Query([]),
-                       role: list[str] = Query([]), lang: list[str] = Query([]), lang_nice: list[str] = Query([]),
-                       cert: list[str] = Query([]), cert_nice: list[str] = Query([]),
-                       page: int = Query(1, ge=1, le=1000)):
+    async def students(
+        request: Request,
+        q: str = Query("", max_length=MAX_QUERY),
+        status: list[str] = Query([]),
+        school: list[str] = Query([]),
+        year: list[str] = Query([]),
+        skill: list[str] = Query([]),
+        domain: list[str] = Query([]),
+        rq: str | None = Query(None, max_length=MAX_QUERY),
+        must: list[str] = Query([]),
+        nice: list[str] = Query([]),
+        stress: list[str] = Query([]),
+        topic: list[str] = Query([]),
+        place: list[str] = Query([]),
+        name: list[str] = Query([]),
+        role: list[str] = Query([]),
+        lang: list[str] = Query([]),
+        lang_nice: list[str] = Query([]),
+        cert: list[str] = Query([]),
+        cert_nice: list[str] = Query([]),
+        page: int = Query(1, ge=1, le=1000),
+    ):
         """The pool, searched and filtered. The search is read by the model (retrieval/intent.py), or, when the page
         sends a reading for the same words (`rq` = q, and must, nice, stress, topic, place, name, role, lang, lang_nice,
         cert, cert_nice),
@@ -992,11 +1291,13 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
 
         # The query's embedding starts now, beside its reading, so neither waits for the other.
         vector_task = asyncio.ensure_future(query_vector(q)) if q.strip() else None
-        if vector_task is not None:    # a failure after the search stopped waiting is collected, not left unretrieved
+        if vector_task is not None:  # a failure after the search stopped waiting is collected, not left unretrieved
             vector_task.add_done_callback(lambda t: t.cancelled() or t.exception())
         if rq is not None and normalize_query(rq) == normalize_query(q):
-            intent, source = given_reading(must, nice, stress, topic, place, name, role, lang, lang_nice, cert,
-                                           cert_nice), "edited"
+            intent, source = (
+                given_reading(must, nice, stress, topic, place, name, role, lang, lang_nice, cert, cert_nice),
+                "edited",
+            )
             # Where its words were read from: the reading kept for these words (no model call), else the ontology's.
             before = await reader.cached(q) or (await ontology_reading(q) if q.strip() else None)
             if before is not None:
@@ -1017,7 +1318,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             school = list(dict.fromkeys([*school, *intent.schools]))
             intent = with_codes(intent.model_copy(update={"statuses": [], "schools": []}), members)
         if intent is not None and intent.empty() and source != "edited":
-            intent = None                                 # nothing read: the words as typed
+            intent = None  # nothing read: the words as typed
         words = search_words(q) if intent is None else []
 
         wanted_skills = {fold(x) for x in skill if x}
@@ -1027,32 +1328,40 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
 
         year = [y for y in dict.fromkeys(year) if y.isdigit()][:8]
 
-        def kept(*, st=status, sc=school, yr=year, sk=wanted_skills, dm=wanted_domains, pl=places,
-                 nm=names) -> list[Student]:
+        def kept(
+            *, st=status, sc=school, yr=year, sk=wanted_skills, dm=wanted_domains, pl=places, nm=names
+        ) -> list[Student]:
             """The pool's students these filters keep: ticks, then the reading's places and names. Skills asked and
             words typed never filter (they order)."""
-            out = [s for s in members
-                   if (not st or s.status in st) and (not sc or s.school in sc) and (not yr or s.year in yr)
-                   and sk <= {fold(n) for n in s.skills()} and dm <= in_domains[s.job_id]]
+            out = [
+                s
+                for s in members
+                if (not st or s.status in st)
+                and (not sc or s.school in sc)
+                and (not yr or s.year in yr)
+                and sk <= {fold(n) for n in s.skills()}
+                and dm <= in_domains[s.job_id]
+            ]
             if pl or nm:
                 rows, _, _ = ranking.select(out, SearchIntent(locations=pl, names=nm), [], [], skill_links)
                 out = [row[5] for row in rows]
             return out
 
-        found = kept(pl=[], nm=[])                        # the reading's own filters apply in the search below
+        found = kept(pl=[], nm=[])  # the reading's own filters apply in the search below
         vec = await waited_vector(vector_task)
         info: dict = {}
         if intent is not None and not intent.empty():
-            found, info = await search_by_intent(found, intent, q, vec, email if source in ("model", "memory", "database")
-                                                 else None, members)
+            found, info = await search_by_intent(
+                found, intent, q, vec, email if source in ("model", "memory", "database") else None, members
+            )
             intent = info["intent"]
-        elif intent is not None:                          # every chip removed: the words' closeness only
+        elif intent is not None:  # every chip removed: the words' closeness only
             relevance = await query_relevance(vec, found)
             found = sorted(found, key=lambda s: -relevance.get(s.job_id, 0.0))
         elif words:
             found = await by_words(found, words, q, vec)
         start = (page - 1) * PAGE_SIZE
-        shown = found[start:start + PAGE_SIZE]
+        shown = found[start : start + PAGE_SIZE]
         must_l, nice_l = info.get("must", []), info.get("nice", [])
         # A must-have nobody lists is said once above the list, not missed on every card.
         gone = {fold(x) for x in info.get("dropped") or []}
@@ -1060,9 +1369,12 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
 
         # Facets: each counted over what every other filter keeps.
         facets = {"status": {}, "school": {}, "year": {}, "skill": {}}
-        for key, among, ticks in (("status", kept(st=[]), status), ("school", kept(sc=[]), school),
-                                  ("year", kept(yr=[]), year)):
-            facets[key] = dict.fromkeys(ticks, 0)         # a tick stays in view (to be unticked), even at 0
+        for key, among, ticks in (
+            ("status", kept(st=[]), status),
+            ("school", kept(sc=[]), school),
+            ("year", kept(yr=[]), year),
+        ):
+            facets[key] = dict.fromkeys(ticks, 0)  # a tick stays in view (to be unticked), even at 0
             for s in among:
                 value = getattr(s, key)
                 if value:
@@ -1082,20 +1394,28 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             if not count and not kids and node["id"] not in wanted_domains:
                 return None
             return {**node, "count": count, **({"children": kids} if "children" in node else {})}
+
         domains = [n for n in map(recount, domain_tree.tree(h, list(in_domains.values()))) if n is not None]
 
         # Who has each skill asked, among the students found: counted on its chip, and the must-haves' overlap is how
         # many have them all.
-        having = {w.label: {s.job_id for s in found if ranking.has_skill(s, w, skill_links)} for w in [*must_l, *card_nice]}
+        having = {
+            w.label: {s.job_id for s in found if ranking.has_skill(s, w, skill_links)} for w in [*must_l, *card_nice]
+        }
         speaks = intent.languages if intent else []
         # Each language asked: who speaks it at the level asked (or over), on its chip too.
-        having.update({x.label: {s.job_id for s in found if ranking.language_match(s.profile, x)["state"] == "has"}
-                       for x in speaks})
+        having.update(
+            {
+                x.label: {s.job_id for s in found if ranking.language_match(s.profile, x)["state"] == "has"}
+                for x in speaks
+            }
+        )
         # Each certificate asked: who holds it (one it names, not one near it), on its chip too.
         held_certs = await cert_catalogue.catalogue(pool)
         holds = info.get("certificates") or []
-        having.update({c.name: {s.job_id for s in found if held_certs.match(s.profile, a)["state"] == "has"}
-                       for c, a in holds})
+        having.update(
+            {c.name: {s.job_id for s in found if held_certs.match(s.profile, a)["state"] == "has"} for c, a in holds}
+        )
         with_all = len(set.intersection(*(having[w.label] for w in must_l))) if must_l else None
 
         # Relaxed (nobody has every must-have): how many would have all the others, each one made a plus instead.
@@ -1111,52 +1431,103 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         # Nobody: what one filter fewer would find.
         without = []
         if not found and members:
-            options = [("status", None, lambda: kept(st=[])) if status else None,
-                       ("school", None, lambda: kept(sc=[])) if school else None,
-                       ("year", None, lambda: kept(yr=[])) if year else None,
-                       *[("skill", x, lambda x=x: kept(sk=wanted_skills - {fold(x)})) for x in skill if x],
-                       *[("domain", d, lambda d=d: kept(dm=wanted_domains - {d})) for d in wanted_domains],
-                       *[("place", p, lambda p=p: kept(pl=[x for x in places if x != p])) for p in places],
-                       *[("name", n, lambda n=n: kept(nm=[x for x in names if x != n])) for n in names]]
+            options = [
+                ("status", None, lambda: kept(st=[])) if status else None,
+                ("school", None, lambda: kept(sc=[])) if school else None,
+                ("year", None, lambda: kept(yr=[])) if year else None,
+                *[("skill", x, lambda x=x: kept(sk=wanted_skills - {fold(x)})) for x in skill if x],
+                *[("domain", d, lambda d=d: kept(dm=wanted_domains - {d})) for d in wanted_domains],
+                *[("place", p, lambda p=p: kept(pl=[x for x in places if x != p])) for p in places],
+                *[("name", n, lambda n=n: kept(nm=[x for x in names if x != n])) for n in names],
+            ]
             for kind, value, count in filter(None, options):
                 n = len(count())
                 if n:
-                    without.append({"kind": kind, "value": value, "count": n,
-                                    **({"label": h.label(value)} if kind == "domain" else {})})
+                    without.append(
+                        {
+                            "kind": kind,
+                            "value": value,
+                            "count": n,
+                            **({"label": h.label(value)} if kind == "domain" else {}),
+                        }
+                    )
             without = sorted(without, key=lambda x: -x["count"])[:4]
 
         channels = info.get("channels") or {}
-        await record(email, sponsor.record_id, "list", 200, detail={
-            "q": q[:MAX_QUERY], "status": status[:10], "school": school[:10], "year": year, "skill": skill[:10],
-            "domain": domain[:10], "page": page,
-            "count": len(found), "read": source, **({"intent": intent.model_dump()} if intent else {}),
-            **({"dropped": info["dropped"]} if info.get("dropped") else {}),
-            **{k: info[k] for k in ("with_all", "relaxed", "near_names") if info.get(k)},
-            # Each shown student's rank in each channel, in order: what a learning-to-rank model would learn from.
-            **({"channels": [channels.get(s.job_id, {}) for s in shown]} if channels else {})})
+        await record(
+            email,
+            sponsor.record_id,
+            "list",
+            200,
+            detail={
+                "q": q[:MAX_QUERY],
+                "status": status[:10],
+                "school": school[:10],
+                "year": year,
+                "skill": skill[:10],
+                "domain": domain[:10],
+                "page": page,
+                "count": len(found),
+                "read": source,
+                **({"intent": intent.model_dump()} if intent else {}),
+                **({"dropped": info["dropped"]} if info.get("dropped") else {}),
+                **{k: info[k] for k in ("with_all", "relaxed", "near_names") if info.get(k)},
+                # Each shown student's rank in each channel, in order: what a learning-to-rank model would learn from.
+                **({"channels": [channels.get(s.job_id, {}) for s in shown]} if channels else {}),
+            },
+        )
 
         # Recruiters see how their search was read and what each student has of it, or misses (the user's rule,
         # 2026-10-26, replacing "the order, never why"); never a score, nor anything about the pool's making.
         wanted = [*must_l, *nice_l]
         asked, near = asked_by(wanted), near_by(wanted)
         shown_by = info.get("shown") or {}
-        return {"students": [{**s.card(asked, near), **({"match": explain.matches(
-                                  s.profile, must_l, card_nice, {k: v.get(s.job_id, 0.0) for k, v in shown_by.items()},
-                                  speaks, [{**held_certs.match(s.profile, a), "level": "must" if c.required else "nice"}
-                                           for c, a in holds])}
-                                                           if must_l or card_nice or speaks or holds else {})}
-                             for s in shown],
-                "count": len(found), "pool": len(members), "page": page, "page_size": PAGE_SIZE, "read": source,
-                "reading": reading_json(intent, q, source, info) if intent is not None else None,
-                "filters": {"status": status, "school": school, "year": year},
-                "if_plus": if_plus, "without": without,
-                "having": {label: len(ids) for label, ids in having.items()}, "with_all": with_all,
-                "highlight": [*intent.must_have, *intent.nice_to_have] if intent else [],
-                "facets": {"status": facets["status"], "school": facets["school"], "year": facets["year"],
-                           "skill": dict(top_skills),
-                           "domain": domains,
-                           # names of ticked domains the tree may not show any more (the pool moved)
-                           "domain_labels": {d: h.label(d) for d in wanted_domains}}}
+        return {
+            "students": [
+                {
+                    **s.card(asked, near),
+                    **(
+                        {
+                            "match": explain.matches(
+                                s.profile,
+                                must_l,
+                                card_nice,
+                                {k: v.get(s.job_id, 0.0) for k, v in shown_by.items()},
+                                speaks,
+                                [
+                                    {**held_certs.match(s.profile, a), "level": "must" if c.required else "nice"}
+                                    for c, a in holds
+                                ],
+                            )
+                        }
+                        if must_l or card_nice or speaks or holds
+                        else {}
+                    ),
+                }
+                for s in shown
+            ],
+            "count": len(found),
+            "pool": len(members),
+            "page": page,
+            "page_size": PAGE_SIZE,
+            "read": source,
+            "reading": reading_json(intent, q, source, info) if intent is not None else None,
+            "filters": {"status": status, "school": school, "year": year},
+            "if_plus": if_plus,
+            "without": without,
+            "having": {label: len(ids) for label, ids in having.items()},
+            "with_all": with_all,
+            "highlight": [*intent.must_have, *intent.nice_to_have] if intent else [],
+            "facets": {
+                "status": facets["status"],
+                "school": facets["school"],
+                "year": facets["year"],
+                "skill": dict(top_skills),
+                "domain": domains,
+                # names of ticked domains the tree may not show any more (the pool moved)
+                "domain_labels": {d: h.label(d) for d in wanted_domains},
+            },
+        }
 
     @app.get("/internal/recruit/skills", dependencies=recruit)
     async def skill_suggestions(request: Request, prefix: str = Query("", max_length=60)):
@@ -1167,7 +1538,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         if len(typed) < 1:
             return {"skills": []}
         members, _ = await pool_of(sponsor)
-        counts: dict[str, list] = {}                      # folded name → [name as written, students, starts]
+        counts: dict[str, list] = {}  # folded name → [name as written, students, starts]
         for s in members:
             for k in s.profile.get("skills") or []:
                 name = unversioned((k.get("name") or "").strip())
@@ -1183,12 +1554,20 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
 
     async def asked_skills(must: list[str], nice: list[str]) -> tuple[list, list]:
         must_l = await linked(tuple(dedupe([x.strip()[:60] for x in must if x.strip()])[:8]))
-        nice_l = await linked(tuple(dedupe([x.strip()[:60] for x in nice if x.strip()], {fold(w.label) for w in must_l})[:8]))
+        nice_l = await linked(
+            tuple(dedupe([x.strip()[:60] for x in nice if x.strip()], {fold(w.label) for w in must_l})[:8])
+        )
         return must_l, nice_l
 
     @app.get("/internal/recruit/students/{job_id}", dependencies=recruit)
-    async def student(request: Request, job_id: uuid.UUID, must: list[str] = Query([]), nice: list[str] = Query([]),
-                      cert: list[str] = Query([]), cert_nice: list[str] = Query([])):
+    async def student(
+        request: Request,
+        job_id: uuid.UUID,
+        must: list[str] = Query([]),
+        nice: list[str] = Query([]),
+        cert: list[str] = Query([]),
+        cert_nice: list[str] = Query([]),
+    ):
         """One student's profile, each certificate with the catalogue's name and kind for it when it knows it; with
         the skills and certificates of the search it was opened from (must, nice, cert, cert_nice), what they have of
         them and where their CV shows it."""
@@ -1199,26 +1578,48 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         found = await in_pool(sponsor, job_id)
         await record(email, sponsor.record_id, "profile", 200 if found else 404, job_id=job_id)
         if found is None:
-            raise HTTPException(404, "no such student")      # out of the pool and unknown look the same
+            raise HTTPException(404, "no such student")  # out of the pool and unknown look the same
         body = found.detail()
         held_certs = await cert_catalogue.catalogue(pool)
         body["profile"]["certifications"] = [
-            {**c, **({"known": {"name": k.name, "short": k.short, "issuer": k.issuer, "kind": k.kind}}
-                     if (k := held_certs.of(c)) is not None else {})}
-            for c in body["profile"].get("certifications") or []]
-        holds = certificates_asked([Certified(name=x[:60], plus=not required)
-                                    for required, items in ((True, cert), (False, cert_nice))
-                                    for x in items[:4] if x and x.strip()])
+            {
+                **c,
+                **(
+                    {"known": {"name": k.name, "short": k.short, "issuer": k.issuer, "kind": k.kind}}
+                    if (k := held_certs.of(c)) is not None
+                    else {}
+                ),
+            }
+            for c in body["profile"].get("certifications") or []
+        ]
+        holds = certificates_asked(
+            [
+                Certified(name=x[:60], plus=not required)
+                for required, items in ((True, cert), (False, cert_nice))
+                for x in items[:4]
+                if x and x.strip()
+            ]
+        )
         if must or nice or holds:
             must_l, nice_l = await asked_skills(must, nice)
-            members, _ = await pool_of(sponsor)          # credit by meaning is read against the pool, as in the list
+            members, _ = await pool_of(sponsor)  # credit by meaning is read against the pool, as in the list
             shown = await by_meaning(members, [*must_l, *nice_l])
-            body["match"] = explain.matches(found.profile, must_l, nice_l,
-                                            {w.label: c.get(job_id, 0.0) for w, c in zip([*must_l, *nice_l], shown)},
-                                            certificates=[{**held_certs.match(found.profile, held_certs.asked(c.name)),
-                                                           "level": "must" if c.required else "nice"} for c in holds])
-        return Response(json.dumps(body, ensure_ascii=False), media_type="application/json",
-                        headers={"Cache-Control": "no-store"})
+            body["match"] = explain.matches(
+                found.profile,
+                must_l,
+                nice_l,
+                {w.label: c.get(job_id, 0.0) for w, c in zip([*must_l, *nice_l], shown)},
+                certificates=[
+                    {
+                        **held_certs.match(found.profile, held_certs.asked(c.name)),
+                        "level": "must" if c.required else "nice",
+                    }
+                    for c in holds
+                ],
+            )
+        return Response(
+            json.dumps(body, ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/internal/recruit/students/{job_id}/file", dependencies=recruit)
     async def student_file(request: Request, job_id: uuid.UUID):
@@ -1238,9 +1639,15 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             raise HTTPException(410, "the file is no longer kept") from exc
         await record(email, sponsor.record_id, "file", 200, job_id=job_id)
         filename = f"{safe_filename(found.name)}.{EXTENSIONS[found.content_type]}"
-        return Response(data, media_type=found.content_type, headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{_quote(filename)}",
-            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+        return Response(
+            data,
+            media_type=found.content_type,
+            headers={
+                "Content-Disposition": f"attachment; filename*=UTF-8''{_quote(filename)}",
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.get("/internal/recruit/download", dependencies=recruit)
     async def download_all(request: Request):
@@ -1249,7 +1656,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         email, sponsor = await recruiter(request)
         if not await within_limit(email, "download_all"):
             await record(email, sponsor.record_id, "download_all", 429)
-            raise HTTPException(429, "the pool was downloaded too often in the last hour", headers={"Retry-After": "3600"})
+            raise HTTPException(
+                429, "the pool was downloaded too often in the last hour", headers={"Retry-After": "3600"}
+            )
         members, _ = await pool_of(sponsor)
         if not members:
             await record(email, sponsor.record_id, "download_all", 404)
@@ -1260,7 +1669,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             sink = _Sink()
             used: set[str] = set()
             rows = []
-            with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED) as z:     # PDFs and DOCX are compressed
+            with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED) as z:  # PDFs and DOCX are compressed
                 for s in sorted(members, key=lambda s: (fold(s.last_name), fold(s.name))):
                     filename = ""
                     if s.content_type in EXTENSIONS:
@@ -1279,23 +1688,54 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
                             z.writestr(f"CVs/{filename}", data)
                             yield sink.drain()
                     card = s.card()
-                    rows.append([card["name"], card["email"] or "", card["academic_status"] or "",
-                                 card["study_year"] or "", card["school_name"] or card["school"] or "", card["headline"] or "",
-                                 ", ".join(s.skills(12)), s.site.get("linkedin_url") or "",
-                                 s.site.get("github_url") or "", f"CVs/{filename}" if filename else ""])
+                    rows.append(
+                        [
+                            card["name"],
+                            card["email"] or "",
+                            card["academic_status"] or "",
+                            card["study_year"] or "",
+                            card["school_name"] or card["school"] or "",
+                            card["headline"] or "",
+                            ", ".join(s.skills(12)),
+                            s.site.get("linkedin_url") or "",
+                            s.site.get("github_url") or "",
+                            f"CVs/{filename}" if filename else "",
+                        ]
+                    )
                 table = io.StringIO()
                 writer = csv.writer(table)
-                writer.writerow(["name", "email", "academic_status", "study_year", "school", "headline", "skills", "linkedin",
-                                 "github", "cv"])
+                writer.writerow(
+                    [
+                        "name",
+                        "email",
+                        "academic_status",
+                        "study_year",
+                        "school",
+                        "headline",
+                        "skills",
+                        "linkedin",
+                        "github",
+                        "cv",
+                    ]
+                )
                 writer.writerows(rows)
-                z.writestr(zipfile.ZipInfo("students.csv", date_time=dt.datetime.now().timetuple()[:6]),
-                           "﻿" + table.getvalue(), compress_type=zipfile.ZIP_DEFLATED)   # BOM: Excel reads UTF-8
+                z.writestr(
+                    zipfile.ZipInfo("students.csv", date_time=dt.datetime.now().timetuple()[:6]),
+                    "﻿" + table.getvalue(),
+                    compress_type=zipfile.ZIP_DEFLATED,
+                )  # BOM: Excel reads UTF-8
             yield sink.drain()
 
         day = dt.date.today().isoformat()
         filename = f"PYFAC 12 - {'all students' if sponsor.admin else safe_filename(sponsor.name)} - {day}.zip"
-        return StreamingResponse(stream(), media_type="application/zip", headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{_quote(filename)}", "Cache-Control": "no-store"})
+        return StreamingResponse(
+            stream(),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f"attachment; filename*=UTF-8''{_quote(filename)}",
+                "Cache-Control": "no-store",
+            },
+        )
 
     # ── the data API's matching for other teams ──
 
@@ -1336,9 +1776,13 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             if intent and intent.schools and s.school not in intent.schools:
                 return False
             return not places or any(phrase_in(x, s.places()) for x in places)
+
         ranked, met, credits = await ranked_students(vec, must, nice, keep)
-        return {"understood": intent.model_dump() if intent else None, "read": source,
-                **matched(ranked, must, nice, met, credits, body.offset, body.limit, body.profiles)}
+        return {
+            "understood": intent.model_dump() if intent else None,
+            "read": source,
+            **matched(ranked, must, nice, met, credits, body.offset, body.limit, body.profiles),
+        }
 
     async def meaning_credits(labels: list[str]) -> list[dict]:
         """Per skill, every student's credit for it by meaning (ranking.shown_credit, by job id), read against every
@@ -1348,7 +1792,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         kept = held_now["credits"]
         missing = [x for x in dict.fromkeys(labels) if x not in kept]
         entries = held_now["entries"]
-        if missing and entries:                          # no entry vectors yet: nothing to read a skill against
+        if missing and entries:  # no entry vectors yet: nothing to read a skill against
             keys = [j for j, r in held_now["rows"].items() if r["model"] == embedder.model_id]
             for label, v in zip(missing, await instructed_vectors(missing, ranking.SKILL_INSTRUCTION)):
                 if v is not None:
@@ -1357,8 +1801,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
                 kept.pop(next(iter(kept)))
         return [kept.get(x, {}) for x in labels]
 
-    async def ranked_students(vec: np.ndarray, must: list, nice: list,
-                              keep: Callable[[Student], bool] = lambda s: True) -> tuple[list[Student], dict, list]:
+    async def ranked_students(
+        vec: np.ndarray, must: list, nice: list, keep: Callable[[Student], bool] = lambda s: True
+    ) -> tuple[list[Student], dict, list]:
         """Every student with a reviewed resume embedded by the current model that `keep` keeps, by 0.7 × cosine +
         0.3 × the share of the skills asked for they have (must-haves 1, nice-to-haves ½; a skill not listed counts
         its credit by meaning). Must-haves are requirements: students listing all of them first, then fewer, whatever
@@ -1373,34 +1818,54 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         ranked = []
         for close, cos, cover, job in rank(rows, vec, embedder.model_id, wanted, weights, credits):
             row = rows[job]
-            s = Student(row["job_id"], row["student_id"], row["completed_at"], row["content_type"], row["blob_key"],
-                        row["profile"], site.get(row["student_id"], {}), close, cos, cover)
+            s = Student(
+                row["job_id"],
+                row["student_id"],
+                row["completed_at"],
+                row["content_type"],
+                row["blob_key"],
+                row["profile"],
+                site.get(row["student_id"], {}),
+                close,
+                cos,
+                cover,
+            )
             if keep(s):
                 ranked.append(s)
         met = {s.job_id: sum(1 for w in must if ranking.has_skill(s, w, skill_links)) for s in ranked}
-        ranked.sort(key=lambda s: -met[s.job_id])        # stable: closeness order kept within each count
+        ranked.sort(key=lambda s: -met[s.job_id])  # stable: closeness order kept within each count
         return ranked, met, credits
 
-    def matched(ranked: list[Student], must: list, nice: list, met: dict, credits: list, offset: int, limit: int,
-                profiles: bool) -> dict:
+    def matched(
+        ranked: list[Student], must: list, nice: list, met: dict, credits: list, offset: int, limit: int, profiles: bool
+    ) -> dict:
         """A team's match besides its reading: how many students, how many of them list each skill asked and every
         must-have (all of them, not the page), and the page."""
-        return {"count": len(ranked),
-                "having": {w.label: sum(1 for s in ranked if ranking.has_skill(s, w, skill_links)) for w in [*must, *nice]},
-                "with_all": sum(1 for s in ranked if met[s.job_id] == len(must)) if must else None,
-                "results": results(ranked[offset:offset + limit], must, nice, met, credits, profiles)}
+        return {
+            "count": len(ranked),
+            "having": {w.label: sum(1 for s in ranked if ranking.has_skill(s, w, skill_links)) for w in [*must, *nice]},
+            "with_all": sum(1 for s in ranked if met[s.job_id] == len(must)) if must else None,
+            "results": results(ranked[offset : offset + limit], must, nice, met, credits, profiles),
+        }
 
     def results(page: list[Student], must: list, nice: list, met: dict, credits: list, profiles: bool) -> list[dict]:
         wanted = [*must, *nice]
-        return [{
-            "job_id": str(s.job_id), "student_id": s.student_id, "score": round(s.closeness, 4),
-            "matched_skills": [w.label for w in wanted if skill_links.has(s.profile.get("skills") or [], w)],
-            "shown_skills": [w.label for w, c in zip(wanted, credits)
-                             if c.get(s.job_id, 0.0) > 0 and not skill_links.has(s.profile.get("skills") or [], w)],
-            "must_have_met": f"{met[s.job_id]}/{len(must)}",
-            **({"completed_at": s.completed_at.isoformat(), "profile": s.profile} if profiles else {}),
-        } for s in page]
-
+        return [
+            {
+                "job_id": str(s.job_id),
+                "student_id": s.student_id,
+                "score": round(s.closeness, 4),
+                "matched_skills": [w.label for w in wanted if skill_links.has(s.profile.get("skills") or [], w)],
+                "shown_skills": [
+                    w.label
+                    for w, c in zip(wanted, credits)
+                    if c.get(s.job_id, 0.0) > 0 and not skill_links.has(s.profile.get("skills") or [], w)
+                ],
+                "must_have_met": f"{met[s.job_id]}/{len(must)}",
+                **({"completed_at": s.completed_at.isoformat(), "profile": s.profile} if profiles else {}),
+            }
+            for s in page
+        ]
 
     # ── offers: job postings and PFE books (core/offers.py in the orchestrator; migration 0015) ──
     # A book is read by the orchestrator (scan, text, split into offers, one reading each, vectors); this service
@@ -1408,7 +1873,7 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
     # against an offer with the same search as the search box (must-haves first, then the fused channels).
 
     OFFER_UPLOADS_PER_DAY = 20
-    OFFER_MAX_BYTES = 50 * 1024 * 1024                    # the orchestrator's offer_max_file_bytes
+    OFFER_MAX_BYTES = 50 * 1024 * 1024  # the orchestrator's offer_max_file_bytes
 
     def dedupe(items: list[str], skip: set[str] = frozenset()) -> list[str]:
         out: list[str] = []
@@ -1424,9 +1889,14 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         data, edited = row["data"] or {}, row["edited"] or {}
         reqs = data.get("requirements") or []
         must = edited["must"] if "must" in edited else [r["skill"] for r in reqs if r.get("level") == "must"]
-        nice = edited["nice"] if "nice" in edited else (
-            [r["skill"] for r in reqs if r.get("level") == "nice"]
-            + [s for g in data.get("either_or") or [] for s in g.get("skills") or []])
+        nice = (
+            edited["nice"]
+            if "nice" in edited
+            else (
+                [r["skill"] for r in reqs if r.get("level") == "nice"]
+                + [s for g in data.get("either_or") or [] for s in g.get("skills") or []]
+            )
+        )
         topics = edited["topics"] if "topics" in edited else list(data.get("topics") or [])
         must = dedupe(must)[:8]
         nice = dedupe(nice, {fold(x) for x in must})[:8]
@@ -1438,22 +1908,49 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
     def offer_text(row, wants: dict) -> str:
         """The offer as one text, for BM25 and its vector: the same kind of text as a candidate's."""
         data = row["data"] or {}
-        parts = [row["title"], data.get("role") or "", data.get("summary") or "",
-                 "Skills: " + ", ".join(wants["must"] + wants["nice"]) if wants["must"] or wants["nice"] else "",
-                 "Topics: " + ", ".join(wants["topics"]) if wants["topics"] else ""]
+        parts = [
+            row["title"],
+            data.get("role") or "",
+            data.get("summary") or "",
+            "Skills: " + ", ".join(wants["must"] + wants["nice"]) if wants["must"] or wants["nice"] else "",
+            "Topics: " + ", ".join(wants["topics"]) if wants["topics"] else "",
+        ]
         return "\n".join(p for p in parts if p)
 
     def offer_card(row) -> dict:
         data = row["data"] or {}
-        return {"id": str(row["id"]), "position": row["position"], "ref": row["ref"], "title": row["title"],
-                "organization": row["organization"],
-                **{k: data.get(k) for k in ("role", "contract", "places", "duration", "location", "remote", "statuses",
-                                            "years_min", "summary", "topics")},
-                "requirements": [{k: r.get(k) for k in ("skill", "level", "quote", "concept_uri")}
-                                 for r in data.get("requirements") or []],
-                "either_or": data.get("either_or") or [], "languages": data.get("languages") or [],
-                "fields_of_study": data.get("fields_of_study") or [], "dropped": len(row["dropped"] or []),
-                "edited": row["edited"] is not None, "wants": offer_wants(row)}
+        return {
+            "id": str(row["id"]),
+            "position": row["position"],
+            "ref": row["ref"],
+            "title": row["title"],
+            "organization": row["organization"],
+            **{
+                k: data.get(k)
+                for k in (
+                    "role",
+                    "contract",
+                    "places",
+                    "duration",
+                    "location",
+                    "remote",
+                    "statuses",
+                    "years_min",
+                    "summary",
+                    "topics",
+                )
+            },
+            "requirements": [
+                {k: r.get(k) for k in ("skill", "level", "quote", "concept_uri")}
+                for r in data.get("requirements") or []
+            ],
+            "either_or": data.get("either_or") or [],
+            "languages": data.get("languages") or [],
+            "fields_of_study": data.get("fields_of_study") or [],
+            "dropped": len(row["dropped"] or []),
+            "edited": row["edited"] is not None,
+            "wants": offer_wants(row),
+        }
 
     def scope(sponsor: Sponsor) -> int | None:
         """Whose books a recruiter sees: their sponsor's (every recruiter of it); admins see every book."""
@@ -1462,19 +1959,32 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
     async def offer_row(sponsor: Sponsor, offer_id: uuid.UUID):
         row = await pool.fetchrow(
             """SELECT o.* FROM offers o JOIN recruit_offer_books b ON b.job_id = o.job_id
-               WHERE o.id = $1 AND ($2::int IS NULL OR b.sponsor_id = $2)""", offer_id, scope(sponsor))
+               WHERE o.id = $1 AND ($2::int IS NULL OR b.sponsor_id = $2)""",
+            offer_id,
+            scope(sponsor),
+        )
         if row is None:
             raise HTTPException(404, "no such offer")
         return row
 
-    async def submit_book(email: str, sponsor_id: int | None, record_id: int | None, file: UploadFile | None,
-                          text: str | None, name: str | None, public: bool) -> uuid.UUID:
+    async def submit_book(
+        email: str,
+        sponsor_id: int | None,
+        record_id: int | None,
+        file: UploadFile | None,
+        text: str | None,
+        name: str | None,
+        public: bool,
+    ) -> uuid.UUID:
         """A job posting or a PFE book (PDF or DOCX), or a posting pasted as text: sent to the orchestrator to be
         read into offers, and recorded as a book of `sponsor_id`'s (public: students see it once read)."""
         if not orchestrator_url:
             raise HTTPException(503, "reading postings is not set up")
-        used = await pool.fetchval("""SELECT count(*) FROM recruit_events WHERE recruiter = $1 AND action = 'offer_upload'
-                                      AND status = 200 AND at > now() - interval '1 day'""", email)
+        used = await pool.fetchval(
+            """SELECT count(*) FROM recruit_events WHERE recruiter = $1 AND action = 'offer_upload'
+                                      AND status = 200 AND at > now() - interval '1 day'""",
+            email,
+        )
         if used >= OFFER_UPLOADS_PER_DAY:
             await record(email, record_id, "offer_upload", 429)
             raise HTTPException(429, "too many documents today", headers={"Retry-After": "86400"})
@@ -1489,12 +1999,17 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         else:
             raise HTTPException(400, "a file or a text is required")
         import httpx
+
         try:
-            async with httpx.AsyncClient(timeout=120) as http:   # the extractor may be scaled to zero: waking takes a while
-                r = await http.post(f"{orchestrator_url.rstrip('/')}/v1/jobs",
-                                    headers={"Authorization": f"Bearer {orchestrator_key}"},
-                                    files={"file": (filename, data, content_type)},
-                                    data={"profile": "offers", "source": "recruit", "priority": "6"})
+            async with httpx.AsyncClient(
+                timeout=120
+            ) as http:  # the extractor may be scaled to zero: waking takes a while
+                r = await http.post(
+                    f"{orchestrator_url.rstrip('/')}/v1/jobs",
+                    headers={"Authorization": f"Bearer {orchestrator_key}"},
+                    files={"file": (filename, data, content_type)},
+                    data={"profile": "offers", "source": "recruit", "priority": "6"},
+                )
         except httpx.HTTPError as exc:
             log.warning("could not reach the orchestrator for an offer upload: %s", exc)
             raise HTTPException(503, "the reading service is not answering, try again in a minute") from exc
@@ -1512,21 +2027,39 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
                 book_id = await pool.fetchval(
                     """INSERT INTO offer_books(job_id, sponsor_id, uploaded_by, filename, public, public_by, public_at)
                        VALUES($1,$2,$3,$4,$5,CASE WHEN $5 THEN $3 END,CASE WHEN $5 THEN now() END) RETURNING id""",
-                    job_id, sponsor_id, email, filename, public)
+                    job_id,
+                    sponsor_id,
+                    email,
+                    filename,
+                    public,
+                )
                 break
             except (asyncpg.PostgresConnectionError, OSError, asyncpg.InterfaceError):
                 await asyncio.sleep(0.5 * (attempt + 1))
         if book_id is None:
-            log.error("offer job %s (%s, by %s) has no book: its offers are read but listed for nobody", job_id,
-                      filename, email)
+            log.error(
+                "offer job %s (%s, by %s) has no book: its offers are read but listed for nobody",
+                job_id,
+                filename,
+                email,
+            )
             raise HTTPException(503, "the document could not be recorded, try again in a minute")
-        await record(email, record_id, "offer_upload", 200,
-                     detail={"book": str(book_id), "name": filename, "public": public, "sponsor": sponsor_id})
+        await record(
+            email,
+            record_id,
+            "offer_upload",
+            200,
+            detail={"book": str(book_id), "name": filename, "public": public, "sponsor": sponsor_id},
+        )
         return book_id
 
     @app.post("/internal/recruit/offers", dependencies=recruit)
-    async def upload_offers(request: Request, file: UploadFile | None = File(None),
-                            text: str | None = Form(None, max_length=40_000), name: str | None = Form(None, max_length=200)):
+    async def upload_offers(
+        request: Request,
+        file: UploadFile | None = File(None),
+        text: str | None = Form(None, max_length=40_000),
+        name: str | None = Form(None, max_length=200),
+    ):
         """A recruiter's document is private until made public (they may only want matches); an admin's is public.
         Its reading takes from seconds to a few minutes (the extractor may be waking up)."""
         email, sponsor = await recruiter(request)
@@ -1534,17 +2067,31 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         return {"book_id": str(book_id)}
 
     def book_card(b, offers: list[dict]) -> dict:
-        return {"id": str(b["id"]), "sponsor_id": b["sponsor_id"], "filename": b["filename"],
-                "uploaded_by": b["uploaded_by"], "created_at": b["created_at"].isoformat(), "status": b["status"],
-                "phase": b["phase"], "error": b["error_code"], "public": b["public"], "public_by": b["public_by"],
-                "public_at": b["public_at"].isoformat() if b["public_at"] else None, "offers": offers}
+        return {
+            "id": str(b["id"]),
+            "sponsor_id": b["sponsor_id"],
+            "filename": b["filename"],
+            "uploaded_by": b["uploaded_by"],
+            "created_at": b["created_at"].isoformat(),
+            "status": b["status"],
+            "phase": b["phase"],
+            "error": b["error_code"],
+            "public": b["public"],
+            "public_by": b["public_by"],
+            "public_at": b["public_at"].isoformat() if b["public_at"] else None,
+            "offers": offers,
+        }
 
     async def books_of(sponsor_id: int | None) -> list[dict]:
         """A sponsor's documents (None: every one), newest first, with how their reading is going, and their offers."""
-        books = await pool.fetch("""SELECT * FROM recruit_offer_books WHERE ($1::int IS NULL OR sponsor_id = $1)
-                                    ORDER BY created_at DESC LIMIT 50""", sponsor_id)
-        rows = await pool.fetch("SELECT * FROM offers WHERE job_id = ANY($1::uuid[]) ORDER BY position",
-                                [b["job_id"] for b in books])
+        books = await pool.fetch(
+            """SELECT * FROM recruit_offer_books WHERE ($1::int IS NULL OR sponsor_id = $1)
+                                    ORDER BY created_at DESC LIMIT 50""",
+            sponsor_id,
+        )
+        rows = await pool.fetch(
+            "SELECT * FROM offers WHERE job_id = ANY($1::uuid[]) ORDER BY position", [b["job_id"] for b in books]
+        )
         by_job: dict = {}
         for r in rows:
             by_job.setdefault(r["job_id"], []).append(offer_card(r))
@@ -1568,8 +2115,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         await offer_row(sponsor, offer_id)
         clean = lambda xs: [x.strip()[:80] for x in xs if x.strip()]  # noqa: E731
         edited = {"must": clean(body.must), "nice": clean(body.nice), "topics": clean(body.topics)}
-        await pool.execute("UPDATE offers SET edited = $2, edited_by = $3, edited_at = now() WHERE id = $1",
-                           offer_id, edited, email)
+        await pool.execute(
+            "UPDATE offers SET edited = $2, edited_by = $3, edited_at = now() WHERE id = $1", offer_id, edited, email
+        )
         await record(email, sponsor.record_id, "offer_edit", 200, detail={"offer": str(offer_id), **edited})
         return offer_card(await offer_row(sponsor, offer_id))
 
@@ -1577,7 +2125,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
     async def reset_offer(request: Request, offer_id: uuid.UUID):
         email, sponsor = await recruiter(request)
         await offer_row(sponsor, offer_id)
-        await pool.execute("UPDATE offers SET edited = NULL, edited_by = $2, edited_at = now() WHERE id = $1", offer_id, email)
+        await pool.execute(
+            "UPDATE offers SET edited = NULL, edited_by = $2, edited_at = now() WHERE id = $1", offer_id, email
+        )
         await record(email, sponsor.record_id, "offer_edit", 200, detail={"offer": str(offer_id), "reset": True})
         return offer_card(await offer_row(sponsor, offer_id))
 
@@ -1585,21 +2135,32 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         """A read document is hidden (its offers and their corrections stay behind it); one not read yet is also erased
         by the orchestrator, so its reading stops instead of retrying and stalling for nobody. None: no such book (of
         `sponsor_id`'s, unless None)."""
-        book = await pool.fetchrow("""SELECT job_id, status FROM recruit_offer_books
-                                      WHERE id = $1 AND ($2::int IS NULL OR sponsor_id = $2)""", book_id, sponsor_id)
-        done = book and await pool.fetchval("""UPDATE offer_books SET hidden_at = now(), hidden_by = $2
-                                               WHERE id = $1 AND hidden_at IS NULL RETURNING id""", book_id, email)
+        book = await pool.fetchrow(
+            """SELECT job_id, status FROM recruit_offer_books
+                                      WHERE id = $1 AND ($2::int IS NULL OR sponsor_id = $2)""",
+            book_id,
+            sponsor_id,
+        )
+        done = book and await pool.fetchval(
+            """UPDATE offer_books SET hidden_at = now(), hidden_by = $2
+                                               WHERE id = $1 AND hidden_at IS NULL RETURNING id""",
+            book_id,
+            email,
+        )
         if not done:
             return None
         if book["status"] != "completed" and orchestrator_url:
             import httpx
-            try:                                         # the book row goes with its job (ON DELETE CASCADE)
+
+            try:  # the book row goes with its job (ON DELETE CASCADE)
                 async with httpx.AsyncClient(timeout=120) as http:
-                    r = await http.delete(f"{orchestrator_url.rstrip('/')}/v1/jobs/{book['job_id']}",
-                                          headers={"Authorization": f"Bearer {orchestrator_key}"})
+                    r = await http.delete(
+                        f"{orchestrator_url.rstrip('/')}/v1/jobs/{book['job_id']}",
+                        headers={"Authorization": f"Bearer {orchestrator_key}"},
+                    )
                 if r.status_code != 204:
                     log.warning("orchestrator answered %s to erasing offer job %s", r.status_code, book["job_id"])
-            except httpx.HTTPError as exc:               # hidden all the same; the job stalls and an admin clears it
+            except httpx.HTTPError as exc:  # hidden all the same; the job stalls and an admin clears it
                 log.warning("could not erase offer job %s: %s", book["job_id"], exc)
         return {"hidden": True}
 
@@ -1613,17 +2174,25 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
 
     async def set_public(book_id: uuid.UUID, public: bool, email: str, sponsor_id: int | None) -> bool:
         """Students see a public book (once read); a private one only its sponsor's recruiters and admins."""
-        return bool(await pool.fetchval(
-            """UPDATE offer_books SET public = $3, public_by = $4, public_at = now()
+        return bool(
+            await pool.fetchval(
+                """UPDATE offer_books SET public = $3, public_by = $4, public_at = now()
                WHERE id = $1 AND hidden_at IS NULL AND ($2::int IS NULL OR sponsor_id = $2) RETURNING id""",
-            book_id, sponsor_id, public, email))
+                book_id,
+                sponsor_id,
+                public,
+                email,
+            )
+        )
 
     @app.put("/internal/recruit/offers/books/{book_id}/public", dependencies=recruit)
     async def book_visibility(request: Request, book_id: uuid.UUID, body: Visibility):
         email, sponsor = await recruiter(request)
         if not await set_public(book_id, body.public, email, scope(sponsor)):
             raise HTTPException(404, "no such document")
-        await record(email, sponsor.record_id, "offer_visibility", 200, detail={"book": str(book_id), "public": body.public})
+        await record(
+            email, sponsor.record_id, "offer_visibility", 200, detail={"book": str(book_id), "public": body.public}
+        )
         return {"public": body.public}
 
     offer_vectors: OrderedDict = OrderedDict()
@@ -1646,8 +2215,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         return offer_vectors[key]
 
     @app.get("/internal/recruit/offers/{offer_id}/students", dependencies=recruit)
-    async def match_offer(request: Request, offer_id: uuid.UUID, page: int = Query(1, ge=1, le=1000),
-                          year: list[str] = Query([])):
+    async def match_offer(
+        request: Request, offer_id: uuid.UUID, page: int = Query(1, ge=1, le=1000), year: list[str] = Query([])
+    ):
         """The sponsor's pool ranked against an offer, as a search for it would be: its must-haves first (they rank,
         they don't filter), then skills, BM25 over the offer's text, the profile's vector and its best entry.
 
@@ -1658,8 +2228,12 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         wants = offer_wants(row)
         preset = not year and (row["data"] or {}).get("contract") == "pfe"
         years = ["3"] if preset else [y for y in dict.fromkeys(year) if y.isdigit()][:8]
-        intent = SearchIntent(must_have=wants["must"], nice_to_have=wants["nice"], topics=wants["topics"],
-                              stressed=wants.get("stressed", []))
+        intent = SearchIntent(
+            must_have=wants["must"],
+            nice_to_have=wants["nice"],
+            topics=wants["topics"],
+            stressed=wants.get("stressed", []),
+        )
         members, _ = await pool_of(sponsor)
         text = offer_text(row, wants)
         vec = await offer_vector(row, text)
@@ -1673,27 +2247,53 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             if s.year:
                 year_counts[s.year] = year_counts.get(s.year, 0) + 1
         unknown = sum(1 for s in found if not s.year)
-        if years:                                         # the years kept first, in the offer's order; unknown after
+        if years:  # the years kept first, in the offer's order; unknown after
             found = [s for s in found if s.year in years] + [s for s in found if not s.year]
         start = (page - 1) * PAGE_SIZE
-        shown = found[start:start + PAGE_SIZE]
+        shown = found[start : start + PAGE_SIZE]
         channels = info.get("channels") or {}
-        await record(email, sponsor.record_id, "offer_match", 200, detail={
-            "offer": str(offer_id), "page": page, "count": len(found), "year": years,
-            **({"channels": [channels.get(s.job_id, {}) for s in shown]} if channels else {})})
+        await record(
+            email,
+            sponsor.record_id,
+            "offer_match",
+            200,
+            detail={
+                "offer": str(offer_id),
+                "page": page,
+                "count": len(found),
+                "year": years,
+                **({"channels": [channels.get(s.job_id, {}) for s in shown]} if channels else {}),
+            },
+        )
 
         # As on the students page: what each student has of what the offer asks for, and where their CV shows it.
         must_l, nice_l = info.get("must", []), info.get("nice", [])
         wanted = [*must_l, *nice_l]
         asked, near = asked_by(wanted), near_by(wanted)
         shown_by = info.get("shown") or {}
-        return {"offer": offer_card(row), "count": len(found),
-                "students": [{**s.card(asked, near), **({"match": explain.matches(
-                                  s.profile, must_l, nice_l, {k: v.get(s.job_id, 0.0) for k, v in shown_by.items()})}
-                                                          if wanted else {})}
-                             for s in shown],
-                "pool": len(members), "page": page, "page_size": PAGE_SIZE,
-                "year": {"kept": years, "preset": preset, "counts": year_counts, "unknown": unknown}}
+        return {
+            "offer": offer_card(row),
+            "count": len(found),
+            "students": [
+                {
+                    **s.card(asked, near),
+                    **(
+                        {
+                            "match": explain.matches(
+                                s.profile, must_l, nice_l, {k: v.get(s.job_id, 0.0) for k, v in shown_by.items()}
+                            )
+                        }
+                        if wanted
+                        else {}
+                    ),
+                }
+                for s in shown
+            ],
+            "pool": len(members),
+            "page": page,
+            "page_size": PAGE_SIZE,
+            "year": {"kept": years, "preset": preset, "counts": year_counts, "unknown": unknown},
+        }
 
     # ── one student's most relevant sponsors and offers (the data API's GET /v1/resumes/{job_id}/relevant) ──
     # The reverse of a pool and of an offer's ranking, scored the same way: 0.7 × cosine + 0.3 × skills covered.
@@ -1711,9 +2311,11 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         except (asyncpg.UndefinedTableError, asyncpg.InsufficientPrivilegeError, asyncpg.InvalidSchemaNameError) as exc:
             if not warned.get("sponsors"):
                 warned["sponsors"] = True
-                log.warning("cannot read the site's sponsors (%s): relevance ranks every described sponsor, of any "
-                            "edition, until the orchestrator restarts and grants them (SPONSOR_RECRUIT_GRANTS)",
-                            type(exc).__name__)
+                log.warning(
+                    "cannot read the site's sponsors (%s): relevance ranks every described sponsor, of any "
+                    "edition, until the orchestrator restarts and grants them (SPONSOR_RECRUIT_GRANTS)",
+                    type(exc).__name__,
+                )
             return await pool.fetch(f"""SELECT *, NULL::text AS logo_url, NULL::text AS website FROM ({SPONSOR_SQL}
                                         WHERE s.description <> '') x""")
 
@@ -1724,8 +2326,11 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
     async def relevant(job_id: uuid.UUID, limit: int = Query(10, ge=1, le=50)):
         """The sponsors and the offers closest to one student's latest reviewed resume, closest first."""
         row = await resume_row(job_id)
-        return {"job_id": str(job_id), "student_id": row["student_id"],
-                **await relevant_to(row["vec"], row["model"], row["profile"].get("skills") or [], limit, job_id)}
+        return {
+            "job_id": str(job_id),
+            "student_id": row["student_id"],
+            **await relevant_to(row["vec"], row["model"], row["profile"].get("skills") or [], limit, job_id),
+        }
 
     async def resume_row(job_id: uuid.UUID) -> dict:
         row = (await candidates())["rows"].get(job_id)
@@ -1733,8 +2338,9 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             raise HTTPException(404, "no such resume: not reviewed, not the student's latest, or not embedded yet")
         return row
 
-    async def score_offers(rows, vec: np.ndarray, vec_model: str, skills: list[dict],
-                           job_id: uuid.UUID | None = None) -> list[dict]:
+    async def score_offers(
+        rows, vec: np.ndarray, vec_model: str, skills: list[dict], job_id: uuid.UUID | None = None
+    ) -> list[dict]:
         """Offers (rows of offers with sponsor_id and sponsor_name), each scored for one resume: 0.7 × its text's
         cosine + 0.3 × the share of what it asks for that the resume has (must-haves 1, nice-to-haves ½; for a
         stored resume, `job_id`, a skill not listed counts its credit by meaning). Unsorted."""
@@ -1748,24 +2354,35 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         offers = []
         for o, wants, must, nice in asking:
             wanted = [*must, *nice]
-            cover = skill_links.coverage(skills, wanted, [1.0] * len(must) + [0.5] * len(nice),
-                                         [meant.get(w.label, 0.0) for w in wanted])
+            cover = skill_links.coverage(
+                skills, wanted, [1.0] * len(must) + [0.5] * len(nice), [meant.get(w.label, 0.0) for w in wanted]
+            )
             ovec = await offer_vector(o, offer_text(o, wants)) if vec_model == embedder.model_id else None
             # Without a vector to compare (a different model, or the model not answering), the skills alone.
             score = cover if ovec is None else skill_links.closeness(cosine(vec, ovec), cover, bool(wanted))
             data = o["data"] or {}
-            offers.append({"offer_id": str(o["id"]), "title": o["title"], "organization": o["organization"],
-                           "sponsor_id": o["sponsor_id"], "sponsor": o["sponsor_name"], "ref": o["ref"],
-                           **{k: data.get(k) for k in ("role", "contract", "location", "remote", "duration", "summary")},
-                           "score": round(score, 4),
-                           "matched_skills": [w.label for w in wanted if skill_links.has(skills, w)],
-                           "shown_skills": [w.label for w in wanted
-                                            if meant.get(w.label, 0.0) > 0 and not skill_links.has(skills, w)],
-                           "must_have_met": f"{sum(1 for w in must if skill_links.has(skills, w))}/{len(must)}"})
+            offers.append(
+                {
+                    "offer_id": str(o["id"]),
+                    "title": o["title"],
+                    "organization": o["organization"],
+                    "sponsor_id": o["sponsor_id"],
+                    "sponsor": o["sponsor_name"],
+                    "ref": o["ref"],
+                    **{k: data.get(k) for k in ("role", "contract", "location", "remote", "duration", "summary")},
+                    "score": round(score, 4),
+                    "matched_skills": [w.label for w in wanted if skill_links.has(skills, w)],
+                    "shown_skills": [
+                        w.label for w in wanted if meant.get(w.label, 0.0) > 0 and not skill_links.has(skills, w)
+                    ],
+                    "must_have_met": f"{sum(1 for w in must if skill_links.has(skills, w))}/{len(must)}",
+                }
+            )
         return offers
 
-    async def relevant_to(vec: np.ndarray, vec_model: str, skills: list[dict], limit: int,
-                          job_id: uuid.UUID | None = None) -> dict:
+    async def relevant_to(
+        vec: np.ndarray, vec_model: str, skills: list[dict], limit: int, job_id: uuid.UUID | None = None
+    ) -> dict:
         """This edition's sponsors and every offer, closest first to a resume (its candidate vector and skills). A
         sponsor: its description's cosine with the resume, and with key skills, 0.7 × that + 0.3 × the share of them
         the resume has (exactly the closeness its pool is drawn by: no credit by meaning). An offer: 0.7 × its text's
@@ -1777,22 +2394,34 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             sponsor = await load_sponsor(s)
             try:
                 svec, model = await sponsor_vector(sponsor)
-            except HTTPException:                      # its description can't be embedded right now
+            except HTTPException:  # its description can't be embedded right now
                 continue
             if svec is None or model != vec_model:
                 continue
             tags = await linked(sponsor.tags)
             cover = skill_links.coverage(skills, tags)
-            sponsors.append({"sponsor_id": sponsor.id, "name": sponsor.name, "tier": sponsor.tier,
-                             "logo_url": s["logo_url"], "website": s["website"],
-                             "score": round(skill_links.closeness(cosine(vec, as_array(svec)), cover, bool(tags)), 4),
-                             "matched_skills": [t.label for t in tags if skill_links.has(skills, t)]})
+            sponsors.append(
+                {
+                    "sponsor_id": sponsor.id,
+                    "name": sponsor.name,
+                    "tier": sponsor.tier,
+                    "logo_url": s["logo_url"],
+                    "website": s["website"],
+                    "score": round(skill_links.closeness(cosine(vec, as_array(svec)), cover, bool(tags)), 4),
+                    "matched_skills": [t.label for t in tags if skill_links.has(skills, t)],
+                }
+            )
         sponsors.sort(key=lambda x: (-x["score"], x["name"]))
 
-        offers = await score_offers(await pool.fetch("""SELECT o.*, b.sponsor_id, s.name AS sponsor_name FROM offers o
+        offers = await score_offers(
+            await pool.fetch("""SELECT o.*, b.sponsor_id, s.name AS sponsor_name FROM offers o
                                      JOIN recruit_offer_books b ON b.job_id = o.job_id
                                      LEFT JOIN recruit_sponsors s ON s.sponsor_id = b.sponsor_id"""),
-                                    vec, vec_model, skills, job_id)
+            vec,
+            vec_model,
+            skills,
+            job_id,
+        )
         offers.sort(key=lambda x: (-x["score"], x["title"]))
         return {"sponsors": sponsors[:limit], "offers": offers[:limit]}
 
@@ -1809,35 +2438,68 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         offers best first and the books by their best offer; else newest first, in the book's own order. Nothing
         about who uploaded a book or how a pool is drawn."""
         books = await pool.fetch(PUBLIC_BOOKS_SQL + " ORDER BY b.created_at DESC")
-        rows = await pool.fetch("""SELECT o.*, b.sponsor_id, NULL::text AS sponsor_name FROM offers o
+        rows = await pool.fetch(
+            """SELECT o.*, b.sponsor_id, NULL::text AS sponsor_name FROM offers o
                                    JOIN recruit_offer_books b ON b.job_id = o.job_id
-                                   WHERE b.job_id = ANY($1::uuid[]) ORDER BY o.position""", [b["job_id"] for b in books])
+                                   WHERE b.job_id = ANY($1::uuid[]) ORDER BY o.position""",
+            [b["job_id"] for b in books],
+        )
         resume = None
         if student_id and rows:
             resume = next((r for r in (await candidates())["rows"].values() if r["student_id"] == student_id), None)
         scores = {}
         if resume is not None:
-            scored = await score_offers(rows, resume["vec"], resume["model"], resume["profile"].get("skills") or [],
-                                        resume["job_id"])
+            scored = await score_offers(
+                rows, resume["vec"], resume["model"], resume["profile"].get("skills") or [], resume["job_id"]
+            )
             scores = {x["offer_id"]: x for x in scored}
         by_job: dict = {}
         for r in rows:
             card = offer_card(r)
             fit = scores.get(card["id"])
-            by_job.setdefault(r["job_id"], []).append({
-                **{k: card[k] for k in ("id", "position", "ref", "title", "organization", "role", "contract", "places",
-                                        "duration", "location", "remote", "summary", "topics", "languages")},
-                "must": card["wants"]["must"], "nice": card["wants"]["nice"],
-                **({"score": fit["score"], "matched_skills": fit["matched_skills"]} if fit else {})})
+            by_job.setdefault(r["job_id"], []).append(
+                {
+                    **{
+                        k: card[k]
+                        for k in (
+                            "id",
+                            "position",
+                            "ref",
+                            "title",
+                            "organization",
+                            "role",
+                            "contract",
+                            "places",
+                            "duration",
+                            "location",
+                            "remote",
+                            "summary",
+                            "topics",
+                            "languages",
+                        )
+                    },
+                    "must": card["wants"]["must"],
+                    "nice": card["wants"]["nice"],
+                    **({"score": fit["score"], "matched_skills": fit["matched_skills"]} if fit else {}),
+                }
+            )
         out = []
         for b in books:
             offers = by_job.get(b["job_id"], [])
             if resume is not None:
                 offers.sort(key=lambda o: (-o.get("score", 0.0), o["position"]))
-            out.append({"id": str(b["id"]), "sponsor_id": b["sponsor_id"], "sponsor": b["sponsor_name"],
-                        "organization": next((o["organization"] for o in offers if o["organization"]), None),
-                        "filename": b["filename"], "has_file": b["content_type"] in EXTENSIONS,
-                        "created_at": b["created_at"].isoformat(), "offers": offers})
+            out.append(
+                {
+                    "id": str(b["id"]),
+                    "sponsor_id": b["sponsor_id"],
+                    "sponsor": b["sponsor_name"],
+                    "organization": next((o["organization"] for o in offers if o["organization"]), None),
+                    "filename": b["filename"],
+                    "has_file": b["content_type"] in EXTENSIONS,
+                    "created_at": b["created_at"].isoformat(),
+                    "offers": offers,
+                }
+            )
         if resume is not None:
             out.sort(key=lambda b: -max((o.get("score", 0.0) for o in b["offers"]), default=0.0))
         return {"ranked": resume is not None, "books": out}
@@ -1855,9 +2517,15 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             raise HTTPException(410, "the file is no longer kept") from exc
         stem = safe_filename(b["filename"].rsplit(".", 1)[0] if "." in b["filename"] else b["filename"])
         filename = f"{stem}.{EXTENSIONS[b['content_type']]}"
-        return Response(data, media_type=b["content_type"], headers={
-            "Content-Disposition": "attachment; filename*=UTF-8''" + _quote(filename),
-            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+        return Response(
+            data,
+            media_type=b["content_type"],
+            headers={
+                "Content-Disposition": "attachment; filename*=UTF-8''" + _quote(filename),
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     # ── a team's own posting or resume (retrieval/custom.py), and how similar two things are ──
 
@@ -1865,19 +2533,24 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         try:
             return await texts.read(kind, text, caller)
         except Refused as exc:
-            raise HTTPException(exc.status, exc.detail,
-                                headers={"Retry-After": "3600"} if exc.status == 429 else None) from exc
+            raise HTTPException(
+                exc.status, exc.detail, headers={"Retry-After": "3600"} if exc.status == 429 else None
+            ) from exc
 
     async def custom_job(text: str | None, job: CustomJob | None, caller: str) -> tuple[dict, str]:
         """(an offer-like row, as offer_wants and offer_text take it; where its reading came from)."""
         if text is not None:
             offer, source = await read("offer", text, caller)
             return {"title": offer.title, "data": offer.model_dump(), "edited": None}, source
-        return {"title": job.title, "data": {"summary": job.summary},
-                "edited": {"must": job.must, "nice": job.nice, "topics": job.topics}}, "json"
+        return {
+            "title": job.title,
+            "data": {"summary": job.summary},
+            "edited": {"must": job.must, "nice": job.nice, "topics": job.topics},
+        }, "json"
 
-    async def custom_resume(text: str | None, resume: CustomResume | None,
-                            caller: str) -> tuple[list[dict], np.ndarray, dict, str]:
+    async def custom_resume(
+        text: str | None, resume: CustomResume | None, caller: str
+    ) -> tuple[list[dict], np.ndarray, dict, str]:
         """(its skills as a profile's, strongest first; its vector, of a text made as a candidate's is: headline,
         summary, skills; what was read; where the reading came from)."""
         if text is not None:
@@ -1903,25 +2576,30 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         must, nice = await linked(tuple(wants["must"])), await linked(tuple(wants["nice"]))
         ranked, met, credits = await ranked_students(vec, must, nice)
         data = row["data"]
-        return {"understood": {"title": row["title"], **{k: data.get(k) for k in ("role", "contract", "summary")},
-                               **wants}, "read": source,
-                **matched(ranked, must, nice, met, credits, body.offset, body.limit, body.profiles)}
+        return {
+            "understood": {"title": row["title"], **{k: data.get(k) for k in ("role", "contract", "summary")}, **wants},
+            "read": source,
+            **matched(ranked, must, nice, met, credits, body.offset, body.limit, body.profiles),
+        }
 
     @app.post("/internal/relevant", dependencies=[Depends(caller_secret(match_secret))])
     async def relevant_custom(body: ResumeRelevantRequest):
         """The sponsors and the offers closest to a team's own resume, as for a stored one."""
         skills, vec, understood, source = await custom_resume(body.text, body.resume, body.caller)
-        return {"understood": understood, "read": source,
-                **await relevant_to(vec, embedder.model_id, skills, body.limit)}
+        return {
+            "understood": understood,
+            "read": source,
+            **await relevant_to(vec, embedder.model_id, skills, body.limit),
+        }
 
     @dataclass
     class Thing:
         kind: str
         vec: np.ndarray
         model: str
-        has: list[dict] | None = None             # a resume's skills
-        job_id: uuid.UUID | None = None           # a stored resume's (its skills by meaning count)
-        must: tuple = ()                         # what a posting or a sponsor asks for (linked)
+        has: list[dict] | None = None  # a resume's skills
+        job_id: uuid.UUID | None = None  # a stored resume's (its skills by meaning count)
+        must: tuple = ()  # what a posting or a sponsor asks for (linked)
         nice: tuple = ()
 
     async def thing(side: Side, caller: str) -> Thing:
@@ -1941,8 +2619,11 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
                 raise HTTPException(404, "no such sponsor, or none described")
             return Thing("sponsor", as_array(vec), model, must=tuple(await linked(sponsor.tags)))
         if side.offer_id is not None:
-            row = await pool.fetchrow("""SELECT o.* FROM offers o JOIN recruit_offer_books b ON b.job_id = o.job_id
-                                         WHERE o.id = $1""", side.offer_id)
+            row = await pool.fetchrow(
+                """SELECT o.* FROM offers o JOIN recruit_offer_books b ON b.job_id = o.job_id
+                                         WHERE o.id = $1""",
+                side.offer_id,
+            )
             if row is None:
                 raise HTTPException(404, "no such offer")
         else:
@@ -1952,8 +2633,13 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         vec = await offer_vector(row, text) if side.offer_id is not None else await query_vector(text, MAX_TEXT)
         if vec is None:
             raise HTTPException(503, "the offer could not be embedded right now, try again in a minute")
-        return Thing("offer" if side.offer_id is not None else "job", vec, embedder.model_id,
-                     must=tuple(await linked(tuple(wants["must"]))), nice=tuple(await linked(tuple(wants["nice"]))))
+        return Thing(
+            "offer" if side.offer_id is not None else "job",
+            vec,
+            embedder.model_id,
+            must=tuple(await linked(tuple(wants["must"]))),
+            nice=tuple(await linked(tuple(wants["nice"]))),
+        )
 
     @app.post("/internal/similar", dependencies=[Depends(caller_secret(match_secret))])
     async def similar(body: SimilarRequest):
@@ -1980,9 +2666,15 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
             theirs = {fold(s.get("name") or "") for s in b.has}
             shared = dedupe([s["name"] for s in a.has if s.get("name") and fold(s["name"]) in theirs])
         score = cos if cover is None else skill_links.closeness(cos, cover, True)
-        return {"score": round(score, 4), "cosine": round(cos, 4),
-                "skill_cover": None if cover is None else round(cover, 4), "shared_skills": shared,
-                "shown_skills": shown, "a": a.kind, "b": b.kind}
+        return {
+            "score": round(score, 4),
+            "cosine": round(cos, 4),
+            "skill_cover": None if cover is None else round(cover, 4),
+            "shared_skills": shared,
+            "shown_skills": shown,
+            "a": a.kind,
+            "b": b.kind,
+        }
 
     # ── the admin app ──
 
@@ -2011,10 +2703,15 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         except Exception as exc:
             log.exception("could not embed the description of sponsor %s", sponsor_id)
             raise HTTPException(503, "the embedding model is not answering") from exc
-        await pool.execute("""UPDATE recruit_sponsors SET description_vec = $2, vec_model = $3, vec_sha256 = $4
-                              WHERE sponsor_id = $1 AND description = $5""", sponsor_id,
-                           np.array(vector, dtype=np.float32), embedder.model_id, sha256(sponsor.description),
-                           sponsor.description)
+        await pool.execute(
+            """UPDATE recruit_sponsors SET description_vec = $2, vec_model = $3, vec_sha256 = $4
+                              WHERE sponsor_id = $1 AND description = $5""",
+            sponsor_id,
+            np.array(vector, dtype=np.float32),
+            embedder.model_id,
+            sha256(sponsor.description),
+            sponsor.description,
+        )
         return {"embedded": True, "model": embedder.model_id}
 
     @app.get("/internal/admin/sponsors/{sponsor_id}/pool", dependencies=admin)
@@ -2023,13 +2720,26 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         admin_email(request)
         sponsor = await sponsor_by_id(sponsor_id)
         members, total = await pool_of(sponsor)
-        return {"total": total, "percent": sponsor.percent, "size": len(members),
-                "described": bool(sponsor.description.strip()),
-                "tags": [t.to_json() for t in await linked(sponsor.tags)],
-                "members": [{"job_id": str(s.job_id), "name": s.name, "school": s.school_name or s.school,
-                             "status": s.status, "headline": (s.profile.get("metadata") or {}).get("headline"),
-                             "closeness": round(s.closeness, 3), "cosine": round(s.cosine, 3),
-                             "cover": round(s.cover, 3)} for s in members[:limit]]}
+        return {
+            "total": total,
+            "percent": sponsor.percent,
+            "size": len(members),
+            "described": bool(sponsor.description.strip()),
+            "tags": [t.to_json() for t in await linked(sponsor.tags)],
+            "members": [
+                {
+                    "job_id": str(s.job_id),
+                    "name": s.name,
+                    "school": s.school_name or s.school,
+                    "status": s.status,
+                    "headline": (s.profile.get("metadata") or {}).get("headline"),
+                    "closeness": round(s.closeness, 3),
+                    "cosine": round(s.cosine, 3),
+                    "cover": round(s.cover, 3),
+                }
+                for s in members[:limit]
+            ],
+        }
 
     # A sponsor's PFE books from the admin app: uploaded for that sponsor (public at once), listed, switched public or
     # private, removed. Recorded in recruit_events under the admin's email, with no sponsor (not in its activity).
@@ -2044,9 +2754,14 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
         return {"books": await books_of(sponsor_id)}
 
     @app.post("/internal/admin/sponsors/{sponsor_id}/offers", dependencies=admin)
-    async def admin_upload(request: Request, sponsor_id: int, file: UploadFile | None = File(None),
-                           text: str | None = Form(None, max_length=40_000), name: str | None = Form(None, max_length=200),
-                           public: bool = Form(True)):
+    async def admin_upload(
+        request: Request,
+        sponsor_id: int,
+        file: UploadFile | None = File(None),
+        text: str | None = Form(None, max_length=40_000),
+        name: str | None = Form(None, max_length=200),
+        public: bool = Form(True),
+    ):
         email = admin_email(request)
         await recruit_sponsor(sponsor_id)
         return {"book_id": str(await submit_book(email, sponsor_id, None, file, text, name, public))}
@@ -2072,4 +2787,5 @@ def create_app(pool: asyncpg.Pool, blobs, embedder, *, llm=None, recruit_secret:
 
 def _quote(name: str) -> str:
     from urllib.parse import quote
+
     return quote(name, safe="")

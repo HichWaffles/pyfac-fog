@@ -1,6 +1,7 @@
 """Ollama native client (`/api/chat`, `/api/embed`), the setup validated in talent-matcher:
 JSON-schema `format`, `think: false` for Qwen3, temperature 0, explicit num_ctx / num_predict, and
 `done_reason == "length"` treated as truncation, never as an answer."""
+
 from __future__ import annotations
 
 import logging
@@ -21,8 +22,14 @@ class OllamaClient:
     # when a request needs it.
     CONTEXT_BUCKETS = (4096, 8192, 16384)
 
-    def __init__(self, model: str = "qwen3:4b", base_url: str = "http://127.0.0.1:11434",
-                 context_tokens: int = 16384, timeout_s: float = 600.0, keep_alive: str = "10m"):
+    def __init__(
+        self,
+        model: str = "qwen3:4b",
+        base_url: str = "http://127.0.0.1:11434",
+        context_tokens: int = 16384,
+        timeout_s: float = 600.0,
+        keep_alive: str = "10m",
+    ):
         self.model = model
         self.context_tokens = context_tokens
         self.keep_alive = keep_alive
@@ -42,20 +49,23 @@ class OllamaClient:
             try:
                 response = await self._http.post("/api/show", json={"model": self.model})
             except httpx.HTTPError:
-                return False                      # not cached: asked again once Ollama answers
+                return False  # not cached: asked again once Ollama answers
             if response.status_code != 200:
                 return False
             info = response.json()
-            self._close_think = ("thinking" in (info.get("capabilities") or [])
-                                 and "<think>" in (info.get("template") or ""))
+            self._close_think = "thinking" in (info.get("capabilities") or []) and "<think>" in (
+                info.get("template") or ""
+            )
             log.info("%s: answers prefilled with a closed think block: %s", self.model, self._close_think)
         return self._close_think
 
-    async def structured(self, *, system: str, user: str, schema: type[T],
-                         max_output_tokens: int = 2048) -> LLMResult[T]:
-        needed = (len(system) + len(user)) / 3.8 + max_output_tokens + 128     # measured ≈ 4.1 chars/token (fr/en CVs)
-        num_ctx = next((b for b in self.CONTEXT_BUCKETS if b >= needed and b <= self.context_tokens),
-                       self.context_tokens)
+    async def structured(
+        self, *, system: str, user: str, schema: type[T], max_output_tokens: int = 2048
+    ) -> LLMResult[T]:
+        needed = (len(system) + len(user)) / 3.8 + max_output_tokens + 128  # measured ≈ 4.1 chars/token (fr/en CVs)
+        num_ctx = next(
+            (b for b in self.CONTEXT_BUCKETS if b >= needed and b <= self.context_tokens), self.context_tokens
+        )
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         if await self.closes_think():
             messages.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
@@ -77,8 +87,15 @@ class OllamaClient:
             raise ModelUnavailable(f"Ollama returned {response.status_code}: {response.text[:200]}")
         payload = response.json()
         input_tokens = int(payload.get("prompt_eval_count") or 0)
-        log.info("%s ctx=%d in=%d out=%d %.1fs done=%s", schema.__name__, num_ctx, input_tokens,
-                 int(payload.get("eval_count") or 0), time.perf_counter() - started, payload.get("done_reason"))
+        log.info(
+            "%s ctx=%d in=%d out=%d %.1fs done=%s",
+            schema.__name__,
+            num_ctx,
+            input_tokens,
+            int(payload.get("eval_count") or 0),
+            time.perf_counter() - started,
+            payload.get("done_reason"),
+        )
         if input_tokens >= num_ctx:
             raise ContextOverflow(f"prompt used {input_tokens} of {num_ctx} context tokens")
         if payload.get("done_reason") == "length":
@@ -87,9 +104,13 @@ class OllamaClient:
             value = schema.model_validate_json(payload["message"]["content"])
         except (ValidationError, KeyError, ValueError) as exc:
             raise InvalidOutput(f"model output does not match {schema.__name__}") from exc
-        return LLMResult(value=value, input_tokens=input_tokens,
-                         output_tokens=int(payload.get("eval_count") or 0), model=self.model,
-                         duration_ms=int((time.perf_counter() - started) * 1000))
+        return LLMResult(
+            value=value,
+            input_tokens=input_tokens,
+            output_tokens=int(payload.get("eval_count") or 0),
+            model=self.model,
+            duration_ms=int((time.perf_counter() - started) * 1000),
+        )
 
 
 class OllamaEmbedder:
@@ -99,9 +120,15 @@ class OllamaEmbedder:
     on a 4 GB GPU the embedding model's 1.3 GB pushed a third of qwen3:4b onto the CPU, slowing every LLM call, while
     embedding takes seconds per CV, so reloading it each time is cheap (2026-10-15). Bulk indexing keeps it loaded."""
 
-    def __init__(self, model: str = "qwen3-embedding:0.6b", dim: int = 256,
-                 base_url: str = "http://127.0.0.1:11434", timeout_s: float = 300.0, batch_size: int = 64,
-                 keep_alive: str = "10m"):
+    def __init__(
+        self,
+        model: str = "qwen3-embedding:0.6b",
+        dim: int = 256,
+        base_url: str = "http://127.0.0.1:11434",
+        timeout_s: float = 300.0,
+        batch_size: int = 64,
+        keep_alive: str = "10m",
+    ):
         self.model_id = model
         self.keep_alive = keep_alive
         self.dim = dim
@@ -114,12 +141,20 @@ class OllamaEmbedder:
     async def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
-            batch = texts[start:start + self.batch_size]
+            batch = texts[start : start + self.batch_size]
             try:
                 # Small context: embedded texts are short, and it keeps the model small on a 4 GB GPU.
-                response = await self._http.post("/api/embed", json={
-                    "model": self.model_id, "input": batch, "truncate": True, "dimensions": self.dim,
-                    "keep_alive": self.keep_alive, "options": {"num_ctx": 1024}})
+                response = await self._http.post(
+                    "/api/embed",
+                    json={
+                        "model": self.model_id,
+                        "input": batch,
+                        "truncate": True,
+                        "dimensions": self.dim,
+                        "keep_alive": self.keep_alive,
+                        "options": {"num_ctx": 1024},
+                    },
+                )
             except httpx.HTTPError as exc:
                 raise ModelUnavailable(f"Ollama unreachable: {exc}") from exc
             if response.status_code != 200:

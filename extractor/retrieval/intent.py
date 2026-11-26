@@ -18,6 +18,7 @@ asked, and names to find as written. The model reads; code checks and matches.
 - Quick: a search waits at most WAIT_S for a reading. A slower one (a cold model) goes on in the background, up to
   READ_TIMEOUT_S, and is cached for the next time; this time the search runs on the words as typed.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -39,18 +40,21 @@ from core.schemas.tasks import IsoLanguage
 
 log = logging.getLogger("retrieval.intent")
 
-MAX_QUERY = 600                                  # characters: a brief or a project's description, not a full job post
+MAX_QUERY = 600  # characters: a brief or a project's description, not a full job post
 MEMORY_ENTRIES = 5000
-LLM_PER_RECRUITER_HOUR = 60                      # uncached reads; cached ones are free and unlimited
+LLM_PER_RECRUITER_HOUR = 60  # uncached reads; cached ones are free and unlimited
 LLM_PER_HOUR = 600
-WAIT_S = 8.0                                     # a search never waits longer than this for its reading
-READ_TIMEOUT_S = 180.0                           # a reading still finishing in the background is dropped after this
+WAIT_S = 8.0  # a search never waits longer than this for its reading
+READ_TIMEOUT_S = 180.0  # a reading still finishing in the background is dropped after this
 
 StatusKey = Literal["engineering_cycle", "licence", "master", "doctorate", "graduate", "other"]
 SchoolKey = Literal[tuple(key for key, _ in ESTABLISHMENTS)]  # type: ignore[valid-type]
 
-PROMPT = (Path(__file__).parent / "prompts" / "search.md").read_text(encoding="utf-8").replace(
-    "{schools}", "\n".join(f"- {key}: {', '.join(names)}" for key, names in ESTABLISHMENTS))
+PROMPT = (
+    (Path(__file__).parent / "prompts" / "search.md")
+    .read_text(encoding="utf-8")
+    .replace("{schools}", "\n".join(f"- {key}: {', '.join(names)}" for key, names in ESTABLISHMENTS))
+)
 
 
 class Said(BaseModel):
@@ -60,21 +64,26 @@ class Said(BaseModel):
 
 Cefr = Literal["A1", "A2", "B1", "B2", "C1", "C2"]
 Proficiency = Literal["native", "fluent", "professional", "conversational", "basic"]
-LEVEL_WORD = re.compile(r"^(.*?)[\s,]*\(?\b(A1|A2|B1|B2|C1|C2|native|fluent|professional|conversational|basic)\b\)?$",
-                        re.IGNORECASE)
+LEVEL_WORD = re.compile(
+    r"^(.*?)[\s,]*\(?\b(A1|A2|B1|B2|C1|C2|native|fluent|professional|conversational|basic)\b\)?$", re.IGNORECASE
+)
 
 
 class Spoken(BaseModel):
     """A spoken language a search asks for, on the CV extraction's scales (core/schemas/tasks.py LanguageLLM)."""
+
     language: str = Field(description="The language's name in English, e.g. English, French, Arabic")
     code: IsoLanguage | None = Field(None, description="Its ISO 639 code: en for English, fr for French, ar for Arabic")
-    cefr: Cefr | None = Field(None, description="The CEFR level asked, only if the search gives one or it is "
-                                                "unambiguous (TOEIC 900 → C1)")
+    cefr: Cefr | None = Field(
+        None, description="The CEFR level asked, only if the search gives one or it is " "unambiguous (TOEIC 900 → C1)"
+    )
     proficiency: Proficiency | None = Field(None, description="The level asked in words, only when no CEFR level is")
     # A plus, not "required": qwen3:4b read "must be able to speak English C1" as required = false (2026-10-28).
     plus: bool = Field(False, description="True only when the search marks the language as a plus or optional")
     # qwen3:4b gave "ENIS engineering students for a PFE" an English nobody typed (2026-10-28): what it copies is checked.
-    words: str = Field("", description="The words of the search that ask for it, copied exactly, e.g. 'anglais courant'")
+    words: str = Field(
+        "", description="The words of the search that ask for it, copied exactly, e.g. 'anglais courant'"
+    )
 
     @property
     def required(self) -> bool:
@@ -83,8 +92,13 @@ class Spoken(BaseModel):
     @property
     def label(self) -> str:
         """How the page names it: "English C1", "French (fluent)", "German"."""
-        return f"{self.language} {self.cefr}" if self.cefr else \
-            f"{self.language} ({self.proficiency})" if self.proficiency else self.language
+        return (
+            f"{self.language} {self.cefr}"
+            if self.cefr
+            else f"{self.language} ({self.proficiency})"
+            if self.proficiency
+            else self.language
+        )
 
     def sent(self) -> str:
         """As the page sends it back with an edited reading: its label, after its code ("en:English C1")."""
@@ -93,22 +107,32 @@ class Spoken(BaseModel):
     @classmethod
     def from_sent(cls, text: str, required: bool) -> Spoken | None:
         """A language the page sent back (`sent`), or one the recruiter typed ("English C1", "french fluent")."""
-        code, _, rest = text.strip().partition(":") if re.match(r"^[a-z]{2,3}:", text.strip()) else ("", "", text.strip())
+        code, _, rest = (
+            text.strip().partition(":") if re.match(r"^[a-z]{2,3}:", text.strip()) else ("", "", text.strip())
+        )
         m = LEVEL_WORD.match(rest)
         name, level = (m.group(1), m.group(2)) if m and m.group(1).strip() else (rest, None)
         name = re.sub(r"\s+", " ", name).strip()[:40]
         if not name:
             return None
         cefr = level.upper() if level and level.upper() in Cefr.__args__ else None
-        return cls(language=name, code=code if code in IsoLanguage.__args__ else None, cefr=cefr,
-                   proficiency=level.lower() if level and not cefr else None, plus=not required)
+        return cls(
+            language=name,
+            code=code if code in IsoLanguage.__args__ else None,
+            cefr=cefr,
+            proficiency=level.lower() if level and not cefr else None,
+            plus=not required,
+        )
 
 
 class Certified(BaseModel):
     """A certificate a search asks for, by the name the recruiter gives it (matched against the catalogue:
     retrieval/certificates.py)."""
-    name: str = Field(description="The certificate as the search names it, by its usual name or code: 'CCNA', "
-                                  "'AZ-900', 'PMP', or the issuer for any of its certificates: 'AWS'")
+
+    name: str = Field(
+        description="The certificate as the search names it, by its usual name or code: 'CCNA', "
+        "'AZ-900', 'PMP', or the issuer for any of its certificates: 'AWS'"
+    )
     plus: bool = Field(False, description="True only when the search marks the certificate as a plus or optional")
     words: str = Field("", description="The words of the search that ask for it, copied exactly, e.g. 'AWS certified'")
 
@@ -121,31 +145,55 @@ class Certified(BaseModel):
 
 
 class SearchIntent(BaseModel):
-    must_have: list[str] = Field(default_factory=list, max_length=8,
-                                 description="Skills the students must have, each by its usual name, one per item")
-    nice_to_have: list[str] = Field(default_factory=list, max_length=8,
-                                    description="Skills that are a plus but not required, each by its usual name")
-    locations: list[str] = Field(default_factory=list, max_length=4,
-                                 description="Cities, regions or countries where the students should be, as typed")
-    statuses: list[StatusKey] = Field(default_factory=list, max_length=3,
-                                      description="What the students study or are, only if said")
-    schools: list[SchoolKey] = Field(default_factory=list, max_length=5,  # type: ignore[valid-type]
-                                     description="Schools named, as their key")
-    topics: list[str] = Field(default_factory=list, max_length=6,
-                              description="What the work is about (a domain or kind of product), as typed")
-    names: list[str] = Field(default_factory=list, max_length=4,
-                             description="People or companies to find as written")
-    roles: list[str] = Field(default_factory=list, max_length=3,
-                             description="Job titles or kinds of role hired for, as typed")
-    languages: list[Spoken] = Field(default_factory=list, max_length=4,
-                                    description="Spoken languages the students should speak, with the level asked")
-    certifications: list[Certified] = Field(default_factory=list, max_length=4,
-                                            description="Certificates the students should hold")
-    stressed: list[str] = Field(default_factory=list, max_length=4,
-                                description="Skills of must_have or nice_to_have the search stresses as the most "
-                                            "important, copied as in those lists; usually empty")
-    said: list[Said] = Field(default_factory=list, max_length=20,
-                             description="For each item of the fields above, the words of the search it was read from")
+    must_have: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+        description="Skills the students must have, each by its usual name, one per item",
+    )
+    nice_to_have: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+        description="Skills that are a plus but not required, each by its usual name",
+    )
+    locations: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Cities, regions or countries where the students should be, as typed",
+    )
+    statuses: list[StatusKey] = Field(
+        default_factory=list, max_length=3, description="What the students study or are, only if said"
+    )
+    schools: list[SchoolKey] = Field(
+        default_factory=list,
+        max_length=5,  # type: ignore[valid-type]
+        description="Schools named, as their key",
+    )
+    topics: list[str] = Field(
+        default_factory=list, max_length=6, description="What the work is about (a domain or kind of product), as typed"
+    )
+    names: list[str] = Field(default_factory=list, max_length=4, description="People or companies to find as written")
+    roles: list[str] = Field(
+        default_factory=list, max_length=3, description="Job titles or kinds of role hired for, as typed"
+    )
+    languages: list[Spoken] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Spoken languages the students should speak, with the level asked",
+    )
+    certifications: list[Certified] = Field(
+        default_factory=list, max_length=4, description="Certificates the students should hold"
+    )
+    stressed: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Skills of must_have or nice_to_have the search stresses as the most "
+        "important, copied as in those lists; usually empty",
+    )
+    said: list[Said] = Field(
+        default_factory=list,
+        max_length=20,
+        description="For each item of the fields above, the words of the search it was read from",
+    )
 
     @property
     def skills(self) -> list[str]:
@@ -153,11 +201,23 @@ class SearchIntent(BaseModel):
         return [*self.must_have, *self.nice_to_have]
 
     def empty(self) -> bool:
-        return not (self.must_have or self.nice_to_have or self.locations or self.statuses or self.schools
-                    or self.topics or self.names or self.roles or self.languages or self.certifications)
+        return not (
+            self.must_have
+            or self.nice_to_have
+            or self.locations
+            or self.statuses
+            or self.schools
+            or self.topics
+            or self.names
+            or self.roles
+            or self.languages
+            or self.certifications
+        )
 
 
-VERSION = hashlib.sha256((PROMPT + json.dumps(SearchIntent.model_json_schema(), sort_keys=True)).encode()).hexdigest()[:16]
+VERSION = hashlib.sha256((PROMPT + json.dumps(SearchIntent.model_json_schema(), sort_keys=True)).encode()).hexdigest()[
+    :16
+]
 
 
 def fold(text: str) -> str:
@@ -186,11 +246,17 @@ def checked(intent: SearchIntent, q: str) -> SearchIntent:
         return [x for x in clean(items) if fold(x) in folded]
 
     spaced = re.sub(r"\s+", " ", folded)
-    languages = spoken([x for x in intent.languages                # asked in words of the search, or dropped
-                        if x.words.strip() and re.sub(r"\s+", " ", fold(x.words)).strip() in spaced])
+    languages = spoken(
+        [
+            x
+            for x in intent.languages  # asked in words of the search, or dropped
+            if x.words.strip() and re.sub(r"\s+", " ", fold(x.words)).strip() in spaced
+        ]
+    )
     spoken_keys = {fold(x.language) for x in languages}
-    certified = certificates_asked([x for x in intent.certifications
-                      if x.words.strip() and re.sub(r"\s+", " ", fold(x.words)).strip() in spaced])
+    certified = certificates_asked(
+        [x for x in intent.certifications if x.words.strip() and re.sub(r"\s+", " ", fold(x.words)).strip() in spaced]
+    )
     # A language is never a skill, nor a certificate asked ("AWS certified" is a certificate, not the skill AWS).
     spoken_keys |= {fold(x.name) for x in certified}
     must = [x for x in clean(intent.must_have) if fold(x) not in spoken_keys]
@@ -198,11 +264,19 @@ def checked(intent: SearchIntent, q: str) -> SearchIntent:
     nice = [x for x in clean(intent.nice_to_have) if fold(x) not in must_keys | spoken_keys]
     skill_keys = must_keys | {fold(x) for x in nice}
     stressed = [x for x in clean(intent.stressed) if fold(x) in skill_keys][:4]
-    out = SearchIntent(must_have=must, nice_to_have=nice, stressed=stressed, locations=typed(intent.locations)[:4],
-                       statuses=list(dict.fromkeys(intent.statuses)), schools=list(dict.fromkeys(intent.schools)),
-                       topics=[x for x in typed(intent.topics) if fold(x) not in skill_keys][:6],
-                       names=[x for x in typed(intent.names) if fold(x) not in skill_keys][:4],
-                       roles=typed(intent.roles)[:3], languages=languages, certifications=certified)
+    out = SearchIntent(
+        must_have=must,
+        nice_to_have=nice,
+        stressed=stressed,
+        locations=typed(intent.locations)[:4],
+        statuses=list(dict.fromkeys(intent.statuses)),
+        schools=list(dict.fromkeys(intent.schools)),
+        topics=[x for x in typed(intent.topics) if fold(x) not in skill_keys][:6],
+        names=[x for x in typed(intent.names) if fold(x) not in skill_keys][:4],
+        roles=typed(intent.roles)[:3],
+        languages=languages,
+        certifications=certified,
+    )
     return out.model_copy(update={"said": said_in(intent.said, out, q)})
 
 
@@ -239,10 +313,22 @@ def said_in(said: list[Said], intent: SearchIntent, q: str, also: list[str] = ()
     statuses and schools became) and words that are in the search (case, accents and spacing aside): the page underlines
     them there."""
     spaced = lambda s: re.sub(r"\s+", " ", fold(s)).strip()  # noqa: E731
-    items = {fold(x): x for x in [*intent.must_have, *intent.nice_to_have, *intent.locations, *intent.statuses,
-                                  *intent.schools, *intent.topics, *intent.names, *intent.roles,
-                                  *(x.language for x in intent.languages), *(x.name for x in intent.certifications),
-                                  *also]}
+    items = {
+        fold(x): x
+        for x in [
+            *intent.must_have,
+            *intent.nice_to_have,
+            *intent.locations,
+            *intent.statuses,
+            *intent.schools,
+            *intent.topics,
+            *intent.names,
+            *intent.roles,
+            *(x.language for x in intent.languages),
+            *(x.name for x in intent.certifications),
+            *also,
+        ]
+    }
     typed, out, seen = spaced(q), [], set()
     for s in said:
         item, words = items.get(fold(s.item.strip())), re.sub(r"\s+", " ", s.words).strip()[:60]
@@ -300,7 +386,7 @@ class SearchReader:
             self._remember(key, intent)
             asyncio.get_running_loop().create_task(self._touch(key))
             return intent, "database"
-        task = self.flying.get(key)                           # the same search, being read right now: share it
+        task = self.flying.get(key)  # the same search, being read right now: share it
         if task is None:
             if not self._budget(recruiter):
                 log.warning("search reading budget reached (%s): searching the words as typed", recruiter)
@@ -310,8 +396,10 @@ class SearchReader:
             task.add_done_callback(lambda _: self.flying.pop(key, None))
         try:
             intent = await asyncio.wait_for(asyncio.shield(task), WAIT_S)
-        except asyncio.TimeoutError:
-            log.info("the reading of %r is slow: searching the words as typed, the reading is kept for next time", normal)
+        except TimeoutError:
+            log.info(
+                "the reading of %r is slow: searching the words as typed, the reading is kept for next time", normal
+            )
             return None, "none"
         return intent, "model" if intent is not None else "none"
 
@@ -333,18 +421,26 @@ class SearchReader:
     async def _read_and_keep(self, key: str, normal: str, q: str) -> SearchIntent | None:
         """Asks the model, and keeps its reading (memory and database) even when nobody waits for it any more."""
         try:
-            result = await asyncio.wait_for(self.llm.structured(
-                system=PROMPT, user=f"Search: {q[:MAX_QUERY]}", schema=SearchIntent, max_output_tokens=600),
-                READ_TIMEOUT_S)
-        except Exception as exc:                              # never fail a search on the reading
+            result = await asyncio.wait_for(
+                self.llm.structured(
+                    system=PROMPT, user=f"Search: {q[:MAX_QUERY]}", schema=SearchIntent, max_output_tokens=600
+                ),
+                READ_TIMEOUT_S,
+            )
+        except Exception as exc:  # never fail a search on the reading
             log.warning("the model could not read the search %r: %s", normal, exc)
             return None
         intent = checked(result.value, q[:MAX_QUERY])
         self._remember(key, intent)
         try:
-            await self.pool.execute("""INSERT INTO search_intents(key, query, intent, model) VALUES($1,$2,$3,$4)
-                                       ON CONFLICT (key) DO NOTHING""", key, normal[:MAX_QUERY], intent.model_dump(),
-                                    self.llm.model)
+            await self.pool.execute(
+                """INSERT INTO search_intents(key, query, intent, model) VALUES($1,$2,$3,$4)
+                                       ON CONFLICT (key) DO NOTHING""",
+                key,
+                normal[:MAX_QUERY],
+                intent.model_dump(),
+                self.llm.model,
+            )
         except Exception:
             log.exception("could not keep the reading of %r", normal)
         return intent
@@ -356,7 +452,9 @@ class SearchReader:
         normal = normalize_query(q)
         if not normal or self.llm is None or not unmatched:
             return None
-        key = hashlib.sha256(f"{self.key(normal)}|recheck|{'|'.join(sorted(fold(x) for x in unmatched))}".encode()).hexdigest()
+        key = hashlib.sha256(
+            f"{self.key(normal)}|recheck|{'|'.join(sorted(fold(x) for x in unmatched))}".encode()
+        ).hexdigest()
         if key in self.memory:
             self.memory.move_to_end(key)
             return self.memory[key]
@@ -369,38 +467,49 @@ class SearchReader:
         if task is None:
             if not self._budget(recruiter):
                 return None
-            user = (f"Search: {q[:MAX_QUERY]}\n\nYour reading: {intent.model_dump_json()}\n\n"
-                    f"No student's profile lists these as skills: {', '.join(unmatched)}. Look at each again. A "
-                    "status, a degree, a school, a kind of experience (an internship, a PFE, a first job), a job title "
-                    "or role, or a domain is not a skill: put it in its own field, or leave it out. A real skill stays a must-have even "
-                    "if nobody has it. Answer with the whole reading.")
+            user = (
+                f"Search: {q[:MAX_QUERY]}\n\nYour reading: {intent.model_dump_json()}\n\n"
+                f"No student's profile lists these as skills: {', '.join(unmatched)}. Look at each again. A "
+                "status, a degree, a school, a kind of experience (an internship, a PFE, a first job), a job title "
+                "or role, or a domain is not a skill: put it in its own field, or leave it out. A real skill stays a must-have even "
+                "if nobody has it. Answer with the whole reading."
+            )
             task = asyncio.get_running_loop().create_task(self._recheck_and_keep(key, normal, q, user))
             self.flying[key] = task
             task.add_done_callback(lambda _: self.flying.pop(key, None))
         try:
             return await asyncio.wait_for(asyncio.shield(task), WAIT_S)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return None
 
     async def _recheck_and_keep(self, key: str, normal: str, q: str, user: str) -> SearchIntent | None:
         try:
-            result = await asyncio.wait_for(self.llm.structured(
-                system=PROMPT, user=user, schema=SearchIntent, max_output_tokens=600), READ_TIMEOUT_S)
+            result = await asyncio.wait_for(
+                self.llm.structured(system=PROMPT, user=user, schema=SearchIntent, max_output_tokens=600),
+                READ_TIMEOUT_S,
+            )
         except Exception as exc:
             log.warning("the model could not look again at the search %r: %s", normal, exc)
             return None
         again = checked(result.value, q[:MAX_QUERY])
         self._remember(key, again)
         try:
-            await self.pool.execute("""INSERT INTO search_intents(key, query, intent, model) VALUES($1,$2,$3,$4)
-                                       ON CONFLICT (key) DO NOTHING""", key, normal[:MAX_QUERY], again.model_dump(),
-                                    self.llm.model)
+            await self.pool.execute(
+                """INSERT INTO search_intents(key, query, intent, model) VALUES($1,$2,$3,$4)
+                                       ON CONFLICT (key) DO NOTHING""",
+                key,
+                normal[:MAX_QUERY],
+                again.model_dump(),
+                self.llm.model,
+            )
         except Exception:
             log.exception("could not keep the second reading of %r", normal)
         return again
 
     async def _touch(self, key: str) -> None:
         try:
-            await self.pool.execute("UPDATE search_intents SET uses = uses + 1, last_used_at = now() WHERE key = $1", key)
+            await self.pool.execute(
+                "UPDATE search_intents SET uses = uses + 1, last_used_at = now() WHERE key = $1", key
+            )
         except Exception:
             pass

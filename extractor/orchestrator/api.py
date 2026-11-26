@@ -1,4 +1,5 @@
 """HTTP API (spec 01 §17): job submission and status for API clients, plus admin endpoints."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -36,8 +37,15 @@ def build_api(app: App) -> FastAPI:
 
     # Every call, for the Requests tab: the route (not its ids), who called (X-Caller, else the address), the status and
     # how long it took. The dashboard's own polling and health checks are marked routine, so the page can hide them.
-    POLLING = ("/readyz", "/admin/nodes", "/admin/overview", "/admin/decisions", "/admin/traffic", "/admin/scoring",
-               "/healthz")
+    POLLING = (
+        "/readyz",
+        "/admin/nodes",
+        "/admin/overview",
+        "/admin/decisions",
+        "/admin/traffic",
+        "/admin/scoring",
+        "/healthz",
+    )
 
     @api.middleware("http")
     async def record(request: Request, call_next):
@@ -53,9 +61,16 @@ def build_api(app: App) -> FastAPI:
             if path != "/admin/traffic":
                 caller = request.headers.get("x-caller") or (request.client.host if request.client else "?")
                 size = int(request.headers.get("content-length") or 0) or None
-                app.traffic.note("in", "http", caller, f"{request.method} {path}", status=status,
-                                 ms=(time.perf_counter() - started) * 1000, size=size,
-                                 routine=request.method == "GET" and path in POLLING)
+                app.traffic.note(
+                    "in",
+                    "http",
+                    caller,
+                    f"{request.method} {path}",
+                    status=status,
+                    ms=(time.perf_counter() - started) * 1000,
+                    size=size,
+                    routine=request.method == "GET" and path in POLLING,
+                )
 
     @api.get("/healthz")
     async def healthz():
@@ -64,13 +79,24 @@ def build_api(app: App) -> FastAPI:
     @api.get("/readyz")
     async def readyz():
         from orchestrator.ontology import index_status
+
         status = await index_status(app.pool, settings.embed_model)
-        return {"ready": status["ready"], "ontology": status, "nodes": sum(1 for n in app.nodes.values() if n.status == "active"),
-                "mode": settings.mode, "release": settings.fog_build or None}
+        return {
+            "ready": status["ready"],
+            "ontology": status,
+            "nodes": sum(1 for n in app.nodes.values() if n.status == "active"),
+            "mode": settings.mode,
+            "release": settings.fog_build or None,
+        }
 
     @api.post("/v1/jobs", status_code=202, dependencies=[Depends(require_key)])
-    async def submit(file: UploadFile = File(...), priority: int = Form(5), profile: str = Form("staged"),
-                     client_ref: str | None = Form(None), source: str = Form("api")):
+    async def submit(
+        file: UploadFile = File(...),
+        priority: int = Form(5),
+        profile: str = Form("staged"),
+        client_ref: str | None = Form(None),
+        source: str = Form("api"),
+    ):
         """A CV (profile staged or one_shot), or a job posting or PFE book (profile offers: PDF, DOCX, or pasted text
         as a text/plain file)."""
         limit = pipeline.max_file_bytes(settings, profile)
@@ -88,12 +114,22 @@ def build_api(app: App) -> FastAPI:
         key = f"quarantine/{job_id}.{kind.extension}"
         await app.blobs.put(key, data)
         async with app.pool.acquire() as conn:
-            await conn.execute("""INSERT INTO jobs(id, source, client_ref, status, profile, priority, pipeline_version,
+            await conn.execute(
+                """INSERT INTO jobs(id, source, client_ref, status, profile, priority, pipeline_version,
                 source_sha256, blob_key, content_type, size_bytes, deadline_at)
-                VALUES($1,$11,$2,'queued',$3,$4,$5,$6,$7,$8,$9,$10)""", job_id, client_ref,
-                               profile, max(0, min(9, priority)),
-                               settings.pipeline_version, hashlib.sha256(data).hexdigest(), key, kind.mime, len(data),
-                               dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=pipeline.job_deadline_s(settings, profile)), source)
+                VALUES($1,$11,$2,'queued',$3,$4,$5,$6,$7,$8,$9,$10)""",
+                job_id,
+                client_ref,
+                profile,
+                max(0, min(9, priority)),
+                settings.pipeline_version,
+                hashlib.sha256(data).hexdigest(),
+                key,
+                kind.mime,
+                len(data),
+                dt.datetime.now(dt.UTC) + dt.timedelta(seconds=pipeline.job_deadline_s(settings, profile)),
+                source,
+            )
         await app.advance(job_id)
         skill_links.on_upload(app, profile)
         # Submitted over HTTP, not through the queue: a message holds the job so a scaled-to-zero app stays up until
@@ -101,7 +137,7 @@ def build_api(app: App) -> FastAPI:
         if settings.inbox_hold_until_settled and getattr(app, "inbox", None):
             try:
                 await app.inbox.enqueue_resume(job_id)
-            except Exception:                           # the job runs anyway; it may just stop if the app scales down
+            except Exception:  # the job runs anyway; it may just stop if the app scales down
                 log.warning("job %s: no hold message (queue unavailable)", job_id, exc_info=True)
         return {"job_id": str(job_id), "status": "queued"}
 
@@ -111,14 +147,32 @@ def build_api(app: App) -> FastAPI:
             job = await conn.fetchrow("SELECT * FROM jobs WHERE id=$1", job_id)
             if job is None:
                 raise HTTPException(404, "not found")
-            tasks = await conn.fetch("""SELECT t.type, t.segment_id, t.status, a.executor, a.node_id, a.duration_ms
+            tasks = await conn.fetch(
+                """SELECT t.type, t.segment_id, t.status, a.executor, a.node_id, a.duration_ms
                 FROM tasks t LEFT JOIN LATERAL (SELECT executor, node_id, duration_ms FROM task_attempts
-                WHERE task_id=t.id ORDER BY assigned_at DESC LIMIT 1) a ON true WHERE t.job_id=$1 ORDER BY t.created_at""", job_id)
-        return {"id": str(job["id"]), "status": job["status"], "phase": job["phase"],
-                "error": {"code": job["error_code"], "detail": job["error_detail"]} if job["error_code"] else None,
-                "created_at": job["created_at"], "started_at": job["started_at"], "completed_at": job["completed_at"],
-                "tasks": [{"type": t["type"], "segment": t["segment_id"], "status": t["status"], "executor": t["executor"],
-                           "node": str(t["node_id"])[:8] if t["node_id"] else None, "ms": t["duration_ms"]} for t in tasks]}
+                WHERE task_id=t.id ORDER BY assigned_at DESC LIMIT 1) a ON true WHERE t.job_id=$1 ORDER BY t.created_at""",
+                job_id,
+            )
+        return {
+            "id": str(job["id"]),
+            "status": job["status"],
+            "phase": job["phase"],
+            "error": {"code": job["error_code"], "detail": job["error_detail"]} if job["error_code"] else None,
+            "created_at": job["created_at"],
+            "started_at": job["started_at"],
+            "completed_at": job["completed_at"],
+            "tasks": [
+                {
+                    "type": t["type"],
+                    "segment": t["segment_id"],
+                    "status": t["status"],
+                    "executor": t["executor"],
+                    "node": str(t["node_id"])[:8] if t["node_id"] else None,
+                    "ms": t["duration_ms"],
+                }
+                for t in tasks
+            ],
+        }
 
     @api.delete("/v1/jobs/{job_id}", status_code=204, dependencies=[Depends(require_key)])
     async def erase(job_id: uuid.UUID):
@@ -137,6 +191,7 @@ def build_api(app: App) -> FastAPI:
     @api.get("/v1/jobs/{job_id}/export/talentmatch", dependencies=[Depends(require_key)])
     async def export_talentmatch(job_id: uuid.UUID):
         from orchestrator.export import talentmatch_export
+
         async with app.pool.acquire() as conn:
             try:
                 return JSONResponse(await talentmatch_export(app, conn, job_id))
@@ -144,14 +199,24 @@ def build_api(app: App) -> FastAPI:
                 raise HTTPException(409, str(exc)) from exc
 
     @api.post("/admin/enrollment-tokens", dependencies=[Depends(require_key)])
-    async def enrollment_token(display_name: str = Form(...), trust_tier: str = Form("trusted"), region: str = Form("tn"),
-                               ttl_s: int = Form(3600)):
+    async def enrollment_token(
+        display_name: str = Form(...),
+        trust_tier: str = Form("trusted"),
+        region: str = Form("tn"),
+        ttl_s: int = Form(3600),
+    ):
         token = secrets.token_urlsafe(24)
         async with app.pool.acquire() as conn:
-            await conn.execute("""INSERT INTO enrollment_tokens(id, token_hash, trust_tier, region, display_name, created_by,
-                expires_at) VALUES($1,$2,$3,$4,$5,'admin',$6)""", uuid.uuid4(), hashlib.sha256(token.encode()).digest(),
-                               trust_tier, region, display_name,
-                               dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=min(ttl_s, 86400)))
+            await conn.execute(
+                """INSERT INTO enrollment_tokens(id, token_hash, trust_tier, region, display_name, created_by,
+                expires_at) VALUES($1,$2,$3,$4,$5,'admin',$6)""",
+                uuid.uuid4(),
+                hashlib.sha256(token.encode()).digest(),
+                trust_tier,
+                region,
+                display_name,
+                dt.datetime.now(dt.UTC) + dt.timedelta(seconds=min(ttl_s, 86400)),
+            )
         return {"token": token, "expires_in_s": min(ttl_s, 86400)}
 
     @api.get("/admin/nodes", dependencies=[Depends(require_key)])
@@ -160,18 +225,37 @@ def build_api(app: App) -> FastAPI:
         for live in app.nodes.values():
             v = live.view
             caps = v.capabilities
-            out.append({"id": v.id, "name": live.name, "status": live.status, "tier": v.trust_tier, "active": v.active,
-                        "max_concurrency": v.max_concurrency, "rtt_ms": round(v.rtt_ms, 1), "paused": v.paused,
-                        "battery": None if v.battery_level is None else {"level": v.battery_level, "charging": v.charging},
-                        "util": round(v.util, 2), "task_types": caps.get("task_types", []),
-                        "model": caps.get("llm") or caps.get("embedder"), "hardware": caps.get("hardware"),
-                        "excluded": caps.get("outdated") or caps.get("no_llm") or caps.get("no_embedding"),
-                        "release": caps.get("release") or None, "outdated": bool(caps.get("outdated")),
-                        "scores": qos.node_scores(v, [n.view for n in app.nodes.values()]),
-                        "stats": {t: {"reliability": round(s.reliability, 3), "throughput": s.throughput,
-                                      "assignments": s.assignments, "consecutive_failures": s.consecutive_failures,
-                                      "cooldown": bool(s.cooldown_until and s.cooldown_until > dt.datetime.now().timestamp())}
-                                  for t, s in v.stats.items()}})
+            out.append(
+                {
+                    "id": v.id,
+                    "name": live.name,
+                    "status": live.status,
+                    "tier": v.trust_tier,
+                    "active": v.active,
+                    "max_concurrency": v.max_concurrency,
+                    "rtt_ms": round(v.rtt_ms, 1),
+                    "paused": v.paused,
+                    "battery": None if v.battery_level is None else {"level": v.battery_level, "charging": v.charging},
+                    "util": round(v.util, 2),
+                    "task_types": caps.get("task_types", []),
+                    "model": caps.get("llm") or caps.get("embedder"),
+                    "hardware": caps.get("hardware"),
+                    "excluded": caps.get("outdated") or caps.get("no_llm") or caps.get("no_embedding"),
+                    "release": caps.get("release") or None,
+                    "outdated": bool(caps.get("outdated")),
+                    "scores": qos.node_scores(v, [n.view for n in app.nodes.values()]),
+                    "stats": {
+                        t: {
+                            "reliability": round(s.reliability, 3),
+                            "throughput": s.throughput,
+                            "assignments": s.assignments,
+                            "consecutive_failures": s.consecutive_failures,
+                            "cooldown": bool(s.cooldown_until and s.cooldown_until > dt.datetime.now().timestamp()),
+                        }
+                        for t, s in v.stats.items()
+                    },
+                }
+            )
         return out
 
     @api.get("/admin/traffic", dependencies=[Depends(require_key)])
@@ -182,13 +266,35 @@ def build_api(app: App) -> FastAPI:
     @api.get("/admin/scoring", dependencies=[Depends(require_key)])
     async def scoring():
         """How a laptop is chosen for a task (orchestrator/qos.py), with the numbers this orchestrator runs on."""
-        return {"weights": qos.WEIGHTS, "prior_weight": qos.PRIOR_WEIGHT, "half_life_s": qos.HALF_LIFE_S,
-                "quant_speed": qos.QUANT_SPEED, "explore_c": settings.explore_c, "affinity_bonus": settings.affinity_bonus,
-                "min_battery": 30.0, "hedge_types": [t.strip() for t in settings.hedge_types.split(",") if t.strip()],
-                "hedge_min_s": settings.hedge_min_s, "max_attempts": settings.max_attempts,
-                "classes": {t: qos.weight_class(t) for t in ("ingest", "segment", "one_shot", "extract.experience",
-                                                             "link_skills", "summarize.profile", "review", "cleanup",
-                                                             "place", "merge", "embed.segment", "link_embed")}}
+        return {
+            "weights": qos.WEIGHTS,
+            "prior_weight": qos.PRIOR_WEIGHT,
+            "half_life_s": qos.HALF_LIFE_S,
+            "quant_speed": qos.QUANT_SPEED,
+            "explore_c": settings.explore_c,
+            "affinity_bonus": settings.affinity_bonus,
+            "min_battery": 30.0,
+            "hedge_types": [t.strip() for t in settings.hedge_types.split(",") if t.strip()],
+            "hedge_min_s": settings.hedge_min_s,
+            "max_attempts": settings.max_attempts,
+            "classes": {
+                t: qos.weight_class(t)
+                for t in (
+                    "ingest",
+                    "segment",
+                    "one_shot",
+                    "extract.experience",
+                    "link_skills",
+                    "summarize.profile",
+                    "review",
+                    "cleanup",
+                    "place",
+                    "merge",
+                    "embed.segment",
+                    "link_embed",
+                )
+            },
+        }
 
     @api.get("/admin/decisions", dependencies=[Depends(require_key)])
     async def decisions(limit: int = 50):
@@ -198,8 +304,12 @@ def build_api(app: App) -> FastAPI:
     async def admin_jobs(status: str = "stalled", limit: int = 100):
         """Jobs by status; `stalled` lists the ones parked after repeated failures on our side."""
         async with app.pool.acquire() as conn:
-            rows = await conn.fetch("""SELECT id, source, status, phase, error_code, error_detail, system_retries,
-                created_at, updated_at FROM jobs WHERE status=$1 ORDER BY updated_at DESC LIMIT $2""", status, min(limit, 500))
+            rows = await conn.fetch(
+                """SELECT id, source, status, phase, error_code, error_detail, system_retries,
+                created_at, updated_at FROM jobs WHERE status=$1 ORDER BY updated_at DESC LIMIT $2""",
+                status,
+                min(limit, 500),
+            )
         return [dict(r) | {"id": str(r["id"])} for r in rows]
 
     @api.post("/admin/jobs/{job_id}/retry", dependencies=[Depends(require_key)])
@@ -220,9 +330,12 @@ def build_api(app: App) -> FastAPI:
         """Read a finished or refused CV again from its stored file, skipping the "not a resume" gate. Only the
         owner may ask: the admin app checks that before calling (OWNER_EMAIL), and names them here for the log."""
         reason = await app.reextract_job(job_id, requested_by.strip().lower())
-        messages = {"not_found": (404, "no such CV job"), "busy": (409, "this CV is being read right now"),
-                    "no_clean_file": (409, "this CV never passed the virus scan: there is no file to read again"),
-                    "file_gone": (410, "the stored file of this CV is no longer kept")}
+        messages = {
+            "not_found": (404, "no such CV job"),
+            "busy": (409, "this CV is being read right now"),
+            "no_clean_file": (409, "this CV never passed the virus scan: there is no file to read again"),
+            "file_gone": (410, "the stored file of this CV is no longer kept"),
+        }
         if reason:
             status, text = messages[reason]
             raise HTTPException(status, text)
@@ -241,6 +354,7 @@ def build_api(app: App) -> FastAPI:
     async def admin_overview():
         """The queue and the health of the system, for the admin app (orchestrator/admin.py)."""
         from orchestrator.admin import overview
+
         return await overview(app)
 
     # The admin app's email allowlist (it also always allows its ADMIN_BOOTSTRAP_EMAILS).
@@ -253,6 +367,7 @@ def build_api(app: App) -> FastAPI:
     @api.get("/admin/admins/check", dependencies=[Depends(require_key)])
     async def check_admin(email: str):
         from orchestrator.admin import normalize_email
+
         try:
             email = normalize_email(email)
         except ValueError:
@@ -263,13 +378,18 @@ def build_api(app: App) -> FastAPI:
     @api.post("/admin/admins", status_code=201, dependencies=[Depends(require_key)])
     async def add_admin(email: str = Form(...), added_by: str = Form(...)):
         from orchestrator.admin import normalize_email
+
         try:
             email = normalize_email(email)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         async with app.pool.acquire() as conn:
-            await conn.execute("""INSERT INTO admin_users(email, added_by) VALUES($1,$2)
-                ON CONFLICT (email) DO NOTHING""", email, added_by[:254])
+            await conn.execute(
+                """INSERT INTO admin_users(email, added_by) VALUES($1,$2)
+                ON CONFLICT (email) DO NOTHING""",
+                email,
+                added_by[:254],
+            )
         return {"email": email}
 
     @api.delete("/admin/admins/{email}", dependencies=[Depends(require_key)])

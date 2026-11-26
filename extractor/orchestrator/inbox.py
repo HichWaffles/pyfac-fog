@@ -4,6 +4,7 @@ idempotently by job_id. The queue is the source of truth and nothing in it expir
 queued until it becomes a job, however long the orchestrator, Postgres or storage are down. Only a message that can
 never be processed (unreadable, or breaking the submission rules) moves to the poison queue, which never expires
 either, for a person to read."""
+
 from __future__ import annotations
 
 import asyncio
@@ -41,12 +42,13 @@ def _decode(text: str) -> dict:
     try:
         return json.loads(base64.b64decode(text, validate=True))
     except (ValueError, json.JSONDecodeError):
-        return json.loads(text)             # tolerate un-encoded messages
+        return json.loads(text)  # tolerate un-encoded messages
 
 
 class Inbox:
     def __init__(self, app):
         from azure.storage.queue.aio import QueueClient
+
         s = app.settings
         self.app = app
         if s.azure_storage_connection_string:
@@ -54,6 +56,7 @@ class Inbox:
             self.poison = QueueClient.from_connection_string(s.azure_storage_connection_string, s.inbox_poison_queue)
         else:
             from azure.identity.aio import DefaultAzureCredential
+
             cred = DefaultAzureCredential()
             self.queue = QueueClient(s.queue_account_url, s.inbox_queue, credential=cred)
             self.poison = QueueClient(s.queue_account_url, s.inbox_poison_queue, credential=cred)
@@ -69,6 +72,7 @@ class Inbox:
 
     async def run(self) -> None:
         from azure.core.exceptions import ResourceExistsError
+
         for q in (self.queue, self.poison):
             try:
                 await q.create_queue()
@@ -77,8 +81,11 @@ class Inbox:
             except Exception as exc:
                 # On Azure the queues come from infra/setup-storage.sh and the app's roles only cover their messages,
                 # so creating one is refused (403). Never fatal: the loop below retries until the queue can be read.
-                log.info("inbox: queue %s not created (%s); using it as it is", q.queue_name,
-                         getattr(exc, "status_code", None) or type(exc).__name__)
+                log.info(
+                    "inbox: queue %s not created (%s); using it as it is",
+                    q.queue_name,
+                    getattr(exc, "status_code", None) or type(exc).__name__,
+                )
         last_renewal = 0.0
         while True:
             try:
@@ -86,7 +93,10 @@ class Inbox:
             except Exception:
                 log.exception("inbox drain failed")
             # Held messages are renewed well before their invisibility runs out, and released once their job settles.
-            if self.held and asyncio.get_running_loop().time() - last_renewal >= self.app.settings.inbox_visibility_s / 3:
+            if (
+                self.held
+                and asyncio.get_running_loop().time() - last_renewal >= self.app.settings.inbox_visibility_s / 3
+            ):
                 try:
                     await self.renew_held()
                 except Exception:
@@ -97,8 +107,9 @@ class Inbox:
     async def drain_once(self) -> int:
         s = self.app.settings
         handled = 0
-        async for msg in self.queue.receive_messages(messages_per_page=32, visibility_timeout=s.inbox_visibility_s,
-                                                     max_messages=32):
+        async for msg in self.queue.receive_messages(
+            messages_per_page=32, visibility_timeout=s.inbox_visibility_s, max_messages=32
+        ):
             handled += 1
             try:
                 body = SubmitMessage.model_validate(_decode(msg.content))
@@ -114,7 +125,11 @@ class Inbox:
                 log.log(level, "inbox message failed (attempt %d); it stays queued", msg.dequeue_count, exc_info=True)
                 continue
             # Only after the job row is committed; with INBOX_HOLD_UNTIL_SETTLED, only once the job has settled.
-            if s.inbox_hold_until_settled and body.type in ("submit", "resume") and not await self._settled(body.job_id):
+            if (
+                s.inbox_hold_until_settled
+                and body.type in ("submit", "resume")
+                and not await self._settled(body.job_id)
+            ):
                 await self._hold(body.job_id, msg.id, msg.pop_receipt)
             else:
                 await self.queue.delete_message(msg)
@@ -139,6 +154,7 @@ class Inbox:
     async def renew_held(self) -> None:
         """Each held message: deleted if its job has settled, else kept invisible for another INBOX_VISIBILITY_S."""
         from azure.core.exceptions import ResourceNotFoundError
+
         s = self.app.settings
         for job_id, (message_id, receipt) in list(self.held.items()):
             try:
@@ -147,7 +163,9 @@ class Inbox:
                     del self.held[job_id]
                     self.stats["released"] += 1
                 else:
-                    updated = await self.queue.update_message(message_id, receipt, visibility_timeout=s.inbox_visibility_s)
+                    updated = await self.queue.update_message(
+                        message_id, receipt, visibility_timeout=s.inbox_visibility_s
+                    )
                     self.held[job_id] = (message_id, updated.pop_receipt)
             except ResourceNotFoundError:
                 # The receipt went stale (the message became visible and someone received it): forget it here; it is
@@ -157,8 +175,9 @@ class Inbox:
     async def enqueue_resume(self, job_id: uuid.UUID) -> None:
         """A message that holds a resumed job (a stalled job retried from the admin app) until it settles, so a
         scaled-to-zero app stays up to finish it."""
-        await self.queue.send_message(base64.b64encode(json.dumps(
-            {"v": 1, "type": "resume", "job_id": str(job_id)}).encode()).decode())
+        await self.queue.send_message(
+            base64.b64encode(json.dumps({"v": 1, "type": "resume", "job_id": str(job_id)}).encode()).decode()
+        )
 
     async def hold_while(self, work):
         """Awaits `work` (a coroutine that is not a job, e.g. a skill-links run) with a message held until it ends, so a
@@ -168,7 +187,7 @@ class Inbox:
         try:
             try:
                 await self.enqueue_resume(token)
-            except Exception:                           # the work runs anyway, unheld
+            except Exception:  # the work runs anyway, unheld
                 log.warning("no hold message for background work (queue unavailable)", exc_info=True)
             return await work
         finally:
@@ -187,12 +206,12 @@ class Inbox:
             self.stats["erased"] += 1
             return
         if m.type == "resume":
-            return                                    # only holds its job (drain_once); the job resumes on its own
+            return  # only holds its job (drain_once); the job resumes on its own
         if m.type != "submit" or m.content_type not in (PDF_MIME, DOCX_MIME) or not m.blob_key:
             raise ValueError(f"unsupported message type/content: {m.type} {m.content_type}")
         async with app.pool.acquire() as conn:
             if await conn.fetchval("SELECT 1 FROM jobs WHERE id=$1", m.job_id):
-                self.stats["duplicate"] += 1          # redelivery: the job exists (its file may already be in clean/)
+                self.stats["duplicate"] += 1  # redelivery: the job exists (its file may already be in clean/)
                 return
             if await conn.fetchval("SELECT 1 FROM erased_jobs WHERE job_id=$1", m.job_id):
                 # Withdrawn by the student (replaced or deleted) before it was picked up: dropped, file included.
@@ -223,9 +242,19 @@ class Inbox:
                    content_type, size_bytes, deadline_at, error_code, completed_at)
                    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,CASE WHEN $12::text IS NULL THEN NULL ELSE now() END)
                    ON CONFLICT (id) DO NOTHING""",
-                m.job_id, m.source, m.client_ref, "failed" if failed else "queued", max(0, min(9, m.priority)),
-                s.pipeline_version, m.sha256, m.blob_key, m.content_type, m.size_bytes,
-                dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=s.job_deadline_s), failed)
+                m.job_id,
+                m.source,
+                m.client_ref,
+                "failed" if failed else "queued",
+                max(0, min(9, m.priority)),
+                s.pipeline_version,
+                m.sha256,
+                m.blob_key,
+                m.content_type,
+                m.size_bytes,
+                dt.datetime.now(dt.UTC) + dt.timedelta(seconds=s.job_deadline_s),
+                failed,
+            )
         if result.endswith("0"):
             self.stats["duplicate"] += 1
             return False

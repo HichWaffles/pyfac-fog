@@ -6,6 +6,7 @@ On a laptop it normally runs in Docker (node/Dockerfile, node/docker-compose.yml
 environment variable. First run: generates a P-256 key, enrolls (port 8444) and stores key + certificate under --data-dir. Then it keeps
 one mutual-TLS Session open (port 8443): heartbeats, verified Assigns, local execution with Ollama, signed Results.
 --simulate-* flags make a laptop slow or flaky for the QoS benchmarks."""
+
 from __future__ import annotations
 
 import argparse
@@ -37,9 +38,13 @@ from core.text.file_type import DOCX_MIME, PDF_MIME
 
 log = logging.getLogger("node")
 AGENT_VERSION = "1.0.0"
-OPTIONS = [("grpc.keepalive_time_ms", 20000), ("grpc.keepalive_timeout_ms", 10000),
-           ("grpc.keepalive_permit_without_calls", 1), ("grpc.max_receive_message_length", 4 * 1024 * 1024),
-           ("grpc.max_send_message_length", 4 * 1024 * 1024)]
+OPTIONS = [
+    ("grpc.keepalive_time_ms", 20000),
+    ("grpc.keepalive_timeout_ms", 10000),
+    ("grpc.keepalive_permit_without_calls", 1),
+    ("grpc.max_receive_message_length", 4 * 1024 * 1024),
+    ("grpc.max_send_message_length", 4 * 1024 * 1024),
+]
 
 
 class NodeRefused(Exception):
@@ -67,8 +72,9 @@ class Agent:
         self.dir = Path(args.data_dir)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.llm = llm or OllamaClient(args.model, args.ollama_url)
-        self.embedder = embedder or OllamaEmbedder(args.embed_model, 256, base_url=args.ollama_url,
-                                                         keep_alive=args.embed_keep_alive)
+        self.embedder = embedder or OllamaEmbedder(
+            args.embed_model, 256, base_url=args.ollama_url, keep_alive=args.embed_keep_alive
+        )
         self.slots = asyncio.Semaphore(args.max_concurrency)
         self.running: dict[str, asyncio.Task] = {}
         self.out: asyncio.Queue = asyncio.Queue()
@@ -96,16 +102,24 @@ class Agent:
 
     def capabilities(self) -> dict:
         # A node advertises only what it runs: the LLM worker image has no embedder, the embedding image no LLM.
-        caps = {"task_types": self.task_types(), "max_concurrency": self.args.max_concurrency,
-                "power": "battery" if self._battery() else "mains"}
+        caps = {
+            "task_types": self.task_types(),
+            "max_concurrency": self.args.max_concurrency,
+            "power": "battery" if self._battery() else "mains",
+        }
         if self.runs_llm():
             caps["llm"] = {"model": self.args.model, "context_tokens": 16384, "structured_output": True}
-            caps["documents"] = {"formats": [PDF_MIME, DOCX_MIME], "max_bytes": 8 * 1024 * 1024,
-                                 "ocr_languages": ["eng", "fra"]}
+            caps["documents"] = {
+                "formats": [PDF_MIME, DOCX_MIME],
+                "max_bytes": 8 * 1024 * 1024,
+                "ocr_languages": ["eng", "fra"],
+            }
         if self.runs_embeddings():
             # The embedder this agent actually holds: the orchestrator refuses embedding work from another model.
-            caps["embedder"] = {"model": getattr(self.embedder, "model_id", self.args.embed_model),
-                                "dim": getattr(self.embedder, "dim", 256)}
+            caps["embedder"] = {
+                "model": getattr(self.embedder, "model_id", self.args.embed_model),
+                "dim": getattr(self.embedder, "dim", 256),
+            }
         return caps
 
     # ── identity ──────────────────────────────────────────────────────
@@ -113,14 +127,21 @@ class Agent:
         path = self.dir / "node.key"
         if not path.exists():
             key = ec.generate_private_key(ec.SECP256R1())
-            path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                               serialization.NoEncryption()))
+            path.write_bytes(
+                key.private_bytes(
+                    serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+                )
+            )
         return serialization.load_pem_private_key(path.read_bytes(), password=None)
 
     def _csr(self, key) -> str:
-        return (x509.CertificateSigningRequestBuilder()
-                .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, self.args.name)]))
-                .sign(key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode())
+        return (
+            x509.CertificateSigningRequestBuilder()
+            .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, self.args.name)]))
+            .sign(key, hashes.SHA256())
+            .public_bytes(serialization.Encoding.PEM)
+            .decode()
+        )
 
     async def enroll(self) -> None:
         if (self.dir / "node.crt").exists():
@@ -130,11 +151,17 @@ class Agent:
             raise SystemExit("not enrolled yet: pass --enroll-token")
         ca = Path(self.args.ca).read_bytes()
         creds = grpc.ssl_channel_credentials(root_certificates=ca)
-        async with grpc.aio.secure_channel(f"{self.args.orchestrator}:{self.args.enroll_port}", creds,
-                                           options=self._options()) as ch:
-            resp = await pbg.EnrollmentStub(ch).Enroll(pb.EnrollRequest(
-                token=self.args.enroll_token, csr_pem=self._csr(self._key()),
-                capabilities_json=json.dumps(self.capabilities()).encode(), agent_version=AGENT_VERSION))
+        async with grpc.aio.secure_channel(
+            f"{self.args.orchestrator}:{self.args.enroll_port}", creds, options=self._options()
+        ) as ch:
+            resp = await pbg.EnrollmentStub(ch).Enroll(
+                pb.EnrollRequest(
+                    token=self.args.enroll_token,
+                    csr_pem=self._csr(self._key()),
+                    capabilities_json=json.dumps(self.capabilities()).encode(),
+                    agent_version=AGENT_VERSION,
+                )
+            )
         (self.dir / "node.crt").write_text(resp.cert_pem)
         (self.dir / "ca.crt").write_text(resp.ca_pem)
         (self.dir / "keys.json").write_text(json.dumps(list(resp.orchestrator_signing_keys)))
@@ -145,10 +172,14 @@ class Agent:
         target = f"{self.args.orchestrator}:{self.args.port}"
         if self.args.insecure_dev:
             return grpc.aio.insecure_channel(target, options=self._options())
-        key = self._key().private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                        serialization.NoEncryption())
-        creds = grpc.ssl_channel_credentials(root_certificates=(self.dir / "ca.crt").read_bytes(),
-                                             private_key=key, certificate_chain=(self.dir / "node.crt").read_bytes())
+        key = self._key().private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        )
+        creds = grpc.ssl_channel_credentials(
+            root_certificates=(self.dir / "ca.crt").read_bytes(),
+            private_key=key,
+            certificate_chain=(self.dir / "node.crt").read_bytes(),
+        )
         return grpc.aio.secure_channel(target, creds, options=self._options())
 
     def _metadata(self):
@@ -157,8 +188,11 @@ class Agent:
         node_id = self.dir / "dev_node_id"
         if not node_id.exists():
             node_id.write_text(str(uuid.uuid4()))
-        return (("x-dev-token", self.args.dev_token), ("x-node-id", node_id.read_text().strip()),
-                ("x-node-name", self.args.name))
+        return (
+            ("x-dev-token", self.args.dev_token),
+            ("x-node-id", node_id.read_text().strip()),
+            ("x-node-name", self.args.name),
+        )
 
     # ── session ───────────────────────────────────────────────────────
     async def ensure_models(self) -> None:
@@ -173,7 +207,9 @@ class Agent:
                     log.warning("waiting for Ollama at %s", self.args.ollama_url)
                     await asyncio.sleep(delay)
                     delay = min(30.0, delay * 1.5)
-            needed = ([self.args.model] if self.runs_llm() else []) + ([self.args.embed_model] if self.runs_embeddings() else [])
+            needed = ([self.args.model] if self.runs_llm() else []) + (
+                [self.args.embed_model] if self.runs_embeddings() else []
+            )
             for model in needed:
                 if model in have or f"{model}:latest" in have:
                     continue
@@ -200,14 +236,18 @@ class Agent:
         self.paused = True
         for attempt_id in list(self.running):
             self._cancel(attempt_id)
-            self.out.put_nowait(pb.NodeMessage(id=str(uuid.uuid4()), fail=pb.Fail(
-                attempt_id=attempt_id, code="released", detail="node shutting down")))
+            self.out.put_nowait(
+                pb.NodeMessage(
+                    id=str(uuid.uuid4()),
+                    fail=pb.Fail(attempt_id=attempt_id, code="released", detail="node shutting down"),
+                )
+            )
         self.out.put_nowait(self._heartbeat_message())
         asyncio.get_running_loop().call_later(5.0, self._force_close)
 
     def _force_close(self) -> None:
         if self._call is not None and not self._call.done():
-            self._call.cancel()                            # the orchestrator never closed the session
+            self._call.cancel()  # the orchestrator never closed the session
 
     async def run(self) -> None:
         if self.args.pull_models:
@@ -222,7 +262,7 @@ class Agent:
                 if self.stopping.is_set():
                     return
             except NodeRefused:
-                raise                                    # e.g. an identity a subclass found unusable: no retrying
+                raise  # e.g. an identity a subclass found unusable: no retrying
             except grpc.aio.AioRpcError as exc:
                 if exc.code() in (grpc.StatusCode.PERMISSION_DENIED, grpc.StatusCode.UNAUTHENTICATED):
                     raise NodeRefused(f"orchestrator refused this node: {exc.code().name} {exc.details()}") from exc
@@ -240,12 +280,13 @@ class Agent:
         """Certificates last 24 h: renew with a fresh key when < RENEW_BELOW_H remain (spec 01 §13.2)."""
         if self.args.insecure_dev or self._cert_expires_in_h() > self.args.renew_below_h:
             return False
-        if time.time() - self._renewed_at < 600:          # never loop on renewals (e.g. a threshold above the TTL)
+        if time.time() - self._renewed_at < 600:  # never loop on renewals (e.g. a threshold above the TTL)
             return False
         new_key = ec.generate_private_key(ec.SECP256R1())
         resp = await stub.Renew(pb.RenewRequest(csr_pem=self._csr(new_key)))
-        key_pem = new_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                        serialization.NoEncryption())
+        key_pem = new_key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        )
         (self.dir / "node.key.new").write_bytes(key_pem)
         (self.dir / "node.crt.new").write_text(resp.cert_pem)
         os.replace(self.dir / "node.key.new", self.dir / "node.key")
@@ -259,6 +300,7 @@ class Agent:
             return self.args.simulate_battery, False
         try:
             import psutil
+
             b = psutil.sensors_battery()
         except Exception:
             return None
@@ -268,11 +310,18 @@ class Agent:
         async with self._channel() as channel:
             stub = pbg.NodeGatewayStub(channel)
             if await self._renew_if_needed(stub):
-                return                                   # reconnect with the new key and certificate
+                return  # reconnect with the new key and certificate
             self.out = asyncio.Queue()
-            self.out.put_nowait(pb.NodeMessage(id=str(uuid.uuid4()), hello=pb.Hello(
-                agent_version=AGENT_VERSION, capabilities_json=json.dumps(self.capabilities()).encode(),
-                in_flight=list(self.running))))
+            self.out.put_nowait(
+                pb.NodeMessage(
+                    id=str(uuid.uuid4()),
+                    hello=pb.Hello(
+                        agent_version=AGENT_VERSION,
+                        capabilities_json=json.dumps(self.capabilities()).encode(),
+                        in_flight=list(self.running),
+                    ),
+                )
+            )
 
             async def outgoing():
                 while True:
@@ -291,7 +340,9 @@ class Agent:
                     if kind == "welcome":
                         for attempt in msg.welcome.cancel:
                             self._cancel(attempt)
-                        log.info("connected as %s (heartbeat %ss)", msg.welcome.node_id[:8], msg.welcome.heartbeat_interval_s)
+                        log.info(
+                            "connected as %s (heartbeat %ss)", msg.welcome.node_id[:8], msg.welcome.heartbeat_interval_s
+                        )
                         heartbeat = asyncio.create_task(self._heartbeats(msg.welcome.heartbeat_interval_s or 10))
                     elif kind == "assign":
                         self._accept(msg.assign, stub)
@@ -311,8 +362,13 @@ class Agent:
     def _heartbeat_message(self) -> pb.NodeMessage:
         self._seq += 1
         free = 0 if self.paused else max(0, self.args.max_concurrency - len(self.running))
-        hb = pb.Heartbeat(seq=self._seq, free_slots=free, in_flight=list(self.running), paused=self.paused,
-                          util=pb.Utilisation(cpu=0.0, gpu=0.0, ram=0.0))
+        hb = pb.Heartbeat(
+            seq=self._seq,
+            free_slots=free,
+            in_flight=list(self.running),
+            paused=self.paused,
+            util=pb.Utilisation(cpu=0.0, gpu=0.0, ram=0.0),
+        )
         if battery := self._battery():
             hb.battery.level, hb.battery.charging = battery
         return pb.NodeMessage(id=str(uuid.uuid4()), heartbeat=hb)
@@ -320,22 +376,31 @@ class Agent:
     async def _heartbeats(self, interval: int) -> None:
         while True:
             self.out.put_nowait(self._heartbeat_message())
-            if self.args.health_file:                     # the container healthcheck reads its age
+            if self.args.health_file:  # the container healthcheck reads its age
                 Path(self.args.health_file).touch()
             await asyncio.sleep(interval)
 
     def _accept(self, a: pb.Assign, stub) -> None:
         if self.stopping.is_set():
-            self.out.put_nowait(pb.NodeMessage(id=str(uuid.uuid4()), fail=pb.Fail(
-                attempt_id=a.attempt_id, code="released", detail="node shutting down")))
+            self.out.put_nowait(
+                pb.NodeMessage(
+                    id=str(uuid.uuid4()),
+                    fail=pb.Fail(attempt_id=a.attempt_id, code="released", detail="node shutting down"),
+                )
+            )
             return
         inp = json.loads(a.input_json)
-        payload = signing.assign_payload(a.attempt_id, a.task_id, a.type, a.pipeline_version, inp,
-                                         signing.deadline_iso(a.exec_deadline))
+        payload = signing.assign_payload(
+            a.attempt_id, a.task_id, a.type, a.pipeline_version, inp, signing.deadline_iso(a.exec_deadline)
+        )
         if not self.args.insecure_dev and not any(signing.verify(k, a.signature, payload) for k in self.signing_keys):
             log.error("rejected an unsigned or wrongly signed Assign for %s", a.attempt_id)
-            self.out.put_nowait(pb.NodeMessage(id=str(uuid.uuid4()), fail=pb.Fail(
-                attempt_id=a.attempt_id, code="unsupported", detail="bad orchestrator signature")))
+            self.out.put_nowait(
+                pb.NodeMessage(
+                    id=str(uuid.uuid4()),
+                    fail=pb.Fail(attempt_id=a.attempt_id, code="unsupported", detail="bad orchestrator signature"),
+                )
+            )
             return
         self.out.put_nowait(pb.NodeMessage(id=str(uuid.uuid4()), ack=pb.Ack(attempt_id=a.attempt_id)))
         self.running[a.attempt_id] = asyncio.create_task(self._execute(a, inp, stub))
@@ -348,8 +413,11 @@ class Agent:
     async def _execute(self, a: pb.Assign, inp: dict, stub) -> None:
         try:
             async with self.slots:
-                ctx = Context(llm=self.llm, embedder=self.embedder,
-                              source=GrpcSource(stub, a.attempt_id, inp.get("source", {}).get("sha256", "")))
+                ctx = Context(
+                    llm=self.llm,
+                    embedder=self.embedder,
+                    source=GrpcSource(stub, a.attempt_id, inp.get("source", {}).get("sha256", "")),
+                )
                 if self.args.simulate_latency_ms:
                     await asyncio.sleep(self.args.simulate_latency_ms / 1000 * random.uniform(0.8, 1.2))
                 if self.args.simulate_failure_rate and random.random() < self.args.simulate_failure_rate:
@@ -366,12 +434,27 @@ class Agent:
                 return
             digest = signing.output_sha256(result.output)
             key = self._key() if not self.args.insecure_dev else None
-            self.out.put_nowait(pb.NodeMessage(id=str(uuid.uuid4()), result=pb.Result(
-                attempt_id=a.attempt_id, task_id=a.task_id, output_json=json.dumps(result.output).encode(),
-                usage=pb.Usage(input_tokens=result.input_tokens, output_tokens=result.output_tokens, model=result.model,
-                               duration_ms=result.duration_ms, llm_calls=result.llm_calls),
-                output_sha256=digest,
-                signature=signing.sign(key, signing.result_payload(a.attempt_id, a.task_id, digest)) if key else b"")))
+            self.out.put_nowait(
+                pb.NodeMessage(
+                    id=str(uuid.uuid4()),
+                    result=pb.Result(
+                        attempt_id=a.attempt_id,
+                        task_id=a.task_id,
+                        output_json=json.dumps(result.output).encode(),
+                        usage=pb.Usage(
+                            input_tokens=result.input_tokens,
+                            output_tokens=result.output_tokens,
+                            model=result.model,
+                            duration_ms=result.duration_ms,
+                            llm_calls=result.llm_calls,
+                        ),
+                        output_sha256=digest,
+                        signature=signing.sign(key, signing.result_payload(a.attempt_id, a.task_id, digest))
+                        if key
+                        else b"",
+                    ),
+                )
+            )
             self.stats["done"] += 1
         except asyncio.CancelledError:
             pass
@@ -392,24 +475,39 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--orchestrator", default=_env("ORCHESTRATOR_HOST", "localhost"))
     p.add_argument("--port", type=int, default=int(_env("ORCHESTRATOR_PORT", 8443)))
     p.add_argument("--enroll-port", type=int, default=int(_env("ORCHESTRATOR_ENROLL_PORT", 8444)))
-    p.add_argument("--tls-server-name", default=_env("TLS_SERVER_NAME"),
-                   help="name to check in the orchestrator certificate when it differs from --orchestrator")
+    p.add_argument(
+        "--tls-server-name",
+        default=_env("TLS_SERVER_NAME"),
+        help="name to check in the orchestrator certificate when it differs from --orchestrator",
+    )
     p.add_argument("--name", default=_env("NODE_NAME", _env("COMPUTERNAME", "laptop")))
     p.add_argument("--data-dir", default=_env("NODE_DATA_DIR", "data/node"))
     p.add_argument("--enroll-token", default=_env("ENROLLMENT_TOKEN"))
-    p.add_argument("--ca", default=_env("ORCHESTRATOR_CA", "data/pki/ca.crt"),
-                   help="orchestrator CA, for the first (enrollment) connection")
+    p.add_argument(
+        "--ca",
+        default=_env("ORCHESTRATOR_CA", "data/pki/ca.crt"),
+        help="orchestrator CA, for the first (enrollment) connection",
+    )
     p.add_argument("--ollama-url", default=_env("OLLAMA_URL", "http://127.0.0.1:11434"))
     p.add_argument("--model", default=_env("MODEL", "qwen3:4b"))
     p.add_argument("--embed-model", default=_env("EMBED_MODEL", "qwen3-embedding:0.6b"))
     # Unloaded after each call so the LLM keeps the whole GPU (a laptop GPU rarely holds both).
     p.add_argument("--embed-keep-alive", default=_env("EMBED_KEEP_ALIVE", "0"))
-    p.add_argument("--pull-models", action="store_true", default=_flag("PULL_MODELS"),
-                   help="wait for Ollama and pull missing models before connecting")
+    p.add_argument(
+        "--pull-models",
+        action="store_true",
+        default=_flag("PULL_MODELS"),
+        help="wait for Ollama and pull missing models before connecting",
+    )
     p.add_argument("--max-concurrency", type=int, default=int(_env("MAX_CONCURRENCY", 1)))
-    p.add_argument("--task-types", default=_env("TASK_TYPES",
-                   "ingest,segment,one_shot,extract.*,merge,summarize.*,review,cleanup,place,link_skills,embed.*,link_embed,"
-                   "offer_split,offer_extract"))
+    p.add_argument(
+        "--task-types",
+        default=_env(
+            "TASK_TYPES",
+            "ingest,segment,one_shot,extract.*,merge,summarize.*,review,cleanup,place,link_skills,embed.*,link_embed,"
+            "offer_split,offer_extract",
+        ),
+    )
     p.add_argument("--health-file", default=_env("HEALTH_FILE"))
     p.add_argument("--insecure-dev", action="store_true", help="plaintext gRPC + shared dev token (one machine only)")
     p.add_argument("--dev-token", default="dev-token")
@@ -426,7 +524,7 @@ async def _main(args) -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         try:
             loop.add_signal_handler(sig, agent.request_stop)
-        except (NotImplementedError, RuntimeError):      # Windows event loops: Ctrl+C still raises KeyboardInterrupt
+        except (NotImplementedError, RuntimeError):  # Windows event loops: Ctrl+C still raises KeyboardInterrupt
             pass
     await agent.run()
 

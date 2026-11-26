@@ -3,12 +3,20 @@
 
 The model only reports where sections (and experience/education/project entries) START; every range ends just
 before the next start. So every line belongs to exactly one section and coverage is complete by construction."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from core.schemas.tasks import (BATCHABLE_MATTERS, NOT_EXTRACTED, SPLIT_ENTRY_MATTERS, LLMSection, Segment,
-                                SplitLabelsLLM, SplitLLM)
+from core.schemas.tasks import (
+    BATCHABLE_MATTERS,
+    NOT_EXTRACTED,
+    SPLIT_ENTRY_MATTERS,
+    LLMSection,
+    Segment,
+    SplitLabelsLLM,
+    SplitLLM,
+)
 
 BATCH_MAX_LINES = 12
 BATCH_MAX_PARTS = 4
@@ -59,9 +67,11 @@ def resolve(split: SplitLLM, line_count: int) -> SplitCheck:
     for prev, cur in zip(starts, starts[1:]):
         p, c = by_start[prev], by_start[cur]
         if c.matter == p.matter and not c.title.strip() and not c.continues:
-            errors.append(f"line {cur} starts a second `{c.matter}` section right after the one at line {prev}, without "
-                          f"a heading: a section is the whole block under one heading, so line {cur} belongs to the "
-                          f"section at line {prev} (a new job, degree or project there is an entry_start)")
+            errors.append(
+                f"line {cur} starts a second `{c.matter}` section right after the one at line {prev}, without "
+                f"a heading: a section is the whole block under one heading, so line {cur} belongs to the "
+                f"section at line {prev} (a new job, degree or project there is an entry_start)"
+            )
     ranges: list[Range] = []
     if starts[0] > 1:
         ranges.append(Range("header", "", 1, starts[0] - 1))
@@ -82,8 +92,7 @@ def resolve(split: SplitLLM, line_count: int) -> SplitCheck:
 def check_labels(labels: list, first: int, count: int) -> list[str]:
     """The model numbers each label: they must be lines first … first+count-1, in order."""
     wrong = [(i, item.n) for i, item in enumerate(labels, first) if item.n != i]
-    return [f"label {k} carries line number {n}: give exactly one label per line, in order"
-            for k, n in wrong[:3]]
+    return [f"label {k} carries line number {n}: give exactly one label per line, in order" for k, n in wrong[:3]]
 
 
 def split_from_labels(head: SplitLabelsLLM, labels: list) -> SplitLLM:
@@ -96,8 +105,11 @@ def split_from_labels(head: SplitLabelsLLM, labels: list) -> SplitLLM:
     for item in labels:
         base = "header" if item.t == "contact" else item.t.removesuffix("_start")
         if base != previous:
-            sections.append(LLMSection(matter=base, title="", start_line=item.n,
-                                       continues=base in seen and base not in NOT_EXTRACTED))
+            sections.append(
+                LLMSection(
+                    matter=base, title="", start_line=item.n, continues=base in seen and base not in NOT_EXTRACTED
+                )
+            )
             seen.add(base)
             previous = base
         if item.t.endswith("_start"):
@@ -156,10 +168,18 @@ def build_segments(split: SplitLLM, numbered_text: str) -> list[Segment]:
     segments = []
     for i, part in enumerate(parts, 1):
         ranges = part["ranges"]
-        text = "\n".join(line for a, b in ranges for line in lines[a - 1:b])
-        segments.append(Segment(segment_id=f"seg_{i}", matter=part["matter"], title=part["title"],
-                                start_line=ranges[0][0], end_line=max(b for _, b in ranges), numbered_text=text,
-                                ranges=ranges if len(ranges) > 1 else []))
+        text = "\n".join(line for a, b in ranges for line in lines[a - 1 : b])
+        segments.append(
+            Segment(
+                segment_id=f"seg_{i}",
+                matter=part["matter"],
+                title=part["title"],
+                start_line=ranges[0][0],
+                end_line=max(b for _, b in ranges),
+                numbered_text=text,
+                ranges=ranges if len(ranges) > 1 else [],
+            )
+        )
     return segments
 
 

@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class Certification(BaseModel):
     """Professional certification or licence. Output of `extract.certifications`."""
+
     name: str = Field(..., description="Certification name, e.g. 'AWS Certified Solutions Architect – Associate'")
     issuer: str | None = Field(None, description="Issuing organisation, e.g. 'Amazon Web Services'")
     issue_date: str | None = Field(None, description="YYYY-MM or YYYY")

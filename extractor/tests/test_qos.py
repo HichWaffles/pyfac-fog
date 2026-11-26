@@ -1,9 +1,13 @@
 """QoS scoring and hard filters (spec 01 §10–§11)."""
+
 from orchestrator.qos import NodeView, TaskView, TypeStats, choose, eligible
 
 NOW = 1_800_000_000.0
-CAPS = {"task_types": ["ingest", "segment", "extract.*", "embed.*", "summarize.*", "link_*"],
-        "documents": {"formats": ["application/pdf"]}, "llm": {"structured_output": True}}
+CAPS = {
+    "task_types": ["ingest", "segment", "extract.*", "embed.*", "summarize.*", "link_*"],
+    "documents": {"formats": ["application/pdf"]},
+    "llm": {"structured_output": True},
+}
 
 
 def node(id_, tier="trusted", **kw):
@@ -26,8 +30,12 @@ def test_hard_filters():
     assert not eligible(node("c", paused=True), task, NOW), "owner paused the laptop"
     assert not eligible(node("d", battery_level=20, charging=False), task, NOW), "low battery, not charging"
     assert eligible(node("e", battery_level=20, charging=True), task, NOW)
-    assert not eligible(node("f"), TaskView(id="t", type="ingest", work_units=1, content_type="application/msword"), NOW)
-    assert not eligible(node("g"), TaskView(id="t", type="extract.experience", work_units=1, excluded=frozenset({"g"})), NOW)
+    assert not eligible(
+        node("f"), TaskView(id="t", type="ingest", work_units=1, content_type="application/msword"), NOW
+    )
+    assert not eligible(
+        node("g"), TaskView(id="t", type="extract.experience", work_units=1, excluded=frozenset({"g"})), NOW
+    )
     busy = node("h")
     busy.active = 2
     assert not eligible(busy, TaskView(id="t", type="extract.experience", work_units=1), NOW)
@@ -62,14 +70,15 @@ def test_affinity_prefers_previous_node_when_otherwise_equal():
 
 def test_reliability_prior_and_decay():
     st = TypeStats(decayed_at=NOW)
-    assert round(st.reliability, 3) == 0.667            # Beta(2,1) prior for a new node
+    assert round(st.reliability, 3) == 0.667  # Beta(2,1) prior for a new node
     st.record("failed", duration_ms=None, work_units=1, evidence_ratio=None, now=NOW)
     st.decay(NOW + 86400)
-    assert abs(st.fail - 0.5) < 1e-6                     # half-life one day
+    assert abs(st.fail - 0.5) < 1e-6  # half-life one day
 
 
 def test_a_node_with_another_embedding_model_gets_no_embedding_task():
     from orchestrator.qos import embedding_compatible, supports
+
     caps = CAPS | {"task_types": CAPS["task_types"] + ["link_embed"], "embedder": {"model": "other-embed", "dim": 768}}
     narrowed, why = embedding_compatible(caps, "qwen3-embedding:0.6b", 256)
     assert why
@@ -85,14 +94,22 @@ def test_a_node_with_another_embedding_model_gets_no_embedding_task():
 
 def test_laptop_workers_advertise_only_what_they_run():
     from types import SimpleNamespace
+
     from node.agent import Agent
+
     def caps(types):
         agent = Agent.__new__(Agent)
-        agent.args = SimpleNamespace(task_types=types, max_concurrency=1, model="qwen3:4b",
-                                     embed_model="qwen3-embedding:0.6b", simulate_battery=None)
+        agent.args = SimpleNamespace(
+            task_types=types,
+            max_concurrency=1,
+            model="qwen3:4b",
+            embed_model="qwen3-embedding:0.6b",
+            simulate_battery=None,
+        )
         agent._battery = lambda: None
         agent.embedder = SimpleNamespace(model_id="qwen3-embedding:0.6b", dim=256)
         return agent.capabilities()
+
     llm = caps("ingest,segment,extract.*,summarize.*,review,link_skills")
     embed = caps("embed.*,link_embed")
     assert "llm" in llm and "documents" in llm and "embedder" not in llm
@@ -101,14 +118,18 @@ def test_laptop_workers_advertise_only_what_they_run():
 
 # ── declared hardware, models and per-laptop scores ──────────────────────────────────────────────────────────────
 
+
 def hw(vendor=None, vram=0, cores=8, ram=16000, quant="Q4_K_M", model="qwen3:4b"):
     gpu = {"vendor": vendor, "vram_mb": vram} if vendor else {}
-    return CAPS | {"hardware": {"gpu": gpu, "cpu_cores": cores, "ram_mb": ram},
-                   "llm": {"model": model, "quantization": quant, "structured_output": True}}
+    return CAPS | {
+        "hardware": {"gpu": gpu, "cpu_cores": cores, "ram_mb": ram},
+        "llm": {"model": model, "quantization": quant, "structured_output": True},
+    }
 
 
 def test_a_new_laptop_starts_from_its_declared_hardware():
     from orchestrator.qos import hardware_factor
+
     task = TaskView(id="t", type="extract.experience", work_units=300)
     gpu = NodeView(id="gpu", trust_tier="trusted", capabilities=hw("nvidia", 8192), max_concurrency=2, reported_free=2)
     cpu = NodeView(id="cpu", trust_tier="trusted", capabilities=hw(), max_concurrency=2, reported_free=2)
@@ -122,8 +143,12 @@ def test_a_new_laptop_starts_from_its_declared_hardware():
 
 def test_measured_speed_overrides_what_a_laptop_declares():
     task = TaskView(id="t", type="extract.experience", work_units=300)
-    liar = trained(NodeView(id="liar", trust_tier="trusted", capabilities=hw("nvidia", 24000), max_concurrency=2,
-                            reported_free=2), task.type, ok=20, ms=20000)
+    liar = trained(
+        NodeView(id="liar", trust_tier="trusted", capabilities=hw("nvidia", 24000), max_concurrency=2, reported_free=2),
+        task.type,
+        ok=20,
+        ms=20000,
+    )
     honest = trained(node("honest"), task.type, ok=20, ms=3000)
     best, _ = choose([liar, honest], task, NOW, total_assignments=40, explore_c=0.0)
     assert best.id == "honest"
@@ -131,8 +156,12 @@ def test_measured_speed_overrides_what_a_laptop_declares():
 
 def test_switching_quantisation_starts_that_history_again():
     from orchestrator.qos import reconcile_models
-    n = trained(NodeView(id="n", trust_tier="trusted", capabilities=hw("nvidia", 8192), max_concurrency=1),
-                "extract.skills", ok=10)
+
+    n = trained(
+        NodeView(id="n", trust_tier="trusted", capabilities=hw("nvidia", 8192), max_concurrency=1),
+        "extract.skills",
+        ok=10,
+    )
     trained(n, "ingest", ok=10)
     assert n.stats["extract.skills"].model == "qwen3:4b@Q4_K_M"
     n.capabilities = hw("nvidia", 8192, quant="Q8_0")
@@ -142,6 +171,7 @@ def test_switching_quantisation_starts_that_history_again():
 
 def test_an_unvalidated_quantisation_gets_no_llm_task():
     from orchestrator.qos import llm_compatible, supports
+
     caps, why = llm_compatible(hw("nvidia", 4096, quant="Q2_K"), {"Q4_K_M", "Q8_0"})
     assert why
     n = NodeView(id="x", trust_tier="trusted", capabilities=caps, max_concurrency=1)
@@ -153,7 +183,10 @@ def test_an_unvalidated_quantisation_gets_no_llm_task():
 
 def test_another_build_of_the_embedding_model_gets_no_embedding_task():
     from orchestrator.qos import embedding_compatible
-    emb = lambda d: CAPS | {"embedder": {"model": "qwen3-embedding:0.6b", "dim": 256, "digest": d}}
+
+    def emb(digest: str) -> dict:
+        return CAPS | {"embedder": {"model": "qwen3-embedding:0.6b", "dim": 256, "digest": digest}}
+
     abc, other = "abc123456789ffff", "def123456789ffff"
     assert embedding_compatible(emb("sha256:" + abc), "qwen3-embedding:0.6b", 256, abc)[1] is None
     assert embedding_compatible(emb(other), "qwen3-embedding:0.6b", 256, abc)[1]
@@ -165,6 +198,7 @@ def test_another_build_of_the_embedding_model_gets_no_embedding_task():
 
 def test_a_laptop_that_keeps_dropping_off_doesnt_start_clean():
     from orchestrator.qos import Presence
+
     steady = node("steady", presence=Presence(expected=500, received=495, sessions=3, drops=0, decayed_at=NOW))
     flaky = node("flaky", presence=Presence(expected=500, received=300, sessions=12, drops=8, decayed_at=NOW))
     task = TaskView(id="t", type="embed.segment", work_units=1)
@@ -185,9 +219,13 @@ def test_type_reliability_leans_on_the_laptops_record():
 
 def test_node_scores():
     from orchestrator.qos import node_scores
+
     t = "extract.skills"
-    mk = lambda id_, caps, ms, ok=20, fail=0: trained(
-        NodeView(id=id_, trust_tier="trusted", capabilities=caps, max_concurrency=1), t, ok=ok, fail=fail, ms=ms)
+
+    def mk(id_, caps, ms, ok=20, fail=0):
+        node = NodeView(id=id_, trust_tier="trusted", capabilities=caps, max_concurrency=1)
+        return trained(node, t, ok=ok, fail=fail, ms=ms)
+
     a = mk("a", hw("nvidia", 4096), 2000)
     b = mk("b", hw("nvidia", 4096), 2000)
     fast = mk("fast", hw("nvidia", 4096), 1000)
@@ -206,7 +244,9 @@ def test_node_scores():
 
 def test_declaring_a_bigger_gpu_never_raises_a_laptops_chances():
     task = TaskView(id="t", type="extract.experience", work_units=300)
-    plain = NodeView(id="plain", trust_tier="trusted", capabilities=hw("nvidia", 4096), max_concurrency=2, reported_free=2)
+    plain = NodeView(
+        id="plain", trust_tier="trusted", capabilities=hw("nvidia", 4096), max_concurrency=2, reported_free=2
+    )
     big = NodeView(id="big", trust_tier="trusted", capabilities=hw("nvidia", 24000), max_concurrency=2, reported_free=2)
     _, ranked = choose([plain, big], task, NOW, total_assignments=0, explore_c=0.0)
     by = {r["node"]: r for r in ranked}

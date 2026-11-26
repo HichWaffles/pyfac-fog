@@ -13,6 +13,7 @@ The orchestrator's API stays on 127.0.0.1 with its key; this server is the only 
 
 For the fog's admin app and recruiting site (apps/), on the dashboard's port only (never the class network's): POST
 /internal/auth/verify, their sign-in by username and password (pyfac_fog/accounts.py), with FOG_AUTH_SECRET."""
+
 from __future__ import annotations
 
 import hmac
@@ -22,7 +23,6 @@ import re
 import secrets
 import threading
 import time
-from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -46,19 +46,22 @@ CONFIG = {
     # outside Docker), the dashboard answers 127.0.0.1 only.
     "public_port": int(os.environ.get("PUBLIC_PORT") or 0),
     "ui": Path(os.environ.get("UI_DIR", HERE.parent / "ui" / "dist")),
-    "session_port": os.environ.get("SESSION_PORT", "8443"), "enroll_port": os.environ.get("ENROLL_PORT", "8444"),
-    "kit": Path(os.environ.get("KIT", HERE / "run" / "kit" / "pyfac-fog-class.zip")),   # laptop side, no secrets     # the built pages (ui/: npm run build)
-    "db": os.environ.get("CLASS_DB", ""),        # read-only queries for the orchestrator's view (/admin)
-    "invites_only": bool(os.environ.get("INVITES_ONLY")),   # joining only with an invite (host.ps1 invite), no code
-    "auth_secret": os.environ.get("FOG_AUTH_SECRET", ""),   # what the apps send to check a sign-in; empty: no sign-in
+    "session_port": os.environ.get("SESSION_PORT", "8443"),
+    "enroll_port": os.environ.get("ENROLL_PORT", "8444"),
+    "kit": Path(
+        os.environ.get("KIT", HERE / "run" / "kit" / "pyfac-fog-class.zip")
+    ),  # laptop side, no secrets     # the built pages (ui/: npm run build)
+    "db": os.environ.get("CLASS_DB", ""),  # read-only queries for the orchestrator's view (/admin)
+    "invites_only": bool(os.environ.get("INVITES_ONLY")),  # joining only with an invite (host.ps1 invite), no code
+    "auth_secret": os.environ.get("FOG_AUTH_SECRET", ""),  # what the apps send to check a sign-in; empty: no sign-in
 }
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,40}$")
 LOCAL = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 MAX_UPLOAD = 8 * 1024 * 1024
 
 _lock = threading.Lock()
-_failures: dict[str, list[float]] = {}           # wrong class codes per address, for a small rate limit
-_throttle = None                                 # wrong passwords (pyfac_fog.accounts.Throttle), made on first use
+_failures: dict[str, list[float]] = {}  # wrong class codes per address, for a small rate limit
+_throttle = None  # wrong passwords (pyfac_fog.accounts.Throttle), made on first use
 
 
 def auth_verify(body: dict, secret: str) -> tuple[int, dict]:
@@ -66,6 +69,7 @@ def auth_verify(body: dict, secret: str) -> tuple[int, dict]:
     (FOG_AUTH_SECRET); `client` is the browser's address as the app saw it, for the throttle."""
     global _throttle
     from pyfac_fog import accounts
+
     if not CONFIG["auth_secret"] or not hmac.compare_digest(secret.encode(), CONFIG["auth_secret"].encode()):
         return 403, {"error": "forbidden"}
     if not CONFIG["db"]:
@@ -73,11 +77,12 @@ def auth_verify(body: dict, secret: str) -> tuple[int, dict]:
     with _lock:
         _throttle = _throttle or accounts.Throttle()
     username = accounts.normalize(str(body.get("username", "")))[:64]
-    client = str(body.get("client", "")).strip()[:64]      # empty: the app didn't see the browser's address
+    client = str(body.get("client", "")).strip()[:64]  # empty: the app didn't see the browser's address
     wait = _throttle.retry_after(username, client)
     if wait > 0:
         return 429, {"error": "too many attempts", "retry_after_s": int(wait) + 1}
     import asyncio
+
     found = asyncio.run(accounts.verify(CONFIG["db"], username, str(body.get("password", ""))[:256]))
     if not found:
         _throttle.failed(username, client)
@@ -88,7 +93,7 @@ def auth_verify(body: dict, secret: str) -> tuple[int, dict]:
 
 # One client for every call: a new one each time costs seconds on Windows (TLS setup and the proxy lookup), and the
 # API is on this laptop, so no proxy applies anyway.
-_client = httpx.Client(timeout=20, trust_env=False, headers={"X-Caller": "dashboard"})   # named in the Requests log
+_client = httpx.Client(timeout=20, trust_env=False, headers={"X-Caller": "dashboard"})  # named in the Requests log
 
 
 def api(method: str, path: str, **kw) -> httpx.Response:
@@ -109,17 +114,27 @@ def save_jobs(jobs: list[dict]) -> None:
 
 
 def enroll_token(display_name: str, ttl_s: int = 3600) -> str:
-    r = api("POST", "/admin/enrollment-tokens", data={"display_name": display_name, "trust_tier": "trusted",
-                                                      "region": "class", "ttl_s": str(ttl_s)})
+    r = api(
+        "POST",
+        "/admin/enrollment-tokens",
+        data={"display_name": display_name, "trust_tier": "trusted", "region": "class", "ttl_s": str(ttl_s)},
+    )
     r.raise_for_status()
     return r.json()["token"]
 
 
 def state() -> dict:
     """Everything the dashboard shows, in one call."""
-    out: dict = {"code": "" if CONFIG["invites_only"] else CONFIG["code"], "invites_only": CONFIG["invites_only"],
-                 "host_ip": CONFIG["host_ip"], "port": CONFIG["port"],
-                 "nodes": [], "jobs": [], "orchestrator": None, "release": os.environ.get("FOG_BUILD") or None}
+    out: dict = {
+        "code": "" if CONFIG["invites_only"] else CONFIG["code"],
+        "invites_only": CONFIG["invites_only"],
+        "host_ip": CONFIG["host_ip"],
+        "port": CONFIG["port"],
+        "nodes": [],
+        "jobs": [],
+        "orchestrator": None,
+        "release": os.environ.get("FOG_BUILD") or None,
+    }
     try:
         out["orchestrator"] = api("GET", "/readyz").json()
         out["nodes"] = api("GET", "/admin/nodes").json()
@@ -137,10 +152,23 @@ def state() -> dict:
         except (httpx.HTTPError, ValueError):
             out["jobs"].append(job)
             continue
-        steps = [{"type": t["type"], "status": t["status"], "laptop": names.get(t["node"], t["node"]) if t["node"]
-                  else ("host" if t["executor"] else None), "ms": t["ms"]} for t in s.get("tasks", [])]
-        job.update(status=s["status"], phase=s.get("phase"), error=s.get("error"), steps=steps,
-                   started_at=str(s.get("started_at") or ""), completed_at=str(s.get("completed_at") or ""))
+        steps = [
+            {
+                "type": t["type"],
+                "status": t["status"],
+                "laptop": names.get(t["node"], t["node"]) if t["node"] else ("host" if t["executor"] else None),
+                "ms": t["ms"],
+            }
+            for t in s.get("tasks", [])
+        ]
+        job.update(
+            status=s["status"],
+            phase=s.get("phase"),
+            error=s.get("error"),
+            steps=steps,
+            started_at=str(s.get("started_at") or ""),
+            completed_at=str(s.get("completed_at") or ""),
+        )
         if s["status"] in ("completed", "failed", "cancelled"):
             job["final"] = True
             if s["status"] == "completed":
@@ -159,18 +187,23 @@ def state() -> dict:
 # The API has no call for a job's task graph (depends_on, every attempt and where it ran), so this reads the tables.
 # The page is local-only like the dashboard; nothing here writes to the database.
 
+
 def db_fetch(sql: str, *args) -> list[dict]:
     import asyncio
+
     import asyncpg
 
     async def run():
-        conn = await asyncpg.connect(CONFIG["db"], timeout=5,
-                                     server_settings={"search_path": "resume_extractor,public",
-                                                      "default_transaction_read_only": "on"})
+        conn = await asyncpg.connect(
+            CONFIG["db"],
+            timeout=5,
+            server_settings={"search_path": "resume_extractor,public", "default_transaction_read_only": "on"},
+        )
         try:
             return [dict(r) for r in await conn.fetch(sql, *args)]
         finally:
             await conn.close()
+
     if not CONFIG["db"]:
         raise ValueError("no CLASS_DB: start the dashboard with host.ps1")
     return asyncio.run(run())
@@ -182,14 +215,17 @@ def node_names() -> dict[str, str]:
 
 def admin_jobs(limit: int = 60) -> list[dict]:
     files = {j["id"]: j.get("file") for j in load_jobs()}
-    rows = db_fetch("""SELECT j.id, j.source, j.status, j.phase, j.profile, j.error_code, j.error_detail, j.created_at,
+    rows = db_fetch(
+        """SELECT j.id, j.source, j.status, j.phase, j.profile, j.error_code, j.error_detail, j.created_at,
             j.started_at, j.completed_at, j.size_bytes, j.system_retries,
             count(t.id) AS tasks, count(t.id) FILTER (WHERE t.status = 'succeeded') AS done,
             count(t.id) FILTER (WHERE t.status IN ('leased', 'running')) AS running,
             count(t.id) FILTER (WHERE t.status = 'dead') AS dead
         FROM jobs j LEFT JOIN tasks t ON t.job_id = j.id
         WHERE j.profile NOT IN ('relink', 'offers')
-        GROUP BY j.id ORDER BY j.created_at DESC LIMIT $1""", limit)
+        GROUP BY j.id ORDER BY j.created_at DESC LIMIT $1""",
+        limit,
+    )
     for r in rows:
         r["id"] = str(r["id"])
         r["file"] = files.get(r["id"])
@@ -198,17 +234,27 @@ def admin_jobs(limit: int = 60) -> list[dict]:
 
 def job_graph(job_id: str) -> dict:
     import uuid
+
     jid = uuid.UUID(job_id)
-    job = db_fetch("""SELECT id, status, phase, error_code, error_detail, created_at, started_at, completed_at
-        FROM jobs WHERE id = $1""", jid)
+    job = db_fetch(
+        """SELECT id, status, phase, error_code, error_detail, created_at, started_at, completed_at
+        FROM jobs WHERE id = $1""",
+        jid,
+    )
     if not job:
         raise KeyError("no such job")
-    tasks = db_fetch("""SELECT id, phase, type, segment_id, kind, status, depends_on, dependency_mode, priority,
+    tasks = db_fetch(
+        """SELECT id, phase, type, segment_id, kind, status, depends_on, dependency_mode, priority,
             fog_attempts, local_attempts, last_error, created_at, ready_at, first_started_at, finished_at
-        FROM tasks WHERE job_id = $1 ORDER BY created_at""", jid)
-    attempts = db_fetch("""SELECT a.task_id, a.executor, a.node_id, a.purpose, a.outcome, a.assigned_at, a.acked_at,
+        FROM tasks WHERE job_id = $1 ORDER BY created_at""",
+        jid,
+    )
+    attempts = db_fetch(
+        """SELECT a.task_id, a.executor, a.node_id, a.purpose, a.outcome, a.assigned_at, a.acked_at,
             a.finished_at, a.duration_ms, a.model, a.error_code, a.input_tokens, a.output_tokens, a.llm_calls
-        FROM task_attempts a JOIN tasks t ON t.id = a.task_id WHERE t.job_id = $1 ORDER BY a.assigned_at""", jid)
+        FROM task_attempts a JOIN tasks t ON t.id = a.task_id WHERE t.job_id = $1 ORDER BY a.assigned_at""",
+        jid,
+    )
     names = node_names()
     by_task: dict[str, list] = {}
     for a in attempts:
@@ -226,19 +272,33 @@ def task_payload(task_id: str) -> dict:
     """What one step was given and what it gave back (task_payloads), for the job graph's step window. Kept until the
     raw-data retention purge (30 days); internal steps (on the host) build their input from earlier steps' outputs,
     so theirs is empty."""
-    rows = db_fetch("""SELECT t.id, t.type, t.kind, t.status, p.input, p.output, p.task_id IS NOT NULL AS kept
-        FROM tasks t LEFT JOIN task_payloads p ON p.task_id = t.id WHERE t.id = $1""", task_id)
+    rows = db_fetch(
+        """SELECT t.id, t.type, t.kind, t.status, p.input, p.output, p.task_id IS NOT NULL AS kept
+        FROM tasks t LEFT JOIN task_payloads p ON p.task_id = t.id WHERE t.id = $1""",
+        task_id,
+    )
     if not rows:
         raise KeyError("no such step")
     r = rows[0]
     parse = lambda v: json.loads(v) if isinstance(v, str) else v  # noqa: E731  (jsonb comes back as text here)
-    return {"id": r["id"], "type": r["type"], "kind": r["kind"], "status": r["status"], "kept": r["kept"],
-            "input": parse(r["input"]), "output": parse(r["output"])}
+    return {
+        "id": r["id"],
+        "type": r["type"],
+        "kind": r["kind"],
+        "status": r["status"],
+        "kept": r["kept"],
+        "input": parse(r["input"]),
+        "output": parse(r["output"]),
+    }
 
 
 def admin_state() -> dict:
     out: dict = {}
-    for key, path in (("overview", "/admin/overview"), ("nodes", "/admin/nodes"), ("decisions", "/admin/decisions?limit=40")):
+    for key, path in (
+        ("overview", "/admin/overview"),
+        ("nodes", "/admin/nodes"),
+        ("decisions", "/admin/decisions?limit=40"),
+    ):
         try:
             r = api("GET", path)
             r.raise_for_status()
@@ -247,7 +307,7 @@ def admin_state() -> dict:
             out.setdefault("errors", []).append(f"{path}: {type(exc).__name__}")
     try:
         out["jobs"] = admin_jobs()
-    except Exception as exc:                     # the database: shown on the page, the rest still works
+    except Exception as exc:  # the database: shown on the page, the rest still works
         out.setdefault("errors", []).append(f"jobs: {type(exc).__name__}: {str(exc)[:200]}")
     names = {n["id"]: n.get("name") for n in out.get("nodes", [])}
     for d in out.get("decisions", []):
@@ -271,8 +331,12 @@ def summarize(job_id: str) -> dict | None:
     skills = [{"name": s.get("name"), "linked": s.get("link_status") == "resolved"} for s in p.get("skills") or []]
     exp = [" · ".join(x for x in (e.get("title"), e.get("company")) if x) for e in p.get("experiences") or []]
     edu = [" · ".join(x for x in (e.get("degree"), e.get("institution")) if x) for e in p.get("education") or []]
-    return {"skills": [s for s in skills if s["name"]][:40], "experience": [e for e in exp if e][:6],
-            "education": [e for e in edu if e][:4], "summary": ((p.get("summaries") or {}).get("profile") or "")[:500]}
+    return {
+        "skills": [s for s in skills if s["name"]][:40],
+        "experience": [e for e in exp if e][:6],
+        "education": [e for e in edu if e][:4],
+        "summary": ((p.get("summaries") or {}).get("profile") or "")[:500],
+    }
 
 
 def submit(filename: str, data: bytes) -> dict:
@@ -305,8 +369,13 @@ def join_answer(body: dict, client: str) -> tuple[int, dict]:
         return 400, {"error": "the name: letters, digits and dashes only"}
     if not CONFIG["ca"].exists():
         return 503, {"error": "the orchestrator isn't started yet"}
-    answer = {"orchestrator": CONFIG["host_ip"], "tls_name": CONFIG["tls_name"],
-              "ca_pem": CONFIG["ca"].read_text(encoding="utf-8"), "llm_token": "", "embed_token": ""}
+    answer = {
+        "orchestrator": CONFIG["host_ip"],
+        "tls_name": CONFIG["tls_name"],
+        "ca_pem": CONFIG["ca"].read_text(encoding="utf-8"),
+        "llm_token": "",
+        "embed_token": "",
+    }
     try:
         if body.get("llm"):
             answer["llm_token"] = enroll_token(f"{name}-llm")
@@ -322,8 +391,10 @@ def page(name: str) -> str:
     try:
         return (CONFIG["ui"] / f"{name}.html").read_text(encoding="utf-8")
     except OSError:
-        return (f"<!doctype html><title>PYFAC fog</title><body style='background:#02040a;color:#eff6ff;font-family:sans-serif'>"
-                f"<p>The pages aren't built: {CONFIG['ui']} has no {name}.html (cd ui; npm run build, or use the Docker image).</p>")
+        return (
+            f"<!doctype html><title>PYFAC fog</title><body style='background:#02040a;color:#eff6ff;font-family:sans-serif'>"
+            f"<p>The pages aren't built: {CONFIG['ui']} has no {name}.html (cd ui; npm run build, or use the Docker image).</p>"
+        )
 
 
 def invite(name: str) -> str:
@@ -334,11 +405,16 @@ def invite(name: str) -> str:
         raise ValueError("the name: letters, digits and dashes only")
     if not CONFIG["ca"].exists():
         raise ValueError("the orchestrator isn't started yet")
-    lines = [f"# PYFAC fog invite for {name}, made {time.strftime('%Y-%m-%d %H:%M')}. Works once, for 24 hours.",
-             "# Keep it to yourself: whoever has it can join as you. Join with:  .\\join.ps1 -Invite <this file>"
-             "   (macOS, Linux: ./join.sh --invite <this file>)",
-             f"ORCHESTRATOR={CONFIG['host_ip']}", f"TLS_NAME={CONFIG['tls_name']}", f"NAME={name}",
-             f"LLM_TOKEN={enroll_token(f'{name}-llm', 86400)}", f"EMBED_TOKEN={enroll_token(f'{name}-embed', 86400)}"]
+    lines = [
+        f"# PYFAC fog invite for {name}, made {time.strftime('%Y-%m-%d %H:%M')}. Works once, for 24 hours.",
+        "# Keep it to yourself: whoever has it can join as you. Join with:  .\\join.ps1 -Invite <this file>"
+        "   (macOS, Linux: ./join.sh --invite <this file>)",
+        f"ORCHESTRATOR={CONFIG['host_ip']}",
+        f"TLS_NAME={CONFIG['tls_name']}",
+        f"NAME={name}",
+        f"LLM_TOKEN={enroll_token(f'{name}-llm', 86400)}",
+        f"EMBED_TOKEN={enroll_token(f'{name}-embed', 86400)}",
+    ]
     if (CONFIG["session_port"], CONFIG["enroll_port"]) != ("8443", "8444"):
         lines += [f"ORCHESTRATOR_PORT={CONFIG['session_port']}", f"ORCHESTRATOR_ENROLL_PORT={CONFIG['enroll_port']}"]
     return "\n".join(lines) + "\n" + CONFIG["ca"].read_text(encoding="utf-8")
@@ -346,16 +422,16 @@ def invite(name: str) -> str:
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "pyfac-class"
-    trust_all = False          # the dashboard's own port in Docker: published on 127.0.0.1 only
-    join_only = False          # the class network's port in Docker: the join desk and nothing else
+    trust_all = False  # the dashboard's own port in Docker: published on 127.0.0.1 only
+    join_only = False  # the class network's port in Docker: the join desk and nothing else
 
     def handle(self):
         try:
             super().handle()
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
-            pass                                  # a browser that reloaded mid-answer
+            pass  # a browser that reloaded mid-answer
 
-    def log_message(self, fmt, *args):            # one line per request, without the noise of the 2 s refresh
+    def log_message(self, fmt, *args):  # one line per request, without the noise of the 2 s refresh
         if not self.path.startswith(("/api/state", "/api/admin/state", "/api/admin/jobs/", "/api/admin/traffic")):
             super().log_message(fmt, *args)
 
@@ -374,9 +450,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         if ctype.startswith("text/html"):
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                                                        "script-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; "
-                                                        "frame-ancestors 'none'")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "script-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; "
+                "frame-ancestors 'none'",
+            )
         self.end_headers()
         self.wfile.write(body)
 
@@ -394,13 +473,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         if url.path == "/join":
-            return self.send(200, page("join").replace("{{HOST}}", CONFIG["host_ip"])
-                             .replace("{{INVITES_ONLY}}", "1" if CONFIG["invites_only"] else ""), "text/html; charset=utf-8")
-        if url.path == "/kit.zip" and CONFIG["kit"].exists():      # the classmates' kit: no secret in it (pack.py)
+            return self.send(
+                200,
+                page("join")
+                .replace("{{HOST}}", CONFIG["host_ip"])
+                .replace("{{INVITES_ONLY}}", "1" if CONFIG["invites_only"] else ""),
+                "text/html; charset=utf-8",
+            )
+        if url.path == "/kit.zip" and CONFIG["kit"].exists():  # the classmates' kit: no secret in it (pack.py)
             data = CONFIG["kit"].read_bytes()
             self.send_response(200)
-            for k, v in (("Content-Type", "application/zip"), ("Content-Length", str(len(data))),
-                         ("Content-Disposition", 'attachment; filename="pyfac-fog-class.zip"')):
+            for k, v in (
+                ("Content-Type", "application/zip"),
+                ("Content-Length", str(len(data))),
+                ("Content-Disposition", 'attachment; filename="pyfac-fog-class.zip"'),
+            ):
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(data)
@@ -422,7 +509,7 @@ class Handler(BaseHTTPRequestHandler):
             except (KeyError, ValueError) as exc:
                 return self.send(404, {"error": str(exc)})
         if url.path in ("/api/admin/traffic", "/api/admin/scoring"):
-            try:                                          # the orchestrator's request log, and how it picks a laptop
+            try:  # the orchestrator's request log, and how it picks a laptop
                 r = api("GET", url.path.replace("/api", "", 1) + (f"?{url.query}" if url.query else ""))
                 return self.send(r.status_code, r.json())
             except (httpx.HTTPError, ValueError) as exc:
@@ -436,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/samples":
             return self.send(200, {"samples": sorted(p.name for p in CONFIG["samples"].glob("*.pdf"))})
         m = re.fullmatch(r"/api/samples/([A-Za-z0-9._-]{1,120}\.pdf)", url.path)
-        if m:                                             # a sample CV itself, to look at before sending it
+        if m:  # a sample CV itself, to look at before sending it
             path = CONFIG["samples"] / Path(unquote(m.group(1))).name
             if not path.is_file():
                 return self.send(404, {"error": "no such sample"})
@@ -457,10 +544,12 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self.send(400, {"error": "bad request"})
             status, answer = join_answer(body, self.client_address[0])
-            if parse_qs(url.query).get("format") == ["sh"]:     # join.sh reads lines, without a JSON parser
+            if parse_qs(url.query).get("format") == ["sh"]:  # join.sh reads lines, without a JSON parser
                 if status != 200:
                     return self.send(status, answer["error"], "text/plain; charset=utf-8")
-                text = "".join(f"{k.upper()}={answer[k]}\n" for k in ("orchestrator", "tls_name", "llm_token", "embed_token"))
+                text = "".join(
+                    f"{k.upper()}={answer[k]}\n" for k in ("orchestrator", "tls_name", "llm_token", "embed_token")
+                )
                 return self.send(200, text + answer["ca_pem"], "text/plain; charset=utf-8")
             return self.send(status, answer)
         if not self.local or not self.same_site():
@@ -487,9 +576,12 @@ class Handler(BaseHTTPRequestHandler):
                 name = str(json.loads(self.body(1024) or b"{}").get("name", ""))
                 text = invite(name)
                 self.send_response(200)
-                for k, v in (("Content-Type", "text/plain; charset=utf-8"), ("Cache-Control", "no-store"),
-                             ("Content-Disposition", f'attachment; filename="{name}.invite"'),
-                             ("Content-Length", str(len(text.encode())))):
+                for k, v in (
+                    ("Content-Type", "text/plain; charset=utf-8"),
+                    ("Cache-Control", "no-store"),
+                    ("Content-Disposition", f'attachment; filename="{name}.invite"'),
+                    ("Content-Length", str(len(text.encode()))),
+                ):
                     self.send_header(k, v)
                 self.end_headers()
                 self.wfile.write(text.encode())
@@ -508,15 +600,20 @@ def main() -> None:
     if not CONFIG["code"]:
         CONFIG["code"] = f"{secrets.randbelow(10000):04d}"
     if CONFIG["public_port"]:
-        public = ThreadingHTTPServer(("0.0.0.0", CONFIG["public_port"]), type("JoinDesk", (Handler,), {"join_only": True}))
+        public = ThreadingHTTPServer(
+            ("0.0.0.0", CONFIG["public_port"]), type("JoinDesk", (Handler,), {"join_only": True})
+        )
         threading.Thread(target=public.serve_forever, daemon=True).start()
         server = ThreadingHTTPServer(("0.0.0.0", CONFIG["port"]), type("Dashboard", (Handler,), {"trust_all": True}))
         desk = CONFIG["public_port"]
     else:
         server = ThreadingHTTPServer(("0.0.0.0", CONFIG["port"]), Handler)
         desk = CONFIG["port"]
-    print(f"dashboard on port {CONFIG['port']}  join desk http://{CONFIG['host_ip']}:{desk}  "
-          f"{'invites only' if CONFIG['invites_only'] else 'code ' + CONFIG['code']}", flush=True)
+    print(
+        f"dashboard on port {CONFIG['port']}  join desk http://{CONFIG['host_ip']}:{desk}  "
+        f"{'invites only' if CONFIG['invites_only'] else 'code ' + CONFIG['code']}",
+        flush=True,
+    )
     server.serve_forever()
 
 

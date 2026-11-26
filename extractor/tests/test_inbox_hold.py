@@ -1,4 +1,5 @@
 """Holding background work that is not a job (a skill-links run) awake on a scaled-to-zero app: no Azurite, no Postgres."""
+
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +22,7 @@ class FakeQueue:
 
 
 def inbox(queue: FakeQueue) -> Inbox:
-    box = object.__new__(Inbox)               # only what hold_while and _settled use
+    box = object.__new__(Inbox)  # only what hold_while and _settled use
     box.queue, box.awake, box.held = queue, set(), {}
     return box
 

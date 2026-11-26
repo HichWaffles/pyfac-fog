@@ -12,6 +12,7 @@ when a CV is uploaded (`on_upload`, from the inbox and the HTTP submit) and eith
 Checked on upload, not on a timer: the extractor sleeps when idle (scale to zero) and wakes for CVs, and a week with no
 CV has nothing new to link anyway. A run keeps it awake until it ends (inbox `hold_while`).
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +21,7 @@ import logging
 
 log = logging.getLogger(__name__)
 
-STALE_H = 6                  # a run unfinished after this long died with its process: another may start
+STALE_H = 6  # a run unfinished after this long died with its process: another may start
 CV_PROFILES = ("staged", "one_shot")
 
 
@@ -35,7 +36,10 @@ async def since_last(pool) -> dict:
                   (SELECT count(*) FROM profiles)::int AS profiles,
                   (SELECT count(*) FROM skill_link_runs WHERE finished_at IS NULL
                      AND started_at > now() - make_interval(hours => $1))::int AS running
-           FROM last""", STALE_H, list(CV_PROFILES))
+           FROM last""",
+        STALE_H,
+        list(CV_PROFILES),
+    )
     return dict(row)
 
 
@@ -60,12 +64,16 @@ async def start(app, limit: int, trigger: str) -> bool:
         """INSERT INTO skill_link_runs(trigger, cvs) SELECT $1, $2
            WHERE NOT EXISTS (SELECT 1 FROM skill_link_runs WHERE finished_at IS NULL
                              AND started_at > now() - make_interval(hours => $3))
-           RETURNING id""", trigger, cvs, STALE_H)
+           RETURNING id""",
+        trigger,
+        cvs,
+        STALE_H,
+    )
     if run_id is None:
         return False
     work = run(app, run_id, max(1, min(limit, 200)))
     if app.settings.inbox_hold_until_settled and getattr(app, "inbox", None):
-        work = app.inbox.hold_while(work)              # kept awake until the run ends (no job holds it)
+        work = app.inbox.hold_while(work)  # kept awake until the run ends (no job holds it)
     app.skill_links_run = asyncio.create_task(work)
     return True
 
@@ -73,10 +81,15 @@ async def start(app, limit: int, trigger: str) -> bool:
 async def run(app, run_id: int, limit: int) -> None:
     """Every step, one after the other; a step's failure never stops the next. Records what each did."""
     from orchestrator import broader, certificates, groups, implies
+
     auto = app.settings.skill_links_auto_approve
     result: dict = {}
-    for name, step in (("groups", groups.run), ("broader", broader.run), ("implies", implies.run),
-                       ("certificates", certificates.run)):
+    for name, step in (
+        ("groups", groups.run),
+        ("broader", broader.run),
+        ("implies", implies.run),
+        ("certificates", certificates.run),
+    ):
         try:
             result[name] = await step(app, limit, auto=auto)
         except Exception as e:
@@ -111,5 +124,5 @@ def on_upload(app, profile: str = "staged") -> None:
 
     task = asyncio.create_task(safe())
     app._skill_links_checks = getattr(app, "_skill_links_checks", set())
-    app._skill_links_checks.add(task)                 # held, so it isn't collected mid-check
+    app._skill_links_checks.add(task)  # held, so it isn't collected mid-check
     task.add_done_callback(app._skill_links_checks.discard)

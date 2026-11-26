@@ -1,5 +1,6 @@
 """OpenAI-compatible client (OpenAI, Groq, Together, vLLM, llama.cpp server…): the cloud LLM of single
 mode and the fallback executor (README §12). Uses `response_format: json_schema` (strict)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -43,8 +44,13 @@ def _retry_after(response: httpx.Response, fallback: float) -> float:
     return fallback
 
 
-async def _post(http: httpx.AsyncClient, path: str, body: dict, gate: RateLimitGate | None = None,
-                patience_s: float = RATE_LIMIT_PATIENCE_S) -> httpx.Response:
+async def _post(
+    http: httpx.AsyncClient,
+    path: str,
+    body: dict,
+    gate: RateLimitGate | None = None,
+    patience_s: float = RATE_LIMIT_PATIENCE_S,
+) -> httpx.Response:
     """POST through the deployment's gate. Rate limits (429) are waited out for up to `patience_s`, so a busy minute
     doesn't fail the task; server errors (5xx) are retried a few times with a growing wait. Azure OpenAI throttles
     bursts, e.g. many CVs at once on PYFAC day, or the ontology index embedding 14,000 documents."""
@@ -62,7 +68,7 @@ async def _post(http: httpx.AsyncClient, path: str, body: dict, gate: RateLimitG
             gate.hold(wait)
             continue
         if response.status_code >= 500 and server_errors < SERVER_ERROR_ATTEMPTS - 1:
-            await asyncio.sleep(min(30.0, 2.0 * 2 ** server_errors))
+            await asyncio.sleep(min(30.0, 2.0 * 2**server_errors))
             server_errors += 1
             continue
         return response
@@ -79,8 +85,15 @@ def is_reasoning_model(model: str) -> bool:
 
 
 class OpenAICompatClient:
-    def __init__(self, model: str, base_url: str, api_key: str, context_tokens: int = 128000,
-                 timeout_s: float = 120.0, reasoning_effort: str = "low"):
+    def __init__(
+        self,
+        model: str,
+        base_url: str,
+        api_key: str,
+        context_tokens: int = 128000,
+        timeout_s: float = 120.0,
+        reasoning_effort: str = "low",
+    ):
         self.model = model
         self.context_tokens = context_tokens
         self.reasoning = is_reasoning_model(model)
@@ -90,19 +103,25 @@ class OpenAICompatClient:
         self.last_success = 0.0
         self.last_failure: tuple[float, str] | None = None
         self._gate = RateLimitGate()
-        self._http = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=timeout_s,
-                                       headers={"Authorization": f"Bearer {api_key}", "api-key": api_key})
+        self._http = httpx.AsyncClient(
+            base_url=base_url.rstrip("/"),
+            timeout=timeout_s,
+            headers={"Authorization": f"Bearer {api_key}", "api-key": api_key},
+        )
 
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def structured(self, *, system: str, user: str, schema: type[T],
-                         max_output_tokens: int = 2048) -> LLMResult[T]:
+    async def structured(
+        self, *, system: str, user: str, schema: type[T], max_output_tokens: int = 2048
+    ) -> LLMResult[T]:
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "response_format": {"type": "json_schema",
-                                "json_schema": {"name": schema.__name__, "schema": grammar_schema(schema)}},
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": schema.__name__, "schema": grammar_schema(schema)},
+            },
         }
         if self.reasoning:
             body["max_completion_tokens"] = max_output_tokens + REASONING_HEADROOM_TOKENS
@@ -130,9 +149,13 @@ class OpenAICompatClient:
         except (ValidationError, KeyError, ValueError, TypeError) as exc:
             raise InvalidOutput(f"model output does not match {schema.__name__}") from exc
         usage = payload.get("usage") or {}
-        return LLMResult(value=value, input_tokens=int(usage.get("prompt_tokens") or 0),
-                         output_tokens=int(usage.get("completion_tokens") or 0), model=self.model,
-                         duration_ms=int((time.perf_counter() - started) * 1000))
+        return LLMResult(
+            value=value,
+            input_tokens=int(usage.get("prompt_tokens") or 0),
+            output_tokens=int(usage.get("completion_tokens") or 0),
+            model=self.model,
+            duration_ms=int((time.perf_counter() - started) * 1000),
+        )
 
 
 class OpenAICompatEmbedder:
@@ -140,13 +163,17 @@ class OpenAICompatEmbedder:
         self.model_id = model
         self.dim = dim
         self._gate = RateLimitGate()
-        self._http = httpx.AsyncClient(base_url=base_url.rstrip("/"), timeout=timeout_s,
-                                       headers={"Authorization": f"Bearer {api_key}", "api-key": api_key})
+        self._http = httpx.AsyncClient(
+            base_url=base_url.rstrip("/"),
+            timeout=timeout_s,
+            headers={"Authorization": f"Bearer {api_key}", "api-key": api_key},
+        )
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
         try:
-            response = await _post(self._http, "/embeddings", {"model": self.model_id, "input": texts,
-                                                               "dimensions": self.dim}, self._gate)
+            response = await _post(
+                self._http, "/embeddings", {"model": self.model_id, "input": texts, "dimensions": self.dim}, self._gate
+            )
         except httpx.HTTPError as exc:
             raise ModelUnavailable(f"embedding endpoint unreachable: {exc}") from exc
         if response.status_code != 200:

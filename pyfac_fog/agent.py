@@ -12,6 +12,7 @@ It runs the unchanged agent from resume_extractor (enrollment, mutual TLS, signe
   capabilities; and how busy the laptop is with other things, in each heartbeat;
 - a way back for a laptop that stayed offline more than a day (its 24-hour certificate expired, so it can't renew):
   it enrolls again with the token of a new invite, or stops in the state "expired" saying what to do."""
+
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +27,6 @@ import grpc
 import httpx
 
 from node.agent import AGENT_VERSION, Agent, NodeRefused, parser
-
 from pyfac_fog import FOG_VERSION
 from pyfac_fog.control import serve
 
@@ -35,9 +35,11 @@ log = logging.getLogger("fog")
 # A laptop's certificate lasts 24 hours and renews only over a live session, so one that stayed offline longer can't
 # connect again. Its identity (in the worker's Docker volume) is replaced with a fresh enrollment when an invite's
 # token is at hand; otherwise the worker stops with this message.
-EXPIRED_MESSAGE = ("This laptop's certificate expired (offline more than a day): ask the host for a new invite, "
-                   "then run fog leave and join again.")
-EXPIRY_MARGIN_S = 300                      # a certificate this close to its end is treated as expired
+EXPIRED_MESSAGE = (
+    "This laptop's certificate expired (offline more than a day): ask the host for a new invite, "
+    "then run fog leave and join again."
+)
+EXPIRY_MARGIN_S = 300  # a certificate this close to its end is treated as expired
 IDENTITY_FILES = ("node.crt", "node.key", "keys.json", "ca.crt")
 
 
@@ -56,13 +58,13 @@ class FogAgent(Agent):
         self.last_error = ""
         self.last_heartbeat_at: float | None = None
         self.connected_since: float | None = None
-        self.started: dict[str, tuple[str, float]] = {}            # attempt id → (task type, start time)
+        self.started: dict[str, tuple[str, float]] = {}  # attempt id → (task type, start time)
         self.recent: collections.deque = collections.deque(maxlen=20)
         self._pause_file = self.dir / "paused"
         self.paused_by_laptop = self._pause_file.exists()
         self.paused = self.paused_by_laptop
-        self.builds: dict[str, dict] = {}                          # model name → quantization, digest, parameters
-        self._util = (0.0, 0.0)                                    # cpu, ram: the laptop's load besides our tasks
+        self.builds: dict[str, dict] = {}  # model name → quantization, digest, parameters
+        self._util = (0.0, 0.0)  # cpu, ram: the laptop's load besides our tasks
         self._sampler: asyncio.Task | None = None
 
     # ── state ────────────────────────────────────────────────────────────────────────────────────────────
@@ -79,20 +81,30 @@ class FogAgent(Agent):
     async def _read_builds(self) -> None:
         """Which build of each model Ollama holds: a floating tag like qwen3:4b moves to another build when Ollama
         republishes it, and the orchestrator compares laptops (and accepts embeddings) per build."""
-        wanted = ([self.args.model] if self.runs_llm() else []) + ([self.args.embed_model] if self.runs_embeddings() else [])
+        wanted = ([self.args.model] if self.runs_llm() else []) + (
+            [self.args.embed_model] if self.runs_embeddings() else []
+        )
         try:
             async with httpx.AsyncClient(base_url=self.args.ollama_url.rstrip("/"), timeout=10) as http:
                 tags = {m["name"]: m for m in (await http.get("/api/tags")).json().get("models", [])}
                 for name in wanted:
                     tag = tags.get(name) or tags.get(f"{name}:latest") or {}
-                    details = tag.get("details") or (await http.post("/api/show", json={"model": name})).json().get("details", {})
-                    self.builds[name] = {k: v for k, v in {
-                        "quantization": (details.get("quantization_level") or "").upper(),
-                        "parameters": details.get("parameter_size"),
-                        "digest": tag.get("digest"),
-                    }.items() if v}
+                    details = tag.get("details") or (await http.post("/api/show", json={"model": name})).json().get(
+                        "details", {}
+                    )
+                    self.builds[name] = {
+                        k: v
+                        for k, v in {
+                            "quantization": (details.get("quantization_level") or "").upper(),
+                            "parameters": details.get("parameter_size"),
+                            "digest": tag.get("digest"),
+                        }.items()
+                        if v
+                    }
         except (httpx.HTTPError, ValueError, KeyError) as exc:
-            log.warning("couldn't read the models' builds from Ollama (%s): the orchestrator may send no embedding work", exc)
+            log.warning(
+                "couldn't read the models' builds from Ollama (%s): the orchestrator may send no embedding work", exc
+            )
 
     @staticmethod
     def hardware() -> dict:
@@ -101,13 +113,29 @@ class FogAgent(Agent):
         env = os.environ.get
         try:
             import psutil
+
             ram = psutil.virtual_memory().total // 2**20
         except Exception:
             ram = None
-        gpu = {k: v for k, v in {"vendor": env("FOG_GPU_VENDOR"), "name": env("FOG_GPU_NAME"),
-                                 "vram_mb": int(env("FOG_GPU_MB") or 0) or None}.items() if v}
-        return {k: v for k, v in {"gpu": gpu, "cpu_cores": int(env("FOG_CPU_CORES") or 0) or os.cpu_count(),
-                                  "ram_mb": int(env("FOG_RAM_MB") or 0) or ram, "os": env("FOG_OS")}.items() if v}
+        gpu = {
+            k: v
+            for k, v in {
+                "vendor": env("FOG_GPU_VENDOR"),
+                "name": env("FOG_GPU_NAME"),
+                "vram_mb": int(env("FOG_GPU_MB") or 0) or None,
+            }.items()
+            if v
+        }
+        return {
+            k: v
+            for k, v in {
+                "gpu": gpu,
+                "cpu_cores": int(env("FOG_CPU_CORES") or 0) or os.cpu_count(),
+                "ram_mb": int(env("FOG_RAM_MB") or 0) or ram,
+                "os": env("FOG_OS"),
+            }.items()
+            if v
+        }
 
     def capabilities(self) -> dict:
         # release: the commit this image was built from (FOG_BUILD, set by CI): the orchestrator gives work only to
@@ -123,6 +151,7 @@ class FogAgent(Agent):
         """The laptop's CPU and memory use, sampled only while no task of ours runs: the orchestrator already counts
         our own tasks, and wants to know whether the owner is busy (a game, a build) rather than whether we are."""
         import psutil
+
         psutil.cpu_percent(None)
         while True:
             await asyncio.sleep(5)
@@ -143,8 +172,11 @@ class FogAgent(Agent):
         await super().enroll()
 
     def _cert_lapsed(self) -> bool:
-        return (not self.args.insecure_dev and (self.dir / "node.crt").exists()
-                and self._cert_expires_in_h() * 3600 < EXPIRY_MARGIN_S)
+        return (
+            not self.args.insecure_dev
+            and (self.dir / "node.crt").exists()
+            and self._cert_expires_in_h() * 3600 < EXPIRY_MARGIN_S
+        )
 
     async def _replace_expired_identity(self) -> None:
         """An expired certificate (or one with minutes left) can't open a session, so it can never renew: enroll again
@@ -160,8 +192,10 @@ class FogAgent(Agent):
                 return
             log.error("the certificate expired %.1f h ago and no enrollment token is set", -self._cert_expires_in_h())
             raise IdentityExpired(EXPIRED_MESSAGE)
-        log.warning("the certificate %s: enrolling again with the invite's token",
-                    "expires in minutes" if still_valid else f"expired {-self._cert_expires_in_h():.1f} h ago")
+        log.warning(
+            "the certificate %s: enrolling again with the invite's token",
+            "expires in minutes" if still_valid else f"expired {-self._cert_expires_in_h():.1f} h ago",
+        )
         moved = self._set_identity_aside()
         self._set("enrolling")
         try:
@@ -170,9 +204,12 @@ class FogAgent(Agent):
             self._restore_identity(moved)
             if exc.code() not in (grpc.StatusCode.UNAUTHENTICATED, grpc.StatusCode.PERMISSION_DENIED):
                 self._set("reconnecting", f"enrolling again: {exc.code().name} {exc.details()}")
-                raise                                     # the host unreachable: retried like any lost session
-            log.error("enrolling again was refused (%s %s): the token was already used, expired or revoked",
-                      exc.code().name, exc.details())
+                raise  # the host unreachable: retried like any lost session
+            log.error(
+                "enrolling again was refused (%s %s): the token was already used, expired or revoked",
+                exc.code().name,
+                exc.details(),
+            )
             if still_valid:
                 return
             raise IdentityExpired(EXPIRED_MESSAGE) from exc
@@ -194,15 +231,17 @@ class FogAgent(Agent):
             if name in moved:
                 os.replace(self.dir / f"{name}.expired", self.dir / name)
             else:
-                (self.dir / name).unlink(missing_ok=True)       # half-written by the failed enrollment
+                (self.dir / name).unlink(missing_ok=True)  # half-written by the failed enrollment
 
     async def session(self) -> None:
         # A laptop that slept for more than a day comes back with an expired certificate while the worker runs.
         await self._replace_expired_identity()
-        if not self.builds:                                         # PULL_MODELS=false skips ensure_models
+        if not self.builds:  # PULL_MODELS=false skips ensure_models
             await self._read_builds()
-        self._set("connecting" if self.state in ("starting", "pulling_models", "enrolling") else "reconnecting",
-                  self.last_error)
+        self._set(
+            "connecting" if self.state in ("starting", "pulling_models", "enrolling") else "reconnecting",
+            self.last_error,
+        )
         try:
             await super().session()
         except BaseException as exc:
@@ -226,6 +265,7 @@ class FogAgent(Agent):
         if self._sampler is None:
             try:
                 import psutil  # noqa: F401
+
                 self._sampler = asyncio.create_task(self._sample_load())
             except ImportError:
                 pass
@@ -254,12 +294,14 @@ class FogAgent(Agent):
         outcome = "handed back"
         try:
             await super()._execute(a, inp, stub)
-            outcome = ("done" if self.stats["done"] > done else "failed" if self.stats["failed"] > failed
-                       else "handed back")
+            outcome = (
+                "done" if self.stats["done"] > done else "failed" if self.stats["failed"] > failed else "handed back"
+            )
         finally:
             task_type, t0 = self.started.pop(a.attempt_id, (a.type, time.time()))
-            self.recent.appendleft({"type": task_type, "outcome": outcome, "seconds": round(time.time() - t0, 1),
-                                    "at": time.time()})
+            self.recent.appendleft(
+                {"type": task_type, "outcome": outcome, "seconds": round(time.time() - t0, 1), "at": time.time()}
+            )
 
     # ── laptop controls ──────────────────────────────────────────────────────────────────────────────────
     def pause(self) -> None:
@@ -280,25 +322,41 @@ class FogAgent(Agent):
 
     def _tell_orchestrator(self) -> None:
         if self.connected_since is not None:
-            self.out.put_nowait(self._heartbeat_message())      # free slots and the paused flag, now
+            self.out.put_nowait(self._heartbeat_message())  # free slots and the paused flag, now
 
     def status(self) -> dict:
         now = time.time()
         battery = self._battery()
         return {
-            "name": self.args.name, "role": self.role, "state": self.state,
-            "state_seconds": round(now - self.state_since), "last_error": self.last_error,
+            "name": self.args.name,
+            "role": self.role,
+            "state": self.state,
+            "state_seconds": round(now - self.state_since),
+            "last_error": self.last_error,
             "paused": self.paused,
-            "paused_by": None if not self.paused else "laptop" if self.paused_by_laptop
-            else "stopping" if self.stopping.is_set() else "orchestrator",
+            "paused_by": None
+            if not self.paused
+            else "laptop"
+            if self.paused_by_laptop
+            else "stopping"
+            if self.stopping.is_set()
+            else "orchestrator",
             "orchestrator": f"{self.args.orchestrator}:{self.args.port}",
             "connected_seconds": round(now - self.connected_since) if self.connected_since else None,
             "last_heartbeat_seconds": round(now - self.last_heartbeat_at) if self.last_heartbeat_at else None,
             "running": [{"type": t, "seconds": round(now - t0)} for t, t0 in self.started.values()],
             "max_concurrency": self.args.max_concurrency,
-            "done": self.stats["done"], "failed": self.stats["failed"],
-            "recent": [{"type": r["type"], "outcome": r["outcome"], "seconds": r["seconds"],
-                        "ago_seconds": round(now - r["at"])} for r in self.recent],
+            "done": self.stats["done"],
+            "failed": self.stats["failed"],
+            "recent": [
+                {
+                    "type": r["type"],
+                    "outcome": r["outcome"],
+                    "seconds": r["seconds"],
+                    "ago_seconds": round(now - r["at"]),
+                }
+                for r in self.recent
+            ],
             "battery": {"level": round(battery[0]), "charging": battery[1]} if battery else None,
             "min_battery": int(os.environ.get("NODE_MIN_BATTERY", "30")),
             "model": self.args.model if self.runs_llm() else None,
@@ -306,15 +364,20 @@ class FogAgent(Agent):
             "build": self.builds.get(self.args.model if self.runs_llm() else self.args.embed_model),
             "hardware": self.hardware(),
             "cert_expires_in_h": round(self._cert_expires_in_h(), 1) if (self.dir / "node.crt").exists() else None,
-            "agent_version": AGENT_VERSION, "fog_version": FOG_VERSION, "release": os.environ.get("FOG_BUILD") or None,
+            "agent_version": AGENT_VERSION,
+            "fog_version": FOG_VERSION,
+            "release": os.environ.get("FOG_BUILD") or None,
         }
 
 
 def fog_parser():
     p = parser()
     p.add_argument("--status-port", type=int, default=int(os.environ.get("STATUS_PORT", 7801)))
-    p.add_argument("--status-host", default=os.environ.get("STATUS_HOST", "0.0.0.0"),
-                   help="0.0.0.0 inside the container; docker-compose.yml publishes it on the laptop's 127.0.0.1 only")
+    p.add_argument(
+        "--status-host",
+        default=os.environ.get("STATUS_HOST", "0.0.0.0"),
+        help="0.0.0.0 inside the container; docker-compose.yml publishes it on the laptop's 127.0.0.1 only",
+    )
     return p
 
 
@@ -325,7 +388,7 @@ async def _main(args) -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         try:
             loop.add_signal_handler(sig, agent.request_stop)
-        except (NotImplementedError, RuntimeError):      # Windows event loops: Ctrl+C still raises KeyboardInterrupt
+        except (NotImplementedError, RuntimeError):  # Windows event loops: Ctrl+C still raises KeyboardInterrupt
             pass
     try:
         await agent.run()

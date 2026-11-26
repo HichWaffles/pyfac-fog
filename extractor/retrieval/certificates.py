@@ -16,6 +16,7 @@ certificate attests.
   strength by its kind (STRENGTH): under a skill a CV shows in work, a course under an exam, a language test none.
   They are never listed among the student's own skills.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -33,8 +34,10 @@ CHECK_S = 60
 # A skill listed once with no dates is near 0.13, one used in a recent year-long job near 0.6.
 STRENGTH = {"exam": 0.4, "licence": 0.4, "course": 0.15, "language": 0.0}
 NEAR_CREDIT = 0.5
-EMPTY = frozenset("certified certification certifications certificate certificates certifie certifiee certificat "
-                  "certificats certifications exam examen attestation".split())
+EMPTY = frozenset(
+    "certified certification certifications certificate certificates certifie certifiee certificat "
+    "certificats certifications exam examen attestation".split()
+)
 
 
 def words(text: str | None) -> frozenset[str]:
@@ -64,11 +67,12 @@ class Certificate:
 @dataclass
 class Asked:
     """A certificate a search asks for: the certificates that are it, and those near it."""
+
     label: str
     words: frozenset[str]
     certs: frozenset[str]
     near: frozenset[str]
-    exact: str | None = None             # the certificate's name when the label names exactly one
+    exact: str | None = None  # the certificate's name when the label names exactly one
 
     def to_json(self) -> dict:
         return {"label": self.label, "certificate": self.exact}
@@ -80,7 +84,7 @@ class Held:
     version: tuple = ()
     checked: float = 0.0
     certs: dict[str, Certificate] = field(default_factory=dict)
-    names: dict[str, str] = field(default_factory=dict)          # normalised name written → certificate id
+    names: dict[str, str] = field(default_factory=dict)  # normalised name written → certificate id
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def of(self, entry: dict) -> Certificate | None:
@@ -99,8 +103,12 @@ class Held:
             for label, uri in cert.skills:
                 key = uri or normalize_label(label)
                 if key not in out or out[key]["strength"] < STRENGTH[cert.kind]:
-                    out[key] = {"name": label, "concept_uri": uri, "strength": STRENGTH[cert.kind],
-                                "certificate": cert.name}
+                    out[key] = {
+                        "name": label,
+                        "concept_uri": uri,
+                        "strength": STRENGTH[cert.kind],
+                        "certificate": cert.name,
+                    }
         return list(out.values())
 
     def asked(self, label: str) -> Asked:
@@ -133,8 +141,11 @@ class Held:
             elif ask.words and ask.words <= words(f"{entry.get('name') or ''} {entry.get('issuer') or ''}"):
                 best, state = entry, "has"
                 break
-        out: dict = {"certificate": ask.label, "state": state,
-                     "credit": 1.0 if state == "has" else NEAR_CREDIT if state == "near" else 0.0}
+        out: dict = {
+            "certificate": ask.label,
+            "state": state,
+            "credit": 1.0 if state == "has" else NEAR_CREDIT if state == "near" else 0.0,
+        }
         if best is not None:
             out["as"] = best.get("name")
             for k in ("issue_date", "credential_url"):
@@ -165,22 +176,30 @@ async def catalogue(pool: asyncpg.Pool) -> Held:
                 """SELECT (SELECT count(*) FROM certificates WHERE status = 'approved') AS approved,
                       (SELECT max(coalesce(reviewed_at, proposed_at)) FROM certificates) AS changed,
                       (SELECT count(*) FROM certificate_names) AS names,
-                      (SELECT max(asked_at) FROM certificate_names) AS asked""")
-        except asyncpg.UndefinedTableError:              # the extractor hasn't migrated yet: no catalogue
+                      (SELECT max(asked_at) FROM certificate_names) AS asked"""
+            )
+        except asyncpg.UndefinedTableError:  # the extractor hasn't migrated yet: no catalogue
             held.version, held.checked = ("none",), time.monotonic()
             return held
         version = tuple(row.values())
         if version != held.version:
-            certs = {r["id"]: Certificate(r["id"], r["name"], r["short"], r["issuer"], r["issuer_short"], r["kind"],
-                                          list(r["aliases"] or []))
-                     for r in await pool.fetch("""SELECT id, name, short, issuer, issuer_short, kind, aliases
-                                                  FROM certificates WHERE status = 'approved'""")}
+            certs = {
+                r["id"]: Certificate(
+                    r["id"], r["name"], r["short"], r["issuer"], r["issuer_short"], r["kind"], list(r["aliases"] or [])
+                )
+                for r in await pool.fetch("""SELECT id, name, short, issuer, issuer_short, kind, aliases
+                                                  FROM certificates WHERE status = 'approved'""")
+            }
             for r in await pool.fetch("SELECT certificate, label, concept_uri FROM certificate_skills ORDER BY label"):
                 if r["certificate"] in certs:
                     certs[r["certificate"]].skills.append((r["label"], r["concept_uri"]))
-            names = {r["key"]: r["certificate"] for r in await pool.fetch(
-                "SELECT key, certificate FROM certificate_names WHERE certificate IS NOT NULL")}
-            for c in certs.values():                     # a certificate's own names, settled or not
+            names = {
+                r["key"]: r["certificate"]
+                for r in await pool.fetch(
+                    "SELECT key, certificate FROM certificate_names WHERE certificate IS NOT NULL"
+                )
+            }
+            for c in certs.values():  # a certificate's own names, settled or not
                 for n in c.names:
                     names.setdefault(normalize_label(n), c.id)
             held.certs, held.names, held.version = certs, names, version

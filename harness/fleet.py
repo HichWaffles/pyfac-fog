@@ -1,4 +1,4 @@
-"""A fog on one machine: the real orchestrator (in fog mode, real gRPC and mutual TLS, real Postgres) and simulated
+r"""A fog on one machine: the real orchestrator (in fog mode, real gRPC and mutual TLS, real Postgres) and simulated
 laptops, each a FogAgent with its own identity, status page and behaviour. Models are resume_extractor's test fakes,
 so no Ollama is needed; what's under test is the fog: who gets which task, and what happens when laptops are slow,
 flaky, unplugged, paused, stopped or drop off the network.
@@ -20,27 +20,24 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-EXTRACTOR = Path(
-    os.environ.get("PYFAC_EXTRACTOR")
-    or Path(__file__).resolve().parents[1] / "extractor"
-)
+EXTRACTOR = Path(os.environ.get("PYFAC_EXTRACTOR") or Path(__file__).resolve().parents[1] / "extractor")
 if str(EXTRACTOR) not in sys.path:
     sys.path.insert(0, str(EXTRACTOR))
 
 import asyncpg  # noqa: E402
 import httpx  # noqa: E402
 import pymupdf  # noqa: E402
+
 from orchestrator.db import create_pool  # noqa: E402
 from orchestrator.gateway import start_grpc  # noqa: E402
 from orchestrator.ontology import build_index, import_custom  # noqa: E402
 from orchestrator.pki import PKI  # noqa: E402
 from orchestrator.runtime import App  # noqa: E402
 from orchestrator.settings import Settings  # noqa: E402
-from tests.test_orchestrator_flow import FakeEmbedder, FakeLLM, submit  # noqa: E402
-
+from pyfac_fog import planner  # noqa: E402
 from pyfac_fog.agent import FogAgent, fog_parser  # noqa: E402
 from pyfac_fog.control import serve  # noqa: E402
-from pyfac_fog import planner  # noqa: E402
+from tests.test_orchestrator_flow import FakeEmbedder, FakeLLM, submit  # noqa: E402
 
 PG = os.environ.get("HARNESS_PG", "postgresql://resume:resume@127.0.0.1:55432")
 DB = os.environ.get("HARNESS_DB", "pyfac_fog_harness")
@@ -78,9 +75,7 @@ class Laptop:
     """A simulated laptop: its name and how it behaves (resume_extractor's --simulate-* flags)."""
 
     name: str
-    latency_ms: int = (
-        400  # every task takes about this long (fake models answer instantly)
-    )
+    latency_ms: int = 400  # every task takes about this long (fake models answer instantly)
     failure_rate: float = 0.0  # share of tasks that fail with model_error
     battery: float | None = None  # unplugged at this level (None: on mains)
     concurrency: int = 2
@@ -111,16 +106,14 @@ class Fleet:
     def note(self, text: str) -> None:
         self.log.append((time.time() - self.t0, text))
 
-    async def __aenter__(self) -> "Fleet":
+    async def __aenter__(self) -> Fleet:
         admin = await asyncpg.connect(f"{PG}/postgres")
         await admin.execute(f"DROP DATABASE IF EXISTS {DB} WITH (FORCE)")
         await admin.execute(f"CREATE DATABASE {DB}")
         await admin.close()
         dsn = f"{PG}/{DB}"
         self.pool = await create_pool(dsn)
-        await import_custom(
-            self.pool, EXTRACTOR / "data" / "ontology" / "it_skills.json"
-        )
+        await import_custom(self.pool, EXTRACTOR / "data" / "ontology" / "it_skills.json")
         await build_index(self.pool, FakeEmbedder())
         self.port, self.enroll_port = free_port(), free_port()
         settings = Settings(
@@ -174,7 +167,7 @@ class Fleet:
                 uuid.uuid4(),
                 hashlib.sha256(token.encode()).digest(),
                 name,
-                dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1),
+                dt.datetime.now(dt.UTC) + dt.timedelta(hours=1),
             )
         return token
 
@@ -220,9 +213,7 @@ class Fleet:
         """Pause or resume through the laptop's own status page, as its owner would."""
         r = self.laptops[name]
         async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                f"http://127.0.0.1:{r.status_port}/{action}", headers={"X-Fog": "1"}
-            )
+            resp = await client.post(f"http://127.0.0.1:{r.status_port}/{action}", headers={"X-Fog": "1"})
         resp.raise_for_status()
         self.note(f"{name}: owner pressed {action}")
         return resp.json()
@@ -251,25 +242,14 @@ class Fleet:
         self.note(f"{count} CVs submitted")
         return jobs
 
-    async def wait(
-        self, jobs: list[uuid.UUID], timeout: float = 120
-    ) -> dict[uuid.UUID, str]:
+    async def wait(self, jobs: list[uuid.UUID], timeout: float = 120) -> dict[uuid.UUID, str]:
         deadline = time.time() + timeout
         while True:
             async with self.pool.acquire() as conn:
-                rows = await conn.fetch(
-                    "SELECT id, status FROM jobs WHERE id = ANY($1)", jobs
-                )
+                rows = await conn.fetch("SELECT id, status FROM jobs WHERE id = ANY($1)", jobs)
             states = {r["id"]: r["status"] for r in rows}
-            if (
-                all(s in ("completed", "failed", "stalled") for s in states.values())
-                or time.time() > deadline
-            ):
-                self.note(
-                    "all jobs settled"
-                    if time.time() <= deadline
-                    else "timed out waiting for jobs"
-                )
+            if all(s in ("completed", "failed", "stalled") for s in states.values()) or time.time() > deadline:
+                self.note("all jobs settled" if time.time() <= deadline else "timed out waiting for jobs")
                 return states
             await asyncio.sleep(0.2)
 

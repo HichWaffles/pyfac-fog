@@ -12,6 +12,7 @@ The host runs no model, so the index is not built here when it can be had otherw
    this one only when asked (host.ps1 -LocalIndex starts the ollama-embed container). Without the ESCO zips (mount
    them at /app/data/ontology/esco, see extractor/data/ontology/README.md) only the IT vocabulary is imported: every
    step of a CV still runs, tech skills get linked, other skills stay as written."""
+
 from __future__ import annotations
 
 import asyncio
@@ -32,9 +33,22 @@ CUSTOM = "/app/data/ontology/it_skills.json"
 SEED = os.environ.get("SEED_DATABASE_URL", "")
 TARGET = os.environ.get("DATABASE_URL", "")
 # The ontology and what was learnt about it, in the order their foreign keys need. Nothing about a CV or a person.
-ONTOLOGY = ["ontology_sources", "ontology_revisions", "concepts", "concept_labels", "alias_bindings",
-            "concept_relations", "concept_embeddings", "skill_groups", "group_members", "broader_proposals",
-            "implies_proposals", "tool_proposals", "certificates", "certificate_skills"]
+ONTOLOGY = [
+    "ontology_sources",
+    "ontology_revisions",
+    "concepts",
+    "concept_labels",
+    "alias_bindings",
+    "concept_relations",
+    "concept_embeddings",
+    "skill_groups",
+    "group_members",
+    "broader_proposals",
+    "implies_proposals",
+    "tool_proposals",
+    "certificates",
+    "certificate_skills",
+]
 SCHEMA = "resume_extractor"
 
 
@@ -57,29 +71,41 @@ def status() -> dict:
 
 
 def ollama(path: str, body: dict | None = None, timeout: float = 30) -> dict:
-    req = urllib.request.Request(OLLAMA + path, data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        OLLAMA + path,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Content-Type": "application/json"},
+    )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read() or b"{}")
 
 
 async def _columns(conn, table: str) -> list[str]:
-    return [r[0] for r in await conn.fetch(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 "
-        "ORDER BY ordinal_position", SCHEMA, table)]
+    return [
+        r[0]
+        for r in await conn.fetch(
+            "SELECT column_name FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 "
+            "ORDER BY ordinal_position",
+            SCHEMA,
+            table,
+        )
+    ]
 
 
-SEQUENCES = ("SELECT s.relname, t.relname, a.attname FROM pg_class s "
-             "JOIN pg_depend d ON d.objid = s.oid JOIN pg_class t ON t.oid = d.refobjid "
-             "JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid "
-             "JOIN pg_namespace n ON n.oid = t.relnamespace "
-             "WHERE s.relkind = 'S' AND n.nspname = $1 AND t.relname = ANY($2::text[])")
+SEQUENCES = (
+    "SELECT s.relname, t.relname, a.attname FROM pg_class s "
+    "JOIN pg_depend d ON d.objid = s.oid JOIN pg_class t ON t.oid = d.refobjid "
+    "JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid "
+    "JOIN pg_namespace n ON n.oid = t.relnamespace "
+    "WHERE s.relkind = 'S' AND n.nspname = $1 AND t.relname = ANY($2::text[])"
+)
 
 
 async def copy_ontology() -> int:
     """The ontology tables from the seed database into ours, in one transaction (binary COPY: the vectors as they
     are). Returns how many skills the seed had indexed with MODEL; 0 when it has none (then nothing is copied)."""
     import asyncpg
+
     src = await asyncpg.connect(SEED, timeout=5)
     try:
         indexed = await src.fetchval(f"SELECT count(*) FROM {SCHEMA}.concept_embeddings WHERE model = $1", MODEL)
@@ -93,7 +119,7 @@ async def copy_ontology() -> int:
                     theirs = set(await _columns(src, table))
                     columns = [c for c in await _columns(dst, table) if c in theirs]
                     if not columns:
-                        continue                              # a table the seed's older schema doesn't have
+                        continue  # a table the seed's older schema doesn't have
                     buf = io.BytesIO()
                     await src.copy_from_table(table, schema_name=SCHEMA, columns=columns, output=buf, format="binary")
                     buf.seek(0)
@@ -130,7 +156,7 @@ def main() -> None:
         say("Skill index not ready yet: copying it from the dev database (the ontology tables only, no CV)")
         try:
             copied = asyncio.run(copy_ontology())
-        except Exception as exc:                  # no dev database here, or one without the schema
+        except Exception as exc:  # no dev database here, or one without the schema
             say(f"Nothing copied from the dev database ({type(exc).__name__}: {str(exc)[:160]})")
         if copied:
             s = status()
@@ -139,10 +165,12 @@ def main() -> None:
                 return
             say(f"Copied, but the index still isn't complete ({s}): building the rest")
     if not ollama_up(20):
-        sys.exit(f"The skill index can't be made: no dev database to copy it from, and no Ollama at {OLLAMA}.\n"
-                 "Start the dev Postgres that has it (docker start resume_extractor-postgres-1), or build it through\n"
-                 "another machine's Ollama (host.ps1 -IndexOllama http://<machine>:11434), or on this one\n"
-                 "(host.ps1 -LocalIndex: downloads Ollama, about 3 GB, and the model, 0.6 GB).")
+        sys.exit(
+            f"The skill index can't be made: no dev database to copy it from, and no Ollama at {OLLAMA}.\n"
+            "Start the dev Postgres that has it (docker start resume_extractor-postgres-1), or build it through\n"
+            "another machine's Ollama (host.ps1 -IndexOllama http://<machine>:11434), or on this one\n"
+            "(host.ps1 -LocalIndex: downloads Ollama, about 3 GB, and the model, 0.6 GB)."
+        )
     say(f"Building the skill index through {OLLAMA}")
     say(f"Getting {MODEL} into that embedding server (about 0.6 GB, once)")
     ollama("/api/pull", {"model": MODEL, "stream": False}, timeout=1800)

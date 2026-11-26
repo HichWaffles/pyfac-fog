@@ -25,6 +25,7 @@ runs it now (the backfill over every profile). Recruiting reads the catalogue (r
 read again. The model decides; code bounds what it may pick and records it (README: the model extracts, code
 validates).
 """
+
 from __future__ import annotations
 
 import json
@@ -53,8 +54,12 @@ class CertificateAnswer(BaseModel):
     reason: str = Field(..., min_length=5, max_length=200, description="One short sentence, before the verdict")
     verdict: Literal["same", "new", "not_a_certificate"]
     same_number: int | None = Field(None, description="With `same`: the listed certificate's number")
-    same_words: str = Field("", max_length=80, description="With `same`: the words of the name that say which "
-                                                           "certificate it is (its code or title), copied")
+    same_words: str = Field(
+        "",
+        max_length=80,
+        description="With `same`: the words of the name that say which "
+        "certificate it is (its code or title), copied",
+    )
     name: str = Field("", max_length=120, description="With `new`: its official name in English")
     short: str = Field("", max_length=30, description="With `new`: its usual short name or exam code, if any")
     issuer: str = Field("", max_length=80, description="With `new`: who grants it, by its usual full name")
@@ -62,8 +67,11 @@ class CertificateAnswer(BaseModel):
     kind: Literal["exam", "course", "language", "licence"] | None = Field(None, description="With `new`")
     aliases: list[str] = Field(default_factory=list, max_length=5, description="Other names it commonly goes by")
     description: str = Field("", max_length=200, description="With `new`: one neutral sentence of what it certifies")
-    skills: list[str] = Field(default_factory=list, max_length=6,
-                              description="With `new`: the skills it attests, by their usual names; none for a language test")
+    skills: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+        description="With `new`: the skills it attests, by their usual names; none for a language test",
+    )
 
 
 class CertificateReview(BaseModel):
@@ -88,8 +96,15 @@ async def link_skills(conn, labels: list[str]) -> list[tuple[str, str | None]]:
     exact = await ontology.exact_lookup(conn, keys) if keys else {}
     maybe = sorted({u for h in exact.values() if h.status != "resolved" for u in h.candidates})
     preferred: dict[str, list[str]] = {}
-    for row in await conn.fetch("SELECT concept_uri, normalized FROM concept_labels WHERE label_type = 'preferred' "
-                                "AND concept_uri = ANY($1::text[])", maybe) if maybe else []:
+    for row in (
+        await conn.fetch(
+            "SELECT concept_uri, normalized FROM concept_labels WHERE label_type = 'preferred' "
+            "AND concept_uri = ANY($1::text[])",
+            maybe,
+        )
+        if maybe
+        else []
+    ):
         preferred.setdefault(row["concept_uri"], []).append(row["normalized"])
     out = []
     for label, key in zip(labels, keys):
@@ -110,17 +125,29 @@ async def _store(conn, cert: dict, *, status: str, reason: str, model: str, revi
            VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, CASE WHEN $12::text IS NULL THEN NULL ELSE now() END,
                   CASE WHEN $12::text IS NULL THEN NULL ELSE $10 END)
            ON CONFLICT (id) DO NOTHING""",
-        cert["id"], cert["name"].strip(), (cert.get("short") or "").strip() or None, cert["issuer"].strip(),
-        (cert.get("issuer_short") or "").strip() or None, cert["kind"], cert["description"].strip(),
-        [a.strip() for a in cert.get("aliases") or [] if a.strip()], status, reason, model, reviewed_by)
+        cert["id"],
+        cert["name"].strip(),
+        (cert.get("short") or "").strip() or None,
+        cert["issuer"].strip(),
+        (cert.get("issuer_short") or "").strip() or None,
+        cert["kind"],
+        cert["description"].strip(),
+        [a.strip() for a in cert.get("aliases") or [] if a.strip()],
+        status,
+        reason,
+        model,
+        reviewed_by,
+    )
     await conn.executemany(
         "INSERT INTO certificate_skills(certificate, label, concept_uri) VALUES($1, $2, $3) ON CONFLICT DO NOTHING",
-        [(cert["id"], label, uri) for label, uri in await link_skills(conn, cert.get("skills") or [])])
+        [(cert["id"], label, uri) for label, uri in await link_skills(conn, cert.get("skills") or [])],
+    )
     outcome = "seed" if model == "seed" else "alias"
     await conn.executemany(
         """INSERT INTO certificate_names(key, written, certificate, outcome, model) VALUES($1, $2, $3, $4, $5)
            ON CONFLICT (key) DO NOTHING""",
-        [(normalize_label(n), n, cert["id"], outcome, model) for n in names_of(cert) if normalize_label(n)])
+        [(normalize_label(n), n, cert["id"], outcome, model) for n in names_of(cert) if normalize_label(n)],
+    )
 
 
 async def load_seed(pool, path: Path = SEED) -> int:
@@ -145,7 +172,8 @@ async def unsettled(conn, limit: int) -> list[dict]:
     rows = await conn.fetch(
         """SELECT c->>'name' AS name, c->>'issuer' AS issuer, p.job_id::text AS who
            FROM profiles p, jsonb_array_elements(coalesce(p.profile->'certifications', '[]'::jsonb)) c
-           WHERE coalesce(c->>'name', '') <> ''""")
+           WHERE coalesce(c->>'name', '') <> ''"""
+    )
     names: dict[str, dict] = {}
     for r in rows:
         key = normalize_label(r["name"])
@@ -157,15 +185,20 @@ async def unsettled(conn, limit: int) -> list[dict]:
         if r["issuer"] and r["issuer"] not in e["issuers"]:
             e["issuers"].append(r["issuer"])
         e["who"].add(r["who"])
-    settled = {r["key"] for r in await conn.fetch("SELECT key FROM certificate_names WHERE key = ANY($1::text[])",
-                                                   list(names))}
+    settled = {
+        r["key"] for r in await conn.fetch("SELECT key FROM certificate_names WHERE key = ANY($1::text[])", list(names))
+    }
     todo = sorted((e for k, e in names.items() if k not in settled), key=lambda e: (-len(e["who"]), e["key"]))
-    return [{"key": e["key"], "written": e["written"][:5], "issuers": e["issuers"][:3], "students": len(e["who"])}
-            for e in todo[:limit]]
+    return [
+        {"key": e["key"], "written": e["written"][:5], "issuers": e["issuers"][:3], "students": len(e["who"])}
+        for e in todo[:limit]
+    ]
 
 
-GENERIC = frozenset("""certified certification certificate certificat certifie attestation formation training course
-cours badge workshop introduction intro to of the and de des du la le en in for with fundamentals fondamentaux basics""".split())
+GENERIC = frozenset(
+    """certified certification certificate certificat certifie attestation formation training course
+cours badge workshop introduction intro to of the and de des du la le en in for with fundamentals fondamentaux basics""".split()
+)
 
 
 def _words(text: str) -> set[str]:
@@ -197,7 +230,7 @@ class Catalogue:
             return
         try:
             vectors = await self.app.embedder.embed([self.text(c) for c in certs])
-        except Exception:                                # without vectors: shared words only
+        except Exception:  # without vectors: shared words only
             log.exception("certificates: no vectors for the catalogue")
             return
         for c, v in zip(certs, vectors):
@@ -224,16 +257,23 @@ class Catalogue:
         def score(c: dict) -> float:
             theirs = _words(" ".join([*names_of(c), c["issuer"], c.get("issuer_short") or ""]))
             return cosine.get(c["id"], 0.0) + (len(words & theirs) / len(words) if words else 0.0)
+
         return sorted(self.rows, key=score, reverse=True)[:CANDIDATES]
 
 
 def user_message(name: dict, options: list[dict]) -> str:
-    lines = [f"{i}. {c['name']}" + (f" ({c['short']})" if c.get("short") else "") + f" — {c['issuer']}, {c['kind']}"
-             + (f"; also: {', '.join(c['aliases'][:4])}" if c.get("aliases") else "")
-             for i, c in enumerate(options, 1)]
-    return (f"The name: {name['written'][0]}\nSpellings seen: {', '.join(name['written'])}\n"
-            f"Issuers given: {', '.join(name['issuers']) or '(none)'}\nWritten by {name['students']} students.\n\n"
-            "Nearest certificates in the catalogue:\n" + ("\n".join(lines) or "(none)"))
+    lines = [
+        f"{i}. {c['name']}"
+        + (f" ({c['short']})" if c.get("short") else "")
+        + f" — {c['issuer']}, {c['kind']}"
+        + (f"; also: {', '.join(c['aliases'][:4])}" if c.get("aliases") else "")
+        for i, c in enumerate(options, 1)
+    ]
+    return (
+        f"The name: {name['written'][0]}\nSpellings seen: {', '.join(name['written'])}\n"
+        f"Issuers given: {', '.join(name['issuers']) or '(none)'}\nWritten by {name['students']} students.\n\n"
+        "Nearest certificates in the catalogue:\n" + ("\n".join(lines) or "(none)")
+    )
 
 
 async def propose(app, limit: int = 40) -> dict:
@@ -241,9 +281,13 @@ async def propose(app, limit: int = 40) -> dict:
     out = {"names": 0, "aliases": 0, "same": 0, "new": 0, "not_a_certificate": 0}
     async with app.pool.acquire() as conn:
         todo = await unsettled(conn, limit)
-        rows = [dict(r) for r in await conn.fetch(
-            """SELECT id, name, short, issuer, issuer_short, kind, aliases FROM certificates
-               WHERE status <> 'rejected' ORDER BY id""")]
+        rows = [
+            dict(r)
+            for r in await conn.fetch(
+                """SELECT id, name, short, issuer, issuer_short, kind, aliases FROM certificates
+               WHERE status <> 'rejected' ORDER BY id"""
+            )
+        ]
     if not todo:
         return out
     by_name = {normalize_label(n): c["id"] for c in rows for n in names_of(c)}
@@ -253,11 +297,15 @@ async def propose(app, limit: int = 40) -> dict:
     for name in todo:
         out["names"] += 1
         known = next((by_name[normalize_label(w)] for w in name["written"] if normalize_label(w) in by_name), None)
-        if known is not None:                            # one of a certificate's own names: no model call
+        if known is not None:  # one of a certificate's own names: no model call
             await app.pool.execute(
                 """INSERT INTO certificate_names(key, written, issuer, certificate, outcome)
                    VALUES($1, $2, $3, $4, 'alias') ON CONFLICT (key) DO NOTHING""",
-                name["key"], name["written"][0], (name["issuers"] or [None])[0], known)
+                name["key"],
+                name["written"][0],
+                (name["issuers"] or [None])[0],
+                known,
+            )
             out["aliases"] += 1
             continue
         if app.llm is None:
@@ -268,31 +316,48 @@ async def propose(app, limit: int = 40) -> dict:
             embedded = True
         options = await catalogue.nearest(name["written"], name["issuers"])
         try:
-            answer = (await app.llm.structured(system=system, user=user_message(name, options),
-                                               schema=CertificateAnswer, max_output_tokens=600)).value
-        except Exception:                                # one name's failure never stops the run
+            answer = (
+                await app.llm.structured(
+                    system=system, user=user_message(name, options), schema=CertificateAnswer, max_output_tokens=600
+                )
+            ).value
+        except Exception:  # one name's failure never stops the run
             log.exception("certificates: no answer for %s", name["key"])
             continue
         outcome, cert_id = answer.verdict, None
         if outcome == "same":
-            picked = options[answer.same_number - 1] if answer.same_number and 1 <= answer.same_number <= len(options)                 else None
+            picked = (
+                options[answer.same_number - 1]
+                if answer.same_number and 1 <= answer.same_number <= len(options)
+                else None
+            )
             if picked is not None and names_it(answer.same_words, name["written"], picked):
                 cert_id = picked["id"]
-            else:                                        # outside the list, or no words of its own: nothing to trust
+            else:  # outside the list, or no words of its own: nothing to trust
                 outcome = "not_a_certificate"
         elif outcome == "new":
             cert_id = PREFIX + slug(answer.name)
             taken = by_name.get(normalize_label(answer.name)) or by_name.get(normalize_label(answer.short or ""))
             if taken or any(c["id"] == cert_id for c in catalogue.rows):
                 cert_id, outcome = taken or cert_id, "same"
-            elif not (answer.name.strip() and answer.issuer.strip() and answer.kind and answer.description.strip()) \
-                    or cert_id == PREFIX:
+            elif (
+                not (answer.name.strip() and answer.issuer.strip() and answer.kind and answer.description.strip())
+                or cert_id == PREFIX
+            ):
                 cert_id, outcome = None, "not_a_certificate"
         async with app.pool.acquire() as conn, conn.transaction():
             if outcome == "new":
-                cert = {"id": cert_id, "name": answer.name, "short": answer.short, "issuer": answer.issuer,
-                        "issuer_short": answer.issuer_short, "kind": answer.kind, "description": answer.description,
-                        "aliases": answer.aliases, "skills": [] if answer.kind == "language" else answer.skills}
+                cert = {
+                    "id": cert_id,
+                    "name": answer.name,
+                    "short": answer.short,
+                    "issuer": answer.issuer,
+                    "issuer_short": answer.issuer_short,
+                    "kind": answer.kind,
+                    "description": answer.description,
+                    "aliases": answer.aliases,
+                    "skills": [] if answer.kind == "language" else answer.skills,
+                }
                 await _store(conn, cert, status="proposed", reason=answer.reason, model=app.llm.model, reviewed_by=None)
                 catalogue.add(cert)
                 await catalogue.embed([cert])
@@ -302,8 +367,14 @@ async def propose(app, limit: int = 40) -> dict:
                    VALUES($1, $2, $3, $4, $5, $6, $7)
                    ON CONFLICT (key) DO UPDATE SET certificate = $4, outcome = $5, reason = $6, model = $7,
                                                    asked_at = now()""",
-                name["key"], name["written"][0], (name["issuers"] or [None])[0], cert_id, outcome,
-                answer.reason[:400], app.llm.model)
+                name["key"],
+                name["written"][0],
+                (name["issuers"] or [None])[0],
+                cert_id,
+                outcome,
+                answer.reason[:400],
+                app.llm.model,
+            )
         out[outcome] += 1
     log.info("certificates: %s", out)
     return out
@@ -313,7 +384,9 @@ async def approve_waiting(app) -> dict:
     """Every certificate still proposed approved, as proposed."""
     done = await app.pool.execute(
         """UPDATE certificates SET status = 'approved', reviewed_by = $1, reviewed_at = now(),
-                  review_reason = 'Approved as proposed.' WHERE status = 'proposed'""", AUTO)
+                  review_reason = 'Approved as proposed.' WHERE status = 'proposed'""",
+        AUTO,
+    )
     return {"approved": int(done.split()[-1])}
 
 
@@ -324,20 +397,29 @@ async def review(app, limit: int = 100) -> dict:
     system = prompts.system_prompt("certificates_review", with_skills=False)
     approved = rejected = 0
     for c in await app.pool.fetch(
-            """SELECT * FROM admin_certificates WHERE status = 'proposed' ORDER BY proposed_at LIMIT $1""", limit):
-        user = (f"Proposed: {c['name']}" + (f" ({c['short']})" if c["short"] else "") + f"\nIssuer: {c['issuer']}\n"
-                f"Kind: {c['kind']}\nDescription: {c['description']}\nSkills: {', '.join(c['skills']) or '(none)'}\n"
-                f"As students wrote it: {', '.join(c['written'] or [])}")
+        """SELECT * FROM admin_certificates WHERE status = 'proposed' ORDER BY proposed_at LIMIT $1""", limit
+    ):
+        user = (
+            f"Proposed: {c['name']}" + (f" ({c['short']})" if c["short"] else "") + f"\nIssuer: {c['issuer']}\n"
+            f"Kind: {c['kind']}\nDescription: {c['description']}\nSkills: {', '.join(c['skills']) or '(none)'}\n"
+            f"As students wrote it: {', '.join(c['written'] or [])}"
+        )
         try:
-            verdict = (await app.llm.structured(system=system, user=user, schema=CertificateReview,
-                                                max_output_tokens=300)).value
-        except Exception:                                # one certificate's failure never stops the review
+            verdict = (
+                await app.llm.structured(system=system, user=user, schema=CertificateReview, max_output_tokens=300)
+            ).value
+        except Exception:  # one certificate's failure never stops the review
             log.exception("certificates review: no verdict for %s", c["id"])
             continue
         status = "approved" if verdict.approve else "rejected"
         await app.pool.execute(
             """UPDATE certificates SET status = $2, reviewed_by = $3, reviewed_at = now(), review_reason = $4
-               WHERE id = $1 AND status = 'proposed'""", c["id"], status, f"model:{app.llm.model}", verdict.reason[:400])
+               WHERE id = $1 AND status = 'proposed'""",
+            c["id"],
+            status,
+            f"model:{app.llm.model}",
+            verdict.reason[:400],
+        )
         approved += status == "approved"
         rejected += status == "rejected"
     return {"approved": approved, "rejected": rejected}

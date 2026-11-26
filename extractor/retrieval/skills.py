@@ -38,6 +38,7 @@ its concepts' preferred names and the implies links, loaded once, and each label
 at most every CHECK_S seconds one small query checks whether an ontology import or a skill-link decision changed
 anything, and only then is it all loaded again (an approved link counts within a minute).
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -49,11 +50,11 @@ import asyncpg
 from core.evidence import normalize_label, spells_out
 
 SKILL_KINDS = ("Skill", "Knowledge", "Competence")
-GENERIC_FANOUT = 40          # as orchestrator/broader.py: a parent with more children is a catch-all group
-FIELD_GROUPS = "http://data.europa.eu/esco/isced-f/"      # ESCO's education fields: catch-alls whatever their size
+GENERIC_FANOUT = 40  # as orchestrator/broader.py: a parent with more children is a catch-all group
+FIELD_GROUPS = "http://data.europa.eu/esco/isced-f/"  # ESCO's education fields: catch-alls whatever their size
 IMPLIED_DEPTH = 3
-CHECK_S = 60                 # how often the held ontology is checked against the database
-MAX_LABELS = 20_000          # labels' linkings held per pool before the oldest half goes
+CHECK_S = 60  # how often the held ontology is checked against the database
+MAX_LABELS = 20_000  # labels' linkings held per pool before the oldest half goes
 
 # How much a pool's closeness owes to a sponsor's tags (the rest is the description's cosine). Without tags: all cosine.
 TAG_WEIGHT = 0.3
@@ -61,33 +62,37 @@ TAG_WEIGHT = 0.3
 
 @dataclass
 class Linked:
-    label: str                                    # as written
-    key: str                                      # normalize_label(label)
+    label: str  # as written
+    key: str  # normalize_label(label)
     concepts: frozenset[str] = field(default_factory=frozenset)
-    names: dict[str, str] = field(default_factory=dict)   # concept → its English preferred label, for display
-    keys: frozenset[str] = field(default_factory=frozenset)   # every normalised name of it and its concepts
-    implied: frozenset[str] = field(default_factory=frozenset)       # narrower or implying: having one is having it
+    names: dict[str, str] = field(default_factory=dict)  # concept → its English preferred label, for display
+    keys: frozenset[str] = field(default_factory=frozenset)  # every normalised name of it and its concepts
+    implied: frozenset[str] = field(default_factory=frozenset)  # narrower or implying: having one is having it
     implied_keys: frozenset[str] = field(default_factory=frozenset)  # their preferred names (unlinked CV skills)
-    near: frozenset[str] = field(default_factory=frozenset)          # its specific parents and their other children
+    near: frozenset[str] = field(default_factory=frozenset)  # its specific parents and their other children
     near_keys: frozenset[str] = field(default_factory=frozenset)
-    having: frozenset[str] = field(default_factory=frozenset)        # concepts | implied, worked out once
-    having_keys: frozenset[str] = field(default_factory=frozenset)   # keys | implied_keys
+    having: frozenset[str] = field(default_factory=frozenset)  # concepts | implied, worked out once
+    having_keys: frozenset[str] = field(default_factory=frozenset)  # keys | implied_keys
 
     def to_json(self) -> dict:
-        return {"label": self.label, "concepts": [{"uri": u, "label": self.names.get(u)} for u in sorted(self.concepts)]}
+        return {
+            "label": self.label,
+            "concepts": [{"uri": u, "label": self.names.get(u)} for u in sorted(self.concepts)],
+        }
 
 
 @dataclass
 class _Held:
     """One pool's ontology in memory: the hierarchy and the labels linked so far."""
-    pool: object = None          # held, so that its id is never another pool's
+
+    pool: object = None  # held, so that its id is never another pool's
     version: tuple = ()
     checked: float = 0.0
     children: dict[str, set[str]] = field(default_factory=dict)
     parents: dict[str, set[str]] = field(default_factory=dict)
-    implied_by: dict[str, set[str]] = field(default_factory=dict)        # JavaScript → {React, TypeScript…}
-    preferred: dict[str, frozenset[str]] = field(default_factory=dict)   # concept → its normalised preferred labels
-    labels: dict[str, Linked] = field(default_factory=dict)              # normalised label → its linking
+    implied_by: dict[str, set[str]] = field(default_factory=dict)  # JavaScript → {React, TypeScript…}
+    preferred: dict[str, frozenset[str]] = field(default_factory=dict)  # concept → its normalised preferred labels
+    labels: dict[str, Linked] = field(default_factory=dict)  # normalised label → its linking
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -116,7 +121,8 @@ async def _ontology(pool: asyncpg.Pool) -> _Held:
                       greatest((SELECT max(reviewed_at) FROM broader_proposals),
                                (SELECT max(reviewed_at) FROM implies_proposals),
                                (SELECT max(reviewed_at) FROM group_members),
-                               (SELECT max(reviewed_at) FROM skill_groups)) AS reviewed""")
+                               (SELECT max(reviewed_at) FROM skill_groups)) AS reviewed"""
+        )
         version = ("v", row["revision"], row["approved"], row["implications"], row["reviewed"])
         if version != held.version:
             children: dict[str, set[str]] = {}
@@ -129,9 +135,10 @@ async def _ontology(pool: asyncpg.Pool) -> _Held:
                 implied_by.setdefault(r["object"], set()).add(r["subject"])
             preferred: dict[str, set[str]] = {}
             for r in await pool.fetch(
-                    """SELECT concept_uri, normalized FROM concept_labels WHERE label_type = 'preferred'
+                """SELECT concept_uri, normalized FROM concept_labels WHERE label_type = 'preferred'
                        AND concept_uri = ANY($1::text[])""",
-                    sorted(children.keys() | parents.keys() | {u for v in implied_by.values() for u in v})):
+                sorted(children.keys() | parents.keys() | {u for v in implied_by.values() for u in v}),
+            ):
                 preferred.setdefault(r["concept_uri"], set()).add(r["normalized"])
             held.children, held.parents, held.implied_by = children, parents, implied_by
             held.preferred = {u: frozenset(v) for u, v in preferred.items()}
@@ -159,7 +166,7 @@ async def link(pool: asyncpg.Pool, labels: list[str]) -> list[Linked]:
         for x in await _link(pool, held, missing):
             held.labels[x.key] = x
         if len(held.labels) > MAX_LABELS:
-            for k in list(held.labels)[:MAX_LABELS // 2]:
+            for k in list(held.labels)[: MAX_LABELS // 2]:
                 del held.labels[k]
     out = []
     for label, key in zip(labels, keys):
@@ -175,19 +182,27 @@ async def _link(pool: asyncpg.Pool, held: _Held, keys: list[str]) -> list[Linked
            JOIN concepts c ON c.uri = l.concept_uri WHERE l.normalized = ANY($1::text[]) AND c.kind = ANY($2::text[])
            UNION ALL
            SELECT a.normalized, a.concept_uri, 'local_alias' FROM alias_bindings a WHERE a.normalized = ANY($1::text[])""",
-        keys, list(SKILL_KINDS))
+        keys,
+        list(SKILL_KINDS),
+    )
     by_key: dict[str, dict[str, set[str]]] = {}
     for r in rows:
         by_key.setdefault(r["key"], {}).setdefault(r["label_type"], set()).add(r["concept_uri"])
     preferred: dict[str, set[str]] = {}
-    for r in await pool.fetch("SELECT concept_uri, normalized FROM concept_labels WHERE label_type = 'preferred' "
-                              "AND concept_uri = ANY($1::text[])", sorted({r["concept_uri"] for r in rows})):
+    for r in await pool.fetch(
+        "SELECT concept_uri, normalized FROM concept_labels WHERE label_type = 'preferred' "
+        "AND concept_uri = ANY($1::text[])",
+        sorted({r["concept_uri"] for r in rows}),
+    ):
         preferred.setdefault(r["concept_uri"], set()).add(r["normalized"])
     out = []
     for key in keys:
         found = by_key.get(key, {})
-        concepts = found.get("preferred") or found.get("local_alias") or (found.get("alternative", set())
-                                                                           | found.get("hidden", set()))
+        concepts = (
+            found.get("preferred")
+            or found.get("local_alias")
+            or (found.get("alternative", set()) | found.get("hidden", set()))
+        )
         if not (found.get("preferred") or found.get("local_alias")):
             # Only another name of the concepts: kept where it spells the concept out ("OCR": optical character
             # recognition software), else matched by name only. ESCO lists examples as other names ("Kotlin" of
@@ -198,13 +213,19 @@ async def _link(pool: asyncpg.Pool, held: _Held, keys: list[str]) -> list[Linked
     if uris:
         known: dict[str, set[str]] = {}
         for row in await pool.fetch(
-                """SELECT concept_uri, normalized FROM concept_labels WHERE concept_uri = ANY($1::text[])
-                   UNION SELECT concept_uri, normalized FROM alias_bindings WHERE concept_uri = ANY($1::text[])""", uris):
+            """SELECT concept_uri, normalized FROM concept_labels WHERE concept_uri = ANY($1::text[])
+                   UNION SELECT concept_uri, normalized FROM alias_bindings WHERE concept_uri = ANY($1::text[])""",
+            uris,
+        ):
             known.setdefault(row["concept_uri"], set()).add(row["normalized"])
-        names = {r["concept_uri"]: r["label"] for r in await pool.fetch(
-            """SELECT DISTINCT ON (concept_uri) concept_uri, label FROM concept_labels
+        names = {
+            r["concept_uri"]: r["label"]
+            for r in await pool.fetch(
+                """SELECT DISTINCT ON (concept_uri) concept_uri, label FROM concept_labels
                WHERE concept_uri = ANY($1::text[]) AND label_type = 'preferred' ORDER BY concept_uri, language <> 'en'""",
-            uris)}
+                uris,
+            )
+        }
         for x in out:
             x.keys = frozenset({x.key, *(k for u in x.concepts for k in known.get(u, ()))})
             x.names = {u: names.get(u, u) for u in x.concepts}
@@ -220,7 +241,9 @@ def around(held: _Held, x: Linked) -> None:
     below: set[str] = set()
     frontier = set(x.concepts)
     for _ in range(IMPLIED_DEPTH):
-        frontier = {c for u in frontier for c in (*held.children.get(u, ()), *held.implied_by.get(u, ()))}             - below - x.concepts
+        frontier = (
+            {c for u in frontier for c in (*held.children.get(u, ()), *held.implied_by.get(u, ()))} - below - x.concepts
+        )
         if not frontier:
             break
         below |= frontier
@@ -240,7 +263,9 @@ def _meets(skills: list[dict], concepts: frozenset[str], keys: frozenset[str]) -
     for s in skills:
         if s.get("concept_uri") and s["concept_uri"] in concepts:
             return True
-        if normalize_label(s.get("name") or "") in keys or any(normalize_label(a) in keys for a in s.get("aliases") or []):
+        if normalize_label(s.get("name") or "") in keys or any(
+            normalize_label(a) in keys for a in s.get("aliases") or []
+        ):
             return True
     return False
 
@@ -269,8 +294,9 @@ def near(skills: list[dict], wanted: Linked) -> bool:
     return not has(skills, wanted) and _meets(skills, wanted.near, wanted.near_keys)
 
 
-def coverage(skills: list[dict], tags: list[Linked], weights: list[float] | None = None,
-             shown: list[float] | None = None) -> float:
+def coverage(
+    skills: list[dict], tags: list[Linked], weights: list[float] | None = None, shown: list[float] | None = None
+) -> float:
     """The share of tags a profile's skills cover (0–1), each tag counting its weight (default 1); a tag the profile
     doesn't have counts its credit by meaning (`shown`, per tag, retrieval/ranking.py) when given; 0 without tags."""
     if not tags:

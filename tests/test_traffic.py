@@ -1,5 +1,6 @@
 """The orchestrator's request log (extractor/orchestrator/traffic.py, the API's middleware) and its scoring endpoint,
 with FastAPI's test client over a stand-in app: no database."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -23,8 +24,10 @@ def test_calls_are_recorded_with_who_made_them_and_polling_marked_routine():
     assert c.get("/admin/decisions").status_code == 401
     events = list(app.traffic.events)
     assert [(e["dir"], e["channel"], e["what"], e["status"]) for e in events] == [
-        ("in", "http", "GET /healthz", 200), ("in", "http", "GET /admin/decisions", 200),
-        ("in", "http", "GET /admin/decisions", 401)]
+        ("in", "http", "GET /healthz", 200),
+        ("in", "http", "GET /admin/decisions", 200),
+        ("in", "http", "GET /admin/decisions", 401),
+    ]
     assert events[0]["peer"] == "dashboard" and events[0]["routine"] and events[0]["ms"] is not None
     assert events[2]["peer"] == "testclient", "without X-Caller: the caller's address"
 

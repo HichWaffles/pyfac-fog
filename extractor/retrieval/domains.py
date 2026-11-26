@@ -17,6 +17,7 @@ A student is in a domain when one of their skills is linked to a concept at or u
 Display names: ESCO's own labels are long ("information and communication technologies not elsewhere classified"),
 so retrieval/domain_labels.json gives short ones, by URI; anything not there uses the ESCO label.
 """
+
 from __future__ import annotations
 
 import json
@@ -26,8 +27,8 @@ from pathlib import Path
 
 import asyncpg
 
-MAX_SHARE = 0.8           # a group more of the pool has narrows nothing: its more specific groups are shown instead
-MIN_STUDENTS = 2          # a group fewer students have isn't shown
+MAX_SHARE = 0.8  # a group more of the pool has narrows nothing: its more specific groups are shown instead
+MIN_STUDENTS = 2  # a group fewer students have isn't shown
 MAX_DOMAINS = 24
 MAX_CHILDREN = 12
 
@@ -38,8 +39,11 @@ class Hierarchy:
     def __init__(self, parents: dict[str, frozenset[str]], labels: dict[str, str]) -> None:
         self.parents = parents
         self.labels = labels
-        self.short = {k: v for k, v in json.loads(LABELS_FILE.read_text(encoding="utf-8")).items()
-                      if not k.startswith("_")} if LABELS_FILE.exists() else {}
+        self.short = (
+            {k: v for k, v in json.loads(LABELS_FILE.read_text(encoding="utf-8")).items() if not k.startswith("_")}
+            if LABELS_FILE.exists()
+            else {}
+        )
         self.ancestors = lru_cache(maxsize=None)(self._ancestors)
 
     def _ancestors(self, uri: str) -> frozenset[str]:
@@ -77,10 +81,14 @@ async def load(pool: asyncpg.Pool) -> Hierarchy:
     for r in await pool.fetch("SELECT subject, object FROM skill_hierarchy"):
         parents[r["subject"]].add(r["object"])
     uris = list({u for ps in parents.values() for u in ps} | set(parents))
-    labels = {r["concept_uri"]: r["label"] for r in await pool.fetch(
-        """SELECT DISTINCT ON (concept_uri) concept_uri, label FROM concept_labels
+    labels = {
+        r["concept_uri"]: r["label"]
+        for r in await pool.fetch(
+            """SELECT DISTINCT ON (concept_uri) concept_uri, label FROM concept_labels
            WHERE concept_uri = ANY($1::text[]) AND label_type = 'preferred' ORDER BY concept_uri, language <> 'en'""",
-        uris)}
+            uris,
+        )
+    }
     return Hierarchy({k: frozenset(v) for k, v in parents.items()}, labels)
 
 
@@ -96,20 +104,27 @@ def tree(h: Hierarchy, students: list[frozenset[str]]) -> list[dict]:
         for p in h.parents.get(u, ()):
             if p in counts:
                 kids[p].add(u)
-    big = lambda u: counts[u] >= MIN_STUDENTS                        # noqa: E731
-    is_group = lambda u: any(big(k) for k in kids.get(u, ()))       # noqa: E731
+    big = lambda u: counts[u] >= MIN_STUDENTS  # noqa: E731
+    is_group = lambda u: any(big(k) for k in kids.get(u, ()))  # noqa: E731
     # A group nearly everyone has narrows nothing, and gives way to its sub-groups; but one that holds only skills
     # (Databases → MySQL, MongoDB…) has nothing to give way to, so it stays: opening it is how its skills are reached.
-    only_skills = lambda g: not any(is_group(k) for k in kids.get(g, ()) if big(k))   # noqa: E731
-    candidates = {g for g in counts if big(g) and is_group(g) and h.parents.get(g)
-                  and (counts[g] <= MAX_SHARE * n or only_skills(g))}
+    only_skills = lambda g: not any(is_group(k) for k in kids.get(g, ()) if big(k))  # noqa: E731
+    candidates = {
+        g
+        for g in counts
+        if big(g) and is_group(g) and h.parents.get(g) and (counts[g] <= MAX_SHARE * n or only_skills(g))
+    }
     # The most general candidate on each path (polyhierarchy: a group under another candidate is left to it).
     shown = [g for g in candidates if not any(a != g and a in candidates for a in h.ancestors(g))]
     shown.sort(key=lambda g: (-counts[g], h.label(g).casefold()))
 
     def node(g: str) -> dict:
         children = sorted((k for k in kids.get(g, ()) if big(k)), key=lambda k: (-counts[k], h.label(k).casefold()))
-        return {"id": g, "label": h.label(g), "count": counts[g],
-                "children": [{"id": k, "label": h.label(k), "count": counts[k]} for k in children[:MAX_CHILDREN]]}
+        return {
+            "id": g,
+            "label": h.label(g),
+            "count": counts[g],
+            "children": [{"id": k, "label": h.label(k), "count": counts[k]} for k in children[:MAX_CHILDREN]],
+        }
 
     return [node(g) for g in shown[:MAX_DOMAINS]]

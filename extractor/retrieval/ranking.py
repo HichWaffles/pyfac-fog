@@ -53,6 +53,7 @@ must-haves had is kept for the log (`with_all`) and for "relaxed" (nobody has th
   only each channel's order, students with the same score sharing a rank. A channel with nothing to say (no skills
   asked, no vector yet) is left out.
 """
+
 from __future__ import annotations
 
 import difflib
@@ -60,26 +61,27 @@ import math
 import re
 import unicodedata
 from collections import Counter
-from typing import Any, Awaitable, Callable, Hashable, Iterable
+from collections.abc import Awaitable, Callable, Hashable, Iterable
+from typing import Any
 
 import numpy as np
 
 RRF_K = 60
-NEAR_CREDIT = 0.5            # a skill near one asked (its parent, a sibling)
-CERTIFIED = 0.75             # how much of a must-have a skill only a certificate attests counts (the CV's own: 1)
-SHOWN = 0.75                 # the most a skill shown by meaning only (never listed) is worth
-SHOWN_FROM = 75              # percentile of the students' closeness to a skill under which meaning gives nothing
-MUST, NICE = 2.0, 1.0        # importance of a must-have and a nice-to-have
-STRESS = 1.5                 # × for a skill the search or offer stresses
-MUST_WEIGHT = 3.0            # channels the must-haves' (a search's words, without a reading) count as in the fusion
+NEAR_CREDIT = 0.5  # a skill near one asked (its parent, a sibling)
+CERTIFIED = 0.75  # how much of a must-have a skill only a certificate attests counts (the CV's own: 1)
+SHOWN = 0.75  # the most a skill shown by meaning only (never listed) is worth
+SHOWN_FROM = 75  # percentile of the students' closeness to a skill under which meaning gives nothing
+MUST, NICE = 2.0, 1.0  # importance of a must-have and a nice-to-have
+STRESS = 1.5  # × for a skill the search or offer stresses
+MUST_WEIGHT = 3.0  # channels the must-haves' (a search's words, without a reading) count as in the fusion
 
 # Spoken languages (the user's rule, 2026-10-28: they rank, never filter). A CV's level in words counts as the CEFR
 # level it stands for, for the comparison only: the extractor's `fluent` covers C1 and C2, `basic` A1 and A2.
 LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 PROFICIENCY_LEVEL = {"native": "C2", "fluent": "C1", "professional": "B2", "conversational": "B1", "basic": "A2"}
-BELOW_STEP = 0.25            # credit lost per level under the one asked
-BELOW_FLOOR = 0.1            # the least a language listed under the level asked is worth
-UNSTATED = 0.4               # a language listed with no level, when a level is asked
+BELOW_STEP = 0.25  # credit lost per level under the one asked
+BELOW_FLOOR = 0.1  # the least a language listed under the level asked is worth
+UNSTATED = 0.4  # a language listed with no level, when a level is asked
 
 # Qwen3-Embedding reads a query with its task (its model card): a skill alone, without one, separated the students
 # who list it from the others less well (mean AUC 0.73 → 0.77 over 20 skills, 91 students, 2026-10-26).
@@ -88,13 +90,15 @@ ROLE_INSTRUCTION = "Instruct: Given a role a recruiter hires for, retrieve parts
 
 # Words that say nothing about who is wanted, in English and French (folded). BM25's idf would push them down anyway;
 # leaving them out keeps "students" from matching every profile's summary.
-STOP = frozenset("""
+STOP = frozenset(
+    """
 a an and are as at be by for from has have in is it of on or our the their they this to we who with will want
 looking look need needs seeking students student profiles profile people candidates candidate someone good strong
 motivated experience experienced years year team junior senior intern interns internship internships pfe
 le la les un une des du de d l et ou en au aux pour par sur avec dans qui que nous vous etudiant etudiants etudiante
 etudiantes profil profils stage stages cherche cherchons recherche bon bonne bons experience equipe
-""".split())
+""".split()
+)
 
 
 def fold(text: str | None) -> str:
@@ -126,8 +130,10 @@ def profile_fields(profile: dict) -> list[tuple[int, str]]:
     BM25 indexes, a field counting `weight` times (skills and headline most, bullets least)."""
     p, meta = profile, profile.get("metadata") or {}
     skills = p.get("skills") or []
-    out = [(4, fold(meta.get("headline"))),
-           (5, fold(" ".join(s.get("name", "") + " " + " ".join(s.get("aliases") or []) for s in skills)))]
+    out = [
+        (4, fold(meta.get("headline"))),
+        (5, fold(" ".join(s.get("name", "") + " " + " ".join(s.get("aliases") or []) for s in skills))),
+    ]
     for e in p.get("experiences") or []:
         out.append((3, fold(f"{e.get('title') or ''} {e.get('company') or ''}")))
         out.append((2, fold(" ".join(e.get("technologies") or []))))
@@ -138,7 +144,9 @@ def profile_fields(profile: dict) -> list[tuple[int, str]]:
         out.append((2, fold(f"{e.get('name') or ''} {' '.join(e.get('technologies') or [])}")))
         out.append((1, fold(e.get("description"))))
     for e in (p.get("certifications") or []) + (p.get("activities") or []):
-        out.append((2, fold(f"{e.get('name') or ''} {e.get('issuer') or e.get('organization') or ''} {e.get('role') or ''}")))
+        out.append(
+            (2, fold(f"{e.get('name') or ''} {e.get('issuer') or e.get('organization') or ''} {e.get('role') or ''}"))
+        )
     out.append((1, fold(" ".join(filter(None, [meta.get("summary"), *(p.get("summaries") or {}).values()])))))
     return [(w, t) for w, t in out if t.strip()]
 
@@ -168,7 +176,7 @@ class BM25:
         """Each document's score for the terms (repeated terms count once); 0 for documents with none of them."""
         wanted = [t for t in dict.fromkeys(terms) if t in self.idf]
         out = {}
-        for key in (self.tf if keys is None else keys):
+        for key in self.tf if keys is None else keys:
             counts = self.tf.get(key)
             if counts is None:
                 continue
@@ -185,7 +193,9 @@ def unit_rows(vectors: list[np.ndarray]) -> np.ndarray:
     return m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-12)
 
 
-def best_entry(entries: dict[Hashable, np.ndarray], query: np.ndarray, keys: Iterable[Hashable]) -> dict[Hashable, float]:
+def best_entry(
+    entries: dict[Hashable, np.ndarray], query: np.ndarray, keys: Iterable[Hashable]
+) -> dict[Hashable, float]:
     """Each student's best cosine between the query and one of their entries (rows of unit vectors)."""
     q = np.asarray(query, dtype=np.float32)
     q = q / (np.linalg.norm(q) or 1.0)
@@ -271,19 +281,24 @@ def near_name(student: Any, words: list[str]) -> bool:
         if len(word) < 4 or any(ch.isdigit() for ch in word + m):
             return False
         return difflib.SequenceMatcher(None, word, m).ratio() >= 0.85
+
     return bool(mine) and all(any(close(word, m) for m in mine) for word in words)
 
 
-def select(found: list[Any], intent: Any, must: list, nice: list, links: Any,
-           shown: list[dict] | None = None) -> tuple[list[tuple], bool, dict]:
+def select(
+    found: list[Any], intent: Any, must: list, nice: list, links: Any, shown: list[dict] | None = None
+) -> tuple[list[tuple], bool, dict]:
     """The students a reading keeps, as rows (must-haves' weighted sum, nice-to-haves had, topics found, names'
     score, position, student, skill score, must-haves had). Statuses, schools, locations and names filter; skills never
     do: every other student is kept, and must-haves only order them. `shown`: per skill asked (must-haves, then
     nice-to-haves), each student's credit by meaning (`shown_credit`, by job_id); None, no credit by meaning. Relaxed
     when nobody has every must-have. Notes: {"near_names": True} when nobody matched the names exactly and near
     spellings were used."""
-    found = [s for s in found if (not intent.statuses or s.status in intent.statuses)
-             and (not intent.schools or s.school in intent.schools)]
+    found = [
+        s
+        for s in found
+        if (not intent.statuses or s.status in intent.statuses) and (not intent.schools or s.school in intent.schools)
+    ]
     if intent.locations:
         places = [fold(x) for x in intent.locations]
         found = [s for s in found if any(phrase_in(p, s.places()) for p in places)]
@@ -299,11 +314,15 @@ def select(found: list[Any], intent: Any, must: list, nice: list, links: Any,
     stressed = {fold(x) for x in getattr(intent, "stressed", None) or []}
     asked = [(w, True) for w in must] + [(w, False) for w in nice]
     by_meaning = shown or [{} for _ in asked]
-    matches = [[match(s, w, links, meant.get(s.job_id, 0.0)) for s in found]
-               for (w, _), meant in zip(asked, by_meaning)]
-    weights = [(MUST if required else NICE) * (STRESS if fold(w.label) in stressed else 1.0)
-               * specificity(sum(1 for _, had in m if had), len(found))
-               for (w, required), m in zip(asked, matches)]
+    matches = [
+        [match(s, w, links, meant.get(s.job_id, 0.0)) for s in found] for (w, _), meant in zip(asked, by_meaning)
+    ]
+    weights = [
+        (MUST if required else NICE)
+        * (STRESS if fold(w.label) in stressed else 1.0)
+        * specificity(sum(1 for _, had in m if had), len(found))
+        for (w, required), m in zip(asked, matches)
+    ]
     rows = []
     for i, s in enumerate(found):
         named = named_of[id(s)]
@@ -313,19 +332,31 @@ def select(found: list[Any], intent: Any, must: list, nice: list, links: Any,
         mine = [(m[i], wt, required) for m, wt, (_, required) in zip(matches, weights, asked)]
         # Having a must-have counts in full (through a certificate only, CERTIFIED of it); near it or shown by
         # meaning, its partial credit.
-        rows.append((round(sum(wt * (max(had, c) if had else c) for (c, had), wt, required in mine if required), 6),
-                     sum(1 for (_, had), _, required in mine if had and not required),
-                     sum(1 for t in topics if any(phrase_in(t, text) for text in texts)), named, i, s,
-                     sum(wt * c for (c, _), wt, _ in mine),
-                     sum(1 for (_, had), _, required in mine if had and required)))
+        rows.append(
+            (
+                round(sum(wt * (max(had, c) if had else c) for (c, had), wt, required in mine if required), 6),
+                sum(1 for (_, had), _, required in mine if had and not required),
+                sum(1 for t in topics if any(phrase_in(t, text) for text in texts)),
+                named,
+                i,
+                s,
+                sum(wt * c for (c, _), wt, _ in mine),
+                sum(1 for (_, had), _, required in mine if had and required),
+            )
+        )
     # Must-haves rank, they don't filter (the user's rule, 2026-10-20): every student stays, the must-haves' weighted
     # sum their strongest channel (2026-10-26). Relaxed: nobody has them all.
     relaxed = bool(must) and not any(row[7] == len(must) for row in rows)
     return rows, relaxed, notes
 
 
-async def settle(intent: Any, students: list[Any], link: Callable[[list[str]], Awaitable[list]], links: Any,
-                 recheck: Callable[[list[str]], Awaitable[Any]] | None) -> tuple[Any, list[str]]:
+async def settle(
+    intent: Any,
+    students: list[Any],
+    link: Callable[[list[str]], Awaitable[list]],
+    links: Any,
+    recheck: Callable[[list[str]], Awaitable[Any]] | None,
+) -> tuple[Any, list[str]]:
     """The reading checked against the students (module docstring): (the reading to search with, the must-haves
     nobody has that are searched as topics instead). `recheck(labels)` asks the model once more about them, or is
     None (no model: they become topics straight away)."""
@@ -351,8 +382,13 @@ async def settle(intent: Any, students: list[Any], link: Callable[[list[str]], A
     # Also kept as nice-to-haves: nobody has them, so no count changes, but the skills channel still ranks the
     # students with a skill near them (computer vision when nobody lists OCR, retrieval/skills.py) first.
     nice = list(dict.fromkeys([*intent.nice_to_have, *unmatched]))[:8]
-    return intent.model_copy(update={"must_have": [x for x in intent.must_have if fold(x) not in gone],
-                                     "nice_to_have": nice, "topics": topics}), unmatched
+    return intent.model_copy(
+        update={
+            "must_have": [x for x in intent.must_have if fold(x) not in gone],
+            "nice_to_have": nice,
+            "topics": topics,
+        }
+    ), unmatched
 
 
 def level_of(cefr: str | None, proficiency: str | None) -> int | None:
@@ -367,8 +403,11 @@ def language_match(profile: dict, ask: Any) -> dict:
     level is asked), below it, listed with no level (unstated), or missing; their level as the CV gives it (`as`); and
     its credit, from 1 down. The CV's language is the one asked by its ISO code, else by name."""
     key = fold(ask.language)
-    own = [lang for lang in profile.get("languages") or []
-           if (ask.code and lang.get("code") == ask.code) or fold(lang.get("language")) == key]
+    own = [
+        lang
+        for lang in profile.get("languages") or []
+        if (ask.code and lang.get("code") == ask.code) or fold(lang.get("language")) == key
+    ]
     out: dict = {"language": ask.language, "label": ask.label, "level": "must" if ask.required else "nice"}
     if not own:
         return {**out, "state": "missing", "credit": 0.0}
@@ -390,8 +429,10 @@ def certificate_scores(students: list[Any], asks: list[tuple[Any, Any]], catalog
     if not asks:
         return None
     weight = MUST_WEIGHT if any(c.required for c, _ in asks) else 1.0
-    return weight, {s.job_id: sum((MUST if c.required else NICE) * catalogue.match(s.profile, a)["credit"]
-                                  for c, a in asks) for s in students}
+    return weight, {
+        s.job_id: sum((MUST if c.required else NICE) * catalogue.match(s.profile, a)["credit"] for c, a in asks)
+        for s in students
+    }
 
 
 def language_scores(students: list[Any], asks: list) -> tuple[float, dict] | None:
@@ -400,8 +441,10 @@ def language_scores(students: list[Any], asks: list) -> tuple[float, dict] | Non
     if not asks:
         return None
     weight = MUST_WEIGHT if any(a.required for a in asks) else 1.0
-    return weight, {s.job_id: sum((MUST if a.required else NICE) * language_match(s.profile, a)["credit"] for a in asks)
-                    for s in students}
+    return weight, {
+        s.job_id: sum((MUST if a.required else NICE) * language_match(s.profile, a)["credit"] for a in asks)
+        for s in students
+    }
 
 
 def lexicographic(rows: list[tuple], relevance: dict) -> list[Any]:
@@ -415,8 +458,10 @@ def query_terms(text: str, intent: Any | None, skill_keys: Callable[[], Iterable
     may not be the words typed: "k8s" → "Kubernetes"), and the other names of the skills' concepts."""
     parts = [fold(text)]
     if intent is not None:
-        parts += [fold(x) for x in (*intent.must_have, *intent.nice_to_have, *intent.topics,
-                                    *(getattr(intent, "roles", None) or []))]
+        parts += [
+            fold(x)
+            for x in (*intent.must_have, *intent.nice_to_have, *intent.topics, *(getattr(intent, "roles", None) or []))
+        ]
     parts += [fold(k) for k in skill_keys()]
     return [t for part in parts for t in tokens(part)]
 
@@ -432,8 +477,9 @@ def shared_ranks(scores: dict[Hashable, float], keys: list[Hashable]) -> dict[Ha
     return out
 
 
-def weighted_rrf(channels: list[tuple[str, float, dict]], keys: list[Hashable],
-                 explain: dict | None = None) -> dict[Hashable, float]:
+def weighted_rrf(
+    channels: list[tuple[str, float, dict]], keys: list[Hashable], explain: dict | None = None
+) -> dict[Hashable, float]:
     """Σ over (name, weight, scores) channels of weight / (k + rank), ranks shared by equal scores (`shared_ranks`);
     `explain`, when given, gets each key's rank in each channel by name."""
     out: dict[Hashable, float] = {}
@@ -445,10 +491,19 @@ def weighted_rrf(channels: list[tuple[str, float, dict]], keys: list[Hashable],
     return out
 
 
-def fused(rows: list[tuple], *, skills_asked: bool, bm25: dict | None, dense: dict | None,
-          entries: dict | None, roles: dict | None = None, languages: tuple[float, dict] | None = None,
-          languages_only: bool = False, certificates: tuple[float, dict] | None = None,
-          explain: dict | None = None) -> list[Any]:
+def fused(
+    rows: list[tuple],
+    *,
+    skills_asked: bool,
+    bm25: dict | None,
+    dense: dict | None,
+    entries: dict | None,
+    roles: dict | None = None,
+    languages: tuple[float, dict] | None = None,
+    languages_only: bool = False,
+    certificates: tuple[float, dict] | None = None,
+    explain: dict | None = None,
+) -> list[Any]:
     """Weighted Reciprocal Rank Fusion of the channels that have something to say about these rows (module
     docstring). `roles`: each student's closeness to the roles asked. `languages`: the spoken languages' channel
     (`language_scores`); `languages_only`: the search asks nothing else (no skill, topic, name or role), so the
@@ -460,14 +515,19 @@ def fused(rows: list[tuple], *, skills_asked: bool, bm25: dict | None, dense: di
     keys = [row[5].job_id for row in rows]
     by_key = {row[5].job_id: row for row in rows}
     channels: list[tuple[str, float, dict]] = []
-    if any(row[0] for row in rows):                       # the must-haves' weighted sum
+    if any(row[0] for row in rows):  # the must-haves' weighted sum
         channels.append(("must", MUST_WEIGHT, {k: float(by_key[k][0]) for k in keys}))
     if skills_asked:
-        channels.append(("skills", 1.0, {k: float(by_key[k][6]) if len(by_key[k]) > 6
-                                         else 2.0 * by_key[k][0] + by_key[k][1] for k in keys}))
-    if any(row[2] for row in rows):                       # topics found
+        channels.append(
+            (
+                "skills",
+                1.0,
+                {k: float(by_key[k][6]) if len(by_key[k]) > 6 else 2.0 * by_key[k][0] + by_key[k][1] for k in keys},
+            )
+        )
+    if any(row[2] for row in rows):  # topics found
         channels.append(("topics", 1.0, {k: float(by_key[k][2]) for k in keys}))
-    if any(row[3] for row in rows):                       # names' score
+    if any(row[3] for row in rows):  # names' score
         channels.append(("names", 1.0, {k: float(by_key[k][3]) for k in keys}))
     if languages is not None and any(languages[1].get(k) for k in keys):
         channels.append(("languages", languages[0], languages[1]))
@@ -478,6 +538,15 @@ def fused(rows: list[tuple], *, skills_asked: bool, bm25: dict | None, dense: di
             channels.append((name, 1.0, scores))
     fused_score = weighted_rrf(channels, keys, explain)
     position = {k: i for i, k in enumerate(keys)}
-    first = {k: (languages[1].get(k, 0.0) if languages is not None else 0.0)
-             + (certificates[1].get(k, 0.0) if certificates is not None else 0.0) for k in keys} if languages_only else {}
-    return [by_key[k][5] for k in sorted(keys, key=lambda k: (-first.get(k, 0.0), -fused_score.get(k, 0.0), position[k]))]
+    first = (
+        {
+            k: (languages[1].get(k, 0.0) if languages is not None else 0.0)
+            + (certificates[1].get(k, 0.0) if certificates is not None else 0.0)
+            for k in keys
+        }
+        if languages_only
+        else {}
+    )
+    return [
+        by_key[k][5] for k in sorted(keys, key=lambda k: (-first.get(k, 0.0), -fused_score.get(k, 0.0), position[k]))
+    ]

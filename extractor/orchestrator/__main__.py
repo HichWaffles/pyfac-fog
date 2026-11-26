@@ -1,4 +1,5 @@
 """`python -m orchestrator`: HTTP API, gRPC node ports and the leader runtime in one process (spec 01 §3)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -8,8 +9,13 @@ import sys
 
 import uvicorn
 
-from orchestrator.admin import (SPONSOR_RECRUIT_GRANTS, STUDENT_RECRUIT_GRANTS, ensure_admin_role,
-                                ensure_orchestrator_role, grant_student_search)
+from orchestrator.admin import (
+    SPONSOR_RECRUIT_GRANTS,
+    STUDENT_RECRUIT_GRANTS,
+    ensure_admin_role,
+    ensure_orchestrator_role,
+    grant_student_search,
+)
 from orchestrator.api import build_api
 from orchestrator.db import create_pool
 from orchestrator.gateway import start_grpc
@@ -69,24 +75,35 @@ async def main() -> None:
             await grant_student_search(pool, STUDENT_RECRUIT_GRANTS)
             await grant_student_search(pool, SPONSOR_RECRUIT_GRANTS, ("pyfac.sponsors",))
         except Exception:
-            logging.getLogger("orchestrator").exception("could not set pyfac-retrieval's database login (pyfac_retrieval)")
+            logging.getLogger("orchestrator").exception(
+                "could not set pyfac-retrieval's database login (pyfac_retrieval)"
+            )
     status = await index_status(pool, s.embed_model)
     if not status["ready"]:
-        sys.exit(f"ESCO linking is always on, but the ontology is not ready ({status}). Run:\n"
-                 "  python -m orchestrator.cli ontology import --esco <zips> --custom data/ontology/it_skills.json\n"
-                 "  python -m orchestrator.cli ontology index")
+        sys.exit(
+            f"ESCO linking is always on, but the ontology is not ready ({status}). Run:\n"
+            "  python -m orchestrator.cli ontology import --esco <zips> --custom data/ontology/it_skills.json\n"
+            "  python -m orchestrator.cli ontology index"
+        )
     llm, embedder = local_models(s) if (s.mode == "single" or s.local_allowed_in_fog) else (None, None)
     app = App(s, pool, llm=llm, embedder=embedder, pki=PKI(s.pki_dir, s.public_host))
     await app.start()
     servers = await start_grpc(app)
     server = uvicorn.Server(uvicorn.Config(build_api(app), host=s.api_host, port=s.api_port, log_level="warning"))
-    logging.getLogger("orchestrator").info("mode=%s api=%s:%s grpc=%s/%s ontology revision %s (%s concepts)",
-                                           s.mode, s.api_host, s.api_port, s.grpc_port, s.grpc_enroll_port,
-                                           status["revision"], status["indexed"])
+    logging.getLogger("orchestrator").info(
+        "mode=%s api=%s:%s grpc=%s/%s ontology revision %s (%s concepts)",
+        s.mode,
+        s.api_host,
+        s.api_port,
+        s.grpc_port,
+        s.grpc_enroll_port,
+        status["revision"],
+        status["indexed"],
+    )
     stop = asyncio.Event()
     try:
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
-    except NotImplementedError:          # Windows
+    except NotImplementedError:  # Windows
         pass
     api_task = asyncio.create_task(server.serve())
     try:

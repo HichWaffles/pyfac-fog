@@ -29,7 +29,7 @@ TEXT_MIME = "text/plain"
 TEXT = FileType(TEXT_MIME, "txt")
 
 
-ALLOWED_CONTROLS = {chr(9), chr(10), chr(13)}      # tab, newline, carriage return
+ALLOWED_CONTROLS = {chr(9), chr(10), chr(13)}  # tab, newline, carriage return
 
 
 def plain_text(data: bytes, max_chars: int = 40_000) -> bool:

@@ -1,5 +1,6 @@
 """Sign-in by username and password (pyfac_fog/accounts.py) and its check on the dashboard server (host/server.py
 auth_verify). The database part runs with Postgres (marker postgres); the rest without."""
+
 from __future__ import annotations
 
 import importlib.util
@@ -8,6 +9,7 @@ import sys
 import uuid
 from pathlib import Path
 
+import asyncpg
 import pytest
 
 from pyfac_fog import accounts
@@ -93,7 +95,9 @@ def test_the_check_needs_the_apps_secret(server):
 
 def test_the_check_answers_the_identity_or_slows_guessing(server):
     assert server.auth_verify({"username": "Ali", "password": "right password!"}, "s3cret") == (
-        200, {"username": "ali", "identity": "ali@fog.local"})
+        200,
+        {"username": "ali", "identity": "ali@fog.local"},
+    )
     assert server.auth_verify({"username": "ali", "password": "nope"}, "s3cret")[0] == 401
     assert server.auth_verify({"username": "ali", "password": "nope"}, "s3cret")[0] == 401
     status, body = server.auth_verify({"username": "ali", "password": "right password!"}, "s3cret")
@@ -102,7 +106,6 @@ def test_the_check_answers_the_identity_or_slows_guessing(server):
 
 @pytest.mark.postgres
 async def test_accounts_in_the_database():
-    import asyncpg
     pg = os.environ.get("HARNESS_PG", "postgresql://resume:resume@127.0.0.1:55432")
     db = f"fog_accounts_{uuid.uuid4().hex[:8]}"
     admin = await asyncpg.connect(f"{pg}/postgres")
@@ -113,8 +116,8 @@ async def test_accounts_in_the_database():
         assert await accounts.verify(dsn, "ali", password) == {"username": "ali", "identity": "ali@fog.local"}
         assert await accounts.verify(dsn, "ali", password + "x") is None
         assert await accounts.verify(dsn, "nobody", password) is None
-        with pytest.raises(Exception):
-            await accounts.add(dsn, "ali")                      # taken
+        with pytest.raises(asyncpg.UniqueViolationError):
+            await accounts.add(dsn, "ali")  # taken
         with pytest.raises(ValueError):
             await accounts.add(dsn, "sara", password="short")
         new = await accounts.reset(dsn, "ali")

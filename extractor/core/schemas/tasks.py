@@ -3,6 +3,7 @@
 `*LLM` models are what the model returns (kept flat and small: a 4B model follows simple shapes far more
 reliably). Handlers convert them into the typed profile models in this package.
 """
+
 from __future__ import annotations
 
 from typing import Literal
@@ -18,16 +19,47 @@ from .skills import Placement, SkillMention
 from .text import ExtractTextOutput
 
 Matter = Literal[
-    "header", "summary", "experience", "education", "skills", "projects", "certifications",
-    "languages", "awards", "volunteering", "publications", "associations", "training", "competitions", "interests",
-    "other", "page_furniture", "personal", "references",
+    "header",
+    "summary",
+    "experience",
+    "education",
+    "skills",
+    "projects",
+    "certifications",
+    "languages",
+    "awards",
+    "volunteering",
+    "publications",
+    "associations",
+    "training",
+    "competitions",
+    "interests",
+    "other",
+    "page_furniture",
+    "personal",
+    "references",
 ]
 SPLIT_ENTRY_MATTERS = ("experience", "education", "projects")
-BATCHABLE_MATTERS = ("languages", "certifications", "awards", "volunteering", "publications", "associations",
-                     "training", "competitions", "interests")
+BATCHABLE_MATTERS = (
+    "languages",
+    "certifications",
+    "awards",
+    "volunteering",
+    "publications",
+    "associations",
+    "training",
+    "competitions",
+    "interests",
+)
 # Sections extracted as activity entries (core.schemas.activity), and the kind each one gets.
-ACTIVITY_MATTERS = {"associations": "association", "volunteering": "volunteering", "competitions": "competition",
-                    "awards": "award", "training": "training", "publications": "publication"}
+ACTIVITY_MATTERS = {
+    "associations": "association",
+    "volunteering": "volunteering",
+    "competitions": "competition",
+    "awards": "award",
+    "training": "training",
+    "publications": "publication",
+}
 # Labelled by the split but never extracted: page furniture is noise; personal details (age, nationality, marital
 # status) must not reach an index that is searched to match people, and references are other people's data.
 NOT_EXTRACTED = ("page_furniture", "personal", "references")
@@ -37,37 +69,50 @@ ENTRY_EMBED_MATTERS = ("experience", "education", "projects", "certifications", 
 
 # ── What the LLM returns ────────────────────────────────────────────────
 
+
 class LLMSkill(BaseModel):
     name: str = Field(..., max_length=80, description="The skill exactly as written in the text")
     kind: Literal["technology", "competency"]
-    evidence: str = Field("", max_length=160,
-                          description="Empty if the skill just appears in a list; otherwise at most 12 consecutive "
-                                      "words copied from the text that show it")
+    evidence: str = Field(
+        "",
+        max_length=160,
+        description="Empty if the skill just appears in a list; otherwise at most 12 consecutive "
+        "words copied from the text that show it",
+    )
 
 
 class LLMSection(BaseModel):
     """Where a section starts. It ends just before the next section starts (code derives the ranges), so a
     small model only has to find headings, and every line belongs to exactly one section."""
+
     matter: Matter
     title: str = Field("", max_length=120, description="Section heading as written, or empty")
     start_line: int = Field(..., description="Line number of the section's first line (usually its heading)")
-    continues: bool = Field(False, description="True when this section continues an earlier section of the same "
-                                                "matter (after a page break, or when the CV comes back to the topic)")
-    entry_starts: list[int] = Field(default_factory=list,
-                                    description="experience/education/projects only: the first line of each job, "
-                                                "degree or project inside this section")
+    continues: bool = Field(
+        False,
+        description="True when this section continues an earlier section of the same "
+        "matter (after a page break, or when the CV comes back to the topic)",
+    )
+    entry_starts: list[int] = Field(
+        default_factory=list,
+        description="experience/education/projects only: the first line of each job, "
+        "degree or project inside this section",
+    )
 
 
 def _require(*names: str):
     """Make fields required in the JSON schema the model is constrained by, while Python keeps their defaults:
     the model must then write e.g. `skills` for every job (possibly empty) instead of silently leaving it out."""
+
     def extra(schema: dict) -> None:
         schema["required"] = sorted(set(schema.get("required", [])) | set(names))
+
     return extra
 
 
 class LLMPlace(BaseModel):
     """A place as the CV writes it, split into its parts by the model; each part copied verbatim, or null."""
+
     city: str | None = None
     region: str | None = None
     country: str | None = None
@@ -98,14 +143,34 @@ class SplitLLM(BaseModel):
     cv_language: str = Field(..., description="ISO 639-1 code of the CV's main language, e.g. en or fr")
     seniority: Seniority | None = None
     sections: list[LLMSection]
-    labels: list[str] = Field(default_factory=list,
-                              description="The model's per-line labels the sections were derived from (provenance)")
+    labels: list[str] = Field(
+        default_factory=list, description="The model's per-line labels the sections were derived from (provenance)"
+    )
 
 
 LineLabelValue = Literal[
-    "contact", "summary", "experience", "experience_start", "education", "education_start", "projects",
-    "projects_start", "skills", "certifications", "languages", "associations", "volunteering", "competitions",
-    "awards", "training", "publications", "interests", "other", "personal", "references", "page_furniture",
+    "contact",
+    "summary",
+    "experience",
+    "experience_start",
+    "education",
+    "education_start",
+    "projects",
+    "projects_start",
+    "skills",
+    "certifications",
+    "languages",
+    "associations",
+    "volunteering",
+    "competitions",
+    "awards",
+    "training",
+    "publications",
+    "interests",
+    "other",
+    "personal",
+    "references",
+    "page_furniture",
 ]
 
 
@@ -116,9 +181,19 @@ class LineLabel(BaseModel):
 
 def _exact_labels(model: type[BaseModel], first: int, count: int) -> type[BaseModel]:
     """The same model with exactly `count` labels (the grammar then can't skip or add a line)."""
-    return create_model(model.__name__, __base__=model,
-                        labels=(list[LineLabel], Field(..., min_length=count, max_length=count,
-                                                       description=f"Lines {first} to {first + count - 1}, one item each")))
+    return create_model(
+        model.__name__,
+        __base__=model,
+        labels=(
+            list[LineLabel],
+            Field(
+                ...,
+                min_length=count,
+                max_length=count,
+                description=f"Lines {first} to {first + count - 1}, one item each",
+            ),
+        ),
+    )
 
 
 class SplitLabelsLLM(BaseModel):
@@ -126,6 +201,7 @@ class SplitLabelsLLM(BaseModel):
     line. Code turns labels into sections (core/segmentation.py, split_from_labels). Labelling every line is a
     classification a 4B model does reliably; asking it for section start lines gave off-by-one starts and, with
     more rules, a section per line (2026-10-13)."""
+
     document_type: Literal["resume", "not_resume", "uncertain"]
     gate_confidence: float = Field(..., ge=0, le=1)
     gate_reason: str = Field(..., max_length=200)
@@ -142,6 +218,7 @@ class SplitLabelsLLM(BaseModel):
 
 class LineLabelsLLM(BaseModel):
     """Labels for a later window of a long CV."""
+
     labels: list[LineLabel]
 
     @classmethod
@@ -151,13 +228,17 @@ class LineLabelsLLM(BaseModel):
 
 class LLMBullet(BaseModel):
     text: str = Field(..., description="The bullet, verbatim")
-    measured_result: bool = Field(..., description="True if the bullet states a measured result: a number, a "
-                                                   "percentage, a count of users or a before/after")
+    measured_result: bool = Field(
+        ...,
+        description="True if the bullet states a measured result: a number, a "
+        "percentage, a count of users or a before/after",
+    )
 
 
 class ExperienceLLM(BaseModel):
     """Bullets are one list, each marked by the model: routing them into two lists was too hard for a 4B model
     (it put every bullet under responsibilities, golden run 2026-10-13)."""
+
     model_config = ConfigDict(json_schema_extra=_require("skills", "bullets", "first_line", "company", "title"))
     first_line: int | None = Field(None, description="Line number where this role starts")
     company: str | None = Field(None, description="As written, or null if these lines don't name it")
@@ -202,6 +283,7 @@ class ProjectLLM(BaseModel):
 class ActivityLLM(BaseModel):
     """One club, cause, competition, award, course or publication. What each field means for each kind is in its
     prompt (core/prompts/extract/<matter>.md)."""
+
     model_config = ConfigDict(json_schema_extra=_require("skills", "first_line", "name"))
     first_line: int | None = Field(None, description="Line number where this item starts")
     name: str | None = Field(None, description="As written, or null if these lines don't name it")
@@ -218,48 +300,60 @@ class ActivityLLM(BaseModel):
 class LLMListedSkill(BaseModel):
     """A skill in a skills list: the name is its own evidence, so no quote is asked for (half the output tokens;
     a 40-item list with quotes overflowed 1 536 tokens and timed out on a shared laptop GPU)."""
+
     name: str = Field(..., max_length=80, description="The skill exactly as written in the list")
     kind: Literal["technology", "competency"]
 
 
 class ExperiencesLLM(BaseModel):
     """An experience part: one item per job. The split may miss where a job starts, so a part can hold several."""
+
     experiences: list[ExperienceLLM] = Field(..., max_length=10)
 
 
 class EducationsLLM(BaseModel):
     """An education part: one item per degree or programme."""
+
     education: list[EducationLLM] = Field(..., max_length=10)
 
 
 class ProjectsLLM(BaseModel):
     """A projects part: one item per project."""
+
     projects: list[ProjectLLM] = Field(..., max_length=10)
 
 
 class ActivitiesLLM(BaseModel):
     """An activities part (clubs, volunteering, competitions, awards, training, publications): one item each."""
+
     activities: list[ActivityLLM] = Field(..., max_length=12)
 
 
 class SkillsLLM(BaseModel):
     """A skills section: every listed skill, up to 40, and the spoken languages it lists (many student CVs put
     "Langues: Français, Anglais" under their skills; a real CV lost its five languages that way, 2026-10-15)."""
+
     skills: list[LLMListedSkill] = Field(..., max_length=40)
     languages: list[LanguageLLM] = Field(default_factory=list, max_length=10)
 
 
 class HeaderLLM(BaseModel):
     """The CV header: the candidate's first and last name, the headline, and only the skills it names."""
+
     first_name: str | None = Field(None, max_length=80)
     last_name: str | None = Field(None, max_length=80)
-    headline: str | None = Field(None, max_length=120, description="The candidate's current title or tagline as written, "
-                                                                   "without the place, e.g. 'Full-stack developer'; or null")
+    headline: str | None = Field(
+        None,
+        max_length=120,
+        description="The candidate's current title or tagline as written, "
+        "without the place, e.g. 'Full-stack developer'; or null",
+    )
     skills: list[LLMSkill] = Field(default_factory=list, max_length=10)
 
 
 class BriefSkillsLLM(BaseModel):
     """Header or summary: only the skills it names, up to 10."""
+
     skills: list[LLMSkill] = Field(default_factory=list, max_length=10)
 
 
@@ -267,25 +361,70 @@ class StatementLLM(BaseModel):
     """The candidate's own profile or objective statement. It mostly says who they are and what they want: the model
     writes those down first, so neither ends up as a skill (qwen3:4b listed "stage de fin d'études" and
     "Étudiante en troisième année en Génie Logiciel" as skills, Tunisian run, 2026-10-20)."""
-    who: str | None = Field(None, max_length=240, description="Who the candidate says they are: status, year, "
-                                                              "programme or degree, as written; or null")
-    seeking: str | None = Field(None, max_length=240, description="What they are looking for (an internship, a PFE, a "
-                                                                  "job, an alternance), as written; or null")
-    skills: list[LLMSkill] = Field(default_factory=list, max_length=10,
-                                   description="Only technologies and competencies the statement names")
+
+    who: str | None = Field(
+        None,
+        max_length=240,
+        description="Who the candidate says they are: status, year, " "programme or degree, as written; or null",
+    )
+    seeking: str | None = Field(
+        None,
+        max_length=240,
+        description="What they are looking for (an internship, a PFE, a " "job, an alternance), as written; or null",
+    )
+    skills: list[LLMSkill] = Field(
+        default_factory=list, max_length=10, description="Only technologies and competencies the statement names"
+    )
 
 
-IsoLanguage = Literal["ar", "fr", "en", "de", "es", "it", "pt", "nl", "tr", "ru", "zh", "ja", "ko", "hi", "ur", "fa", "he",
-                      "el", "pl", "ro", "sv", "no", "da", "fi", "cs", "hu", "uk", "ber", "sw", "ms", "id", "vi", "th"]
+IsoLanguage = Literal[
+    "ar",
+    "fr",
+    "en",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "tr",
+    "ru",
+    "zh",
+    "ja",
+    "ko",
+    "hi",
+    "ur",
+    "fa",
+    "he",
+    "el",
+    "pl",
+    "ro",
+    "sv",
+    "no",
+    "da",
+    "fi",
+    "cs",
+    "hu",
+    "uk",
+    "ber",
+    "sw",
+    "ms",
+    "id",
+    "vi",
+    "th",
+]
 
 
 class LanguageLLM(BaseModel):
     language: str = Field(..., description="Language name as written, e.g. Français, Arabe, English")
-    code: IsoLanguage | None = Field(None, description="The ISO 639 code of THIS language (not of the CV): ar for "
-                                                       "Arabic or Arabe, fr for French or Français, en for English")
+    code: IsoLanguage | None = Field(
+        None,
+        description="The ISO 639 code of THIS language (not of the CV): ar for "
+        "Arabic or Arabe, fr for French or Français, en for English",
+    )
     level: str | None = Field(None, description="Level as written, e.g. natif, B2, fluent")
     proficiency: Literal["native", "fluent", "professional", "conversational", "basic"] | None = Field(
-        None, description="The written level on one scale, whatever the CV's language; null when no level is written")
+        None, description="The written level on one scale, whatever the CV's language; null when no level is written"
+    )
     cefr: Literal["A1", "A2", "B1", "B2", "C1", "C2"] | None = None
 
 
@@ -310,19 +449,22 @@ class CertificationsLLM(BaseModel):
 
 
 class ItemsLLM(BaseModel):
-    items: list[str] = Field(..., max_length=20,
-                             description="One short verbatim item per award, activity, publication or interest")
+    items: list[str] = Field(
+        ..., max_length=20, description="One short verbatim item per award, activity, publication or interest"
+    )
     skills: list[LLMSkill] = Field(default_factory=list, max_length=10)
 
 
 class SummaryLLM(BaseModel):
     text: str
-    skills: list[LLMSkill] = Field(default_factory=list, max_length=5,
-                                   description="Skills implied by the described work (not named)")
+    skills: list[LLMSkill] = Field(
+        default_factory=list, max_length=5, description="Skills implied by the described work (not named)"
+    )
 
 
 class OneShotLLM(BaseModel):
     """The whole CV in one call: the single-LLM baseline (README §2, §17)."""
+
     document_type: Literal["resume", "not_resume", "uncertain"]
     gate_confidence: float = Field(..., ge=0, le=1)
     gate_reason: str = Field(..., max_length=200)
@@ -339,6 +481,7 @@ class OneShotLLM(BaseModel):
 
 # ── Task inputs and outputs (what travels to and from nodes) ────────────
 
+
 class Segment(BaseModel):
     segment_id: str
     matter: Matter
@@ -346,9 +489,11 @@ class Segment(BaseModel):
     start_line: int
     end_line: int
     numbered_text: str = Field(..., description="The segment's lines, with their L-prefixes")
-    ranges: list[list[int]] = Field(default_factory=list,
-                                    description="[first, last] line ranges when the segment is spread over several "
-                                                "places in the CV; empty means [[start_line, end_line]]")
+    ranges: list[list[int]] = Field(
+        default_factory=list,
+        description="[first, last] line ranges when the segment is spread over several "
+        "places in the CV; empty means [[start_line, end_line]]",
+    )
 
     def spans(self) -> list[list[int]]:
         return self.ranges or [[self.start_line, self.end_line]]
@@ -407,8 +552,9 @@ class EmbedOutput(BaseModel):
 class SummarizeInput(BaseModel):
     kind: Literal["experience", "activity", "profile"]
     digest: str = Field(..., description="Structured profile digest; never the raw CV")
-    names: list[str] = Field(default_factory=list,
-                             description="Names the summary must write as the digest does (the employers)")
+    names: list[str] = Field(
+        default_factory=list, description="Names the summary must write as the digest does (the employers)"
+    )
 
 
 class SummarizeOutput(BaseModel):
@@ -451,26 +597,28 @@ class OneShotInput(BaseModel):
 
 # ── merge: every segment result → one profile (a node task, no model call) ──
 
+
 class MergeInput(BaseModel):
     job_id: str
     pipeline_version: str
     source_sha256: str
     numbered_text: str
-    today: str                                       # ISO date: the job's reference date for durations
+    today: str  # ISO date: the job's reference date for durations
     warnings: list[str] = Field(default_factory=list)
-    split: SplitLLM | None = None                    # absent when the job fell back to one_shot
+    split: SplitLLM | None = None  # absent when the job fell back to one_shot
     extracted: list[ExtractedSegment] = Field(default_factory=list)
     one_shot: OneShotLLM | None = None
 
 
 class MergeOutput(BaseModel):
-    profile: dict                                    # CandidateProfile, validated by the orchestrator
+    profile: dict  # CandidateProfile, validated by the orchestrator
     split: SplitLLM
-    segment_dates: dict[str, list[int]]              # segment_id → [start, end] month indexes
+    segment_dates: dict[str, list[int]]  # segment_id → [start, end] month indexes
     today: str
 
 
 # ── review: an LLM checks the extracted profile against the CV (a node task like any other) ──
+
 
 class ReviewInput(BaseModel):
     numbered_text: str
@@ -484,6 +632,7 @@ class ReviewLLM(BaseModel):
 
 
 # ── cleanup: the contact and school fields tidied, the school mapped to the pyfac site's list (core/cleanup.py) ──
+
 
 class CleanupFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -501,11 +650,13 @@ class CleanupInput(BaseModel):
     fields: CleanupFields = Field(..., description="The profile's values, as extracted from the CV")
     cv_language: str = ""
     establishments: list[tuple[str, list[str]]] = Field(
-        default_factory=list, description="The site's schools: key and the ways it is written (core.cleanup)")
+        default_factory=list, description="The site's schools: key and the ways it is written (core.cleanup)"
+    )
 
 
 class CleanupLLM(CleanupFields):
     """What the model returns: each field tidied (null when the CV has none), and the school's key or null."""
+
     establishment: str | None = Field(None, description="One of the given school keys, or null")
 
 
@@ -516,6 +667,7 @@ class CleanupOutput(BaseModel):
 
 
 # ── place: where a technology the CV only lists was likely used (core/placement.py, advice for the student) ──
+
 
 class PlaceEntry(BaseModel):
     segment_id: str
@@ -528,17 +680,22 @@ class PlaceEntry(BaseModel):
 class PlaceInput(BaseModel):
     skills: list[str] = Field(..., description="Technologies the CV lists but no entry names, as written")
     entries: list[PlaceEntry]
-    alike: dict[str, list[str]] = Field(default_factory=dict,
-                                        description="skill as written → names of the skills that do the same job")
+    alike: dict[str, list[str]] = Field(
+        default_factory=dict, description="skill as written → names of the skills that do the same job"
+    )
 
 
 class PlacementLLM(BaseModel):
     skill: int = Field(..., description="The skill's number in the list")
     reasoning: str = Field(..., max_length=300, description="One sentence, before the answer")
-    entries: list[int] = Field(default_factory=list, max_length=2,
-                               description="Numbers of the entries it was likely used in; empty when none fits")
-    evidence: list[str] = Field(default_factory=list, max_length=2,
-                                description="One short verbatim quote per entry, from that entry's text")
+    entries: list[int] = Field(
+        default_factory=list,
+        max_length=2,
+        description="Numbers of the entries it was likely used in; empty when none fits",
+    )
+    evidence: list[str] = Field(
+        default_factory=list, max_length=2, description="One short verbatim quote per entry, from that entry's text"
+    )
 
 
 class PlaceLLM(BaseModel):

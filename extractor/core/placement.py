@@ -7,6 +7,7 @@ Two layers, by what each can decide:
 - the model, after linking (`place`): for the listed technologies no entry names, the entries whose own words
   suggest them, each with a quote the code finds in that entry. A placement adds no years, strength or recency.
 """
+
 from __future__ import annotations
 
 import re
@@ -44,13 +45,16 @@ def _line_with(text: str, found: str) -> str:
     return line[:160]
 
 
-def stated_mentions(mentions: list[SkillMention], entries: dict[str, tuple[str, str]],
-                    lines: dict[str, tuple[int, int]] | None = None) -> list[SkillMention]:
+def stated_mentions(
+    mentions: list[SkillMention], entries: dict[str, tuple[str, str]], lines: dict[str, tuple[int, int]] | None = None
+) -> list[SkillMention]:
     """For each technology no entry mentions, a mention of every entry (segment_id → (matter, text)) that names it
     anyway: the extraction of that entry missed it."""
+
     def anchored(m: SkillMention) -> bool:
         seg = m.source_ref.segment_id if m.source_ref else None
         return seg in entries and entries[seg][0] in PLACED_MATTERS
+
     shown = {normalize_label(m.surface_form) for m in mentions if anchored(m)}
     out: list[SkillMention] = []
     seen: set[str] = set()
@@ -61,18 +65,29 @@ def stated_mentions(mentions: list[SkillMention], entries: dict[str, tuple[str, 
         seen.add(key)
         for seg_id, (matter, text) in entries.items():
             if matter in PLACED_MATTERS and (found := named_in(text, m.surface_form)):
-                out.append(SkillMention(
-                    surface_form=m.surface_form, kind="technology", evidence=_line_with(text, found), explicit=True,
-                    confidence=0.9, source_stage="check.stated",
-                    source_ref=SourceRef(segment_id=seg_id, lines=(lines or {}).get(seg_id))))
+                out.append(
+                    SkillMention(
+                        surface_form=m.surface_form,
+                        kind="technology",
+                        evidence=_line_with(text, found),
+                        explicit=True,
+                        confidence=0.9,
+                        source_stage="check.stated",
+                        source_ref=SourceRef(segment_id=seg_id, lines=(lines or {}).get(seg_id)),
+                    )
+                )
     return out
 
 
 def unplaced(skills: list[Skill], provenance: dict[str, dict]) -> list[Skill]:
     """The technologies the CV names but no entry shows: only in a skills list, the header or the summary."""
+
     def shown(s: Skill) -> bool:
-        return any(m.source_ref and provenance.get(m.source_ref.segment_id or "", {}).get("matter") in PLACED_MATTERS
-                   for m in s.mentions)
+        return any(
+            m.source_ref and provenance.get(m.source_ref.segment_id or "", {}).get("matter") in PLACED_MATTERS
+            for m in s.mentions
+        )
+
     return [s for s in skills if s.kind == "technology" and s.explicit and not shown(s)]
 
 
@@ -106,21 +121,40 @@ def place_entries(provenance: dict[str, dict], numbered_text: str, data: dict[st
         text = strip_line_numbers("\n".join(own)).strip()[:ENTRY_TEXT_CHARS]
         d = data.get(seg_id) or {}
         if text:
-            out.append(PlaceEntry(segment_id=seg_id, matter=p["matter"], label=entry_label(p["matter"], d, text),
-                                  text=text, names=[n for n in (d.get("company"), d.get("title"), d.get("role"))
-                                                    if p["matter"] == "experience" and n]))
+            out.append(
+                PlaceEntry(
+                    segment_id=seg_id,
+                    matter=p["matter"],
+                    label=entry_label(p["matter"], d, text),
+                    text=text,
+                    names=[
+                        n
+                        for n in (d.get("company"), d.get("title"), d.get("role"))
+                        if p["matter"] == "experience" and n
+                    ],
+                )
+            )
     return out
 
 
-def place_input(profile_skills: list[Skill], provenance: dict[str, dict], numbered_text: str,
-                data: dict[str, dict], alike: dict[str, list[str]] | None = None) -> PlaceInput | None:
+def place_input(
+    profile_skills: list[Skill],
+    provenance: dict[str, dict],
+    numbered_text: str,
+    data: dict[str, dict],
+    alike: dict[str, list[str]] | None = None,
+) -> PlaceInput | None:
     """The `place` task's input, or None when there is nothing to place (no listed-only technology, or no entry).
     `alike`: concept → the names of the skills that do the same job (orchestrator.ontology.alike_names)."""
     listed = unplaced(profile_skills, provenance)
     skills = list(dict.fromkeys(surface(s) for s in listed))
     entries = place_entries(provenance, numbered_text, data)
     names = {surface(s): sorted(set((alike or {}).get(s.concept_uri or "", []))) for s in listed}
-    return PlaceInput(skills=skills, entries=entries, alike={k: v for k, v in names.items() if v})         if skills and entries else None
+    return (
+        PlaceInput(skills=skills, entries=entries, alike={k: v for k, v in names.items() if v})
+        if skills and entries
+        else None
+    )
 
 
 def place_user_message(inp: PlaceInput) -> str:
@@ -129,18 +163,64 @@ def place_user_message(inp: PlaceInput) -> str:
 
     def entry(i: int, e: PlaceEntry) -> str:
         first, _, rest = e.text.partition("\n")
-        body = rest if first.strip()[:100] == e.label else e.text      # a label taken from the first line: not twice
+        body = rest if first.strip()[:100] == e.label else e.text  # a label taken from the first line: not twice
         return f"[{i}] {kinds[e.matter]}: {e.label}" + (f"\n{body}" if body.strip() else "")
+
     entries = "\n\n".join(entry(i, e) for i, e in enumerate(inp.entries, 1))
     return f"Technologies the CV lists:\n{skills}\n\nThe CV's jobs and projects:\n\n{entries}"
 
 
 # Words that say where or when, not what was done: a quote made only of these and the CV's employers and job titles
 # ("DSlab", "Stage d'été : TELNET") describes no work, though qwen3:4b gave such quotes (Tunisian run, 2026-10-28).
-_NOT_WORK = {"stage", "stages", "stagiaire", "intern", "internship", "été", "ete", "summer", "pfe", "fin", "études",
-             "etudes", "année", "annee", "projet", "projets", "project", "projects", "academic", "académique",
-             "academique", "personal", "personnel", "freelance", "job", "chez", "at", "the", "of", "in", "and", "de",
-             "du", "des", "la", "le", "les", "l", "d", "en", "et", "a", "à", "au", "an", "for", "pour"}
+_NOT_WORK = {
+    "stage",
+    "stages",
+    "stagiaire",
+    "intern",
+    "internship",
+    "été",
+    "ete",
+    "summer",
+    "pfe",
+    "fin",
+    "études",
+    "etudes",
+    "année",
+    "annee",
+    "projet",
+    "projets",
+    "project",
+    "projects",
+    "academic",
+    "académique",
+    "academique",
+    "personal",
+    "personnel",
+    "freelance",
+    "job",
+    "chez",
+    "at",
+    "the",
+    "of",
+    "in",
+    "and",
+    "de",
+    "du",
+    "des",
+    "la",
+    "le",
+    "les",
+    "l",
+    "d",
+    "en",
+    "et",
+    "a",
+    "à",
+    "au",
+    "an",
+    "for",
+    "pour",
+}
 # More placements than this on one entry in one answer, or this many with the same reasoning, is the model listing
 # what the student knows, not reading the entry: twelve skills (SolidWorks, Illustrator, PHP…) on one image
 # classification project, all "the entry describes a mobile app" (Tunisian run, 2026-10-28). A web project's usual
@@ -170,25 +250,41 @@ def check_placements(value: PlaceLLM, inp: PlaceInput) -> PlaceOutput:
             quote = p.evidence[i] if i < len(p.evidence) else ""
             entry = inp.entries[n - 1] if 1 <= n <= len(inp.entries) else None
             span = find_evidence(entry.text, quote) if entry and quote.strip() else None
-            if span is None or len(quote.split()) > MAX_QUOTE_WORDS or any(x.segment_id == entry.segment_id
-                                                                           for x in out.get(skill, [])):
+            if (
+                span is None
+                or len(quote.split()) > MAX_QUOTE_WORDS
+                or any(x.segment_id == entry.segment_id for x in out.get(skill, []))
+            ):
                 dropped += 1
                 continue
             if not _words(span.quote) - _NOT_WORK - names:
                 guarded["names_only"] += 1
                 continue
-            if any(named_in(entry.text, a) for a in inp.alike.get(skill, []) if normalize_label(a) != normalize_label(skill)):
+            if any(
+                named_in(entry.text, a)
+                for a in inp.alike.get(skill, [])
+                if normalize_label(a) != normalize_label(skill)
+            ):
                 guarded["alike_named"] += 1
                 continue
-            out.setdefault(skill, []).append(Placement(
-                segment_id=entry.segment_id, entry=entry.label, evidence=span.quote, reason=p.reasoning.strip(),
-                fit="stated" if named_in(span.quote, skill) else "plausible"))
+            out.setdefault(skill, []).append(
+                Placement(
+                    segment_id=entry.segment_id,
+                    entry=entry.label,
+                    evidence=span.quote,
+                    reason=p.reasoning.strip(),
+                    fit="stated" if named_in(span.quote, skill) else "plausible",
+                )
+            )
     on_entry: dict[str, list[str]] = {}
     for ps in out.values():
         for x in ps:
             on_entry.setdefault(x.segment_id, []).append(x.reason)
-    crowded = {seg for seg, reasons in on_entry.items()
-               if len(reasons) > MAX_PER_ENTRY or max(reasons.count(r) for r in reasons) >= SAME_REASON}
+    crowded = {
+        seg
+        for seg, reasons in on_entry.items()
+        if len(reasons) > MAX_PER_ENTRY or max(reasons.count(r) for r in reasons) >= SAME_REASON
+    }
     for skill in list(out):
         kept = [x for x in out[skill] if x.segment_id not in crowded]
         guarded["crowded"] += len(out[skill]) - len(kept)

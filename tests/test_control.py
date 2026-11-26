@@ -1,5 +1,6 @@
 """The laptop's control surface without an orchestrator: status, pause/resume (kept across restarts), and who may
 reach it. Fake models; nothing connects anywhere."""
+
 from __future__ import annotations
 
 import socket
@@ -65,7 +66,7 @@ async def test_pause_and_resume_are_kept_across_restarts(surface, tmp_path):
     assert r.json()["paused"] is True and r.json()["paused_by"] == "laptop"
     assert agent._heartbeat_message().heartbeat.free_slots == 0
     assert agent._heartbeat_message().heartbeat.paused is True
-    again = make_agent(tmp_path)                                  # the container restarts
+    again = make_agent(tmp_path)  # the container restarts
     assert again.paused and again.status()["paused_by"] == "laptop"
     r = await client.post("/resume", headers={"X-Fog": "1"})
     assert r.json()["paused"] is False
@@ -75,7 +76,7 @@ async def test_pause_and_resume_are_kept_across_restarts(surface, tmp_path):
 
 async def test_drain_from_the_orchestrator_is_told_apart(surface):
     agent, client, _ = surface
-    agent.paused = True                                          # what a Drain message does
+    agent.paused = True  # what a Drain message does
     assert (await client.get("/status")).json()["paused_by"] == "orchestrator"
 
 
@@ -107,14 +108,24 @@ async def test_embedding_worker_reports_its_role(tmp_path):
 
 
 def test_the_worker_declares_its_hardware_and_model_builds(tmp_path, monkeypatch):
-    for k, v in {"FOG_GPU_VENDOR": "nvidia", "FOG_GPU_NAME": "RTX 3050 Laptop GPU", "FOG_GPU_MB": "4096",
-                 "FOG_CPU_CORES": "16", "FOG_RAM_MB": "15800", "FOG_OS": "Windows 11"}.items():
+    for k, v in {
+        "FOG_GPU_VENDOR": "nvidia",
+        "FOG_GPU_NAME": "RTX 3050 Laptop GPU",
+        "FOG_GPU_MB": "4096",
+        "FOG_CPU_CORES": "16",
+        "FOG_RAM_MB": "15800",
+        "FOG_OS": "Windows 11",
+    }.items():
         monkeypatch.setenv(k, v)
     agent = make_agent(tmp_path, "--task-types", "ingest,segment,extract.*", "--model", "qwen3:4b")
     agent.builds = {"qwen3:4b": {"quantization": "Q4_K_M", "digest": "sha256:359d7dd4bcda"}}
     caps = agent.capabilities()
-    assert caps["hardware"] == {"gpu": {"vendor": "nvidia", "name": "RTX 3050 Laptop GPU", "vram_mb": 4096},
-                                "cpu_cores": 16, "ram_mb": 15800, "os": "Windows 11"}
+    assert caps["hardware"] == {
+        "gpu": {"vendor": "nvidia", "name": "RTX 3050 Laptop GPU", "vram_mb": 4096},
+        "cpu_cores": 16,
+        "ram_mb": 15800,
+        "os": "Windows 11",
+    }
     assert caps["llm"]["quantization"] == "Q4_K_M" and caps["llm"]["model"] == "qwen3:4b"
     assert agent.status()["build"]["quantization"] == "Q4_K_M"
 

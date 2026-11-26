@@ -34,10 +34,10 @@ model extracts, code validates). Its companion, orchestrator/groups.py, adds too
 of alike skills (what a skill can stand in for, not what it is a kind of); both feed skill_hierarchy (migration 0020).
 orchestrator/implies.py adds what a skill needs without being a kind of it (React → JavaScript): not a pick here.
 """
+
 from __future__ import annotations
 
 import logging
-
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -46,24 +46,34 @@ from core import prompts
 
 log = logging.getLogger(__name__)
 
-GENERIC_FANOUT = 40          # a parent with more children than this is a catch-all group, not a specific skill
-FIELD_GROUPS = "http://data.europa.eu/esco/isced-f/%"     # ESCO's education fields: catch-alls whatever their size
+GENERIC_FANOUT = 40  # a parent with more children than this is a catch-all group, not a specific skill
+FIELD_GROUPS = "http://data.europa.eu/esco/isced-f/%"  # ESCO's education fields: catch-alls whatever their size
 CANDIDATES = 15
 SKILL_KINDS = ("Skill", "Knowledge")
 
 
 class BroaderPick(BaseModel):
     number: int = Field(..., ge=1, description="The candidate's number in the list")
-    reason: str = Field(..., min_length=5, max_length=200,
-                        description="Why the skill is or is not a kind or a part of it, in one short sentence")
-    holds: bool = Field(..., description="True only if the skill is a kind or a part of this candidate; false for a "
-                                         "sibling, a tool used alongside, a language it is built on or written in, "
-                                         "or a different thing")
+    reason: str = Field(
+        ...,
+        min_length=5,
+        max_length=200,
+        description="Why the skill is or is not a kind or a part of it, in one short sentence",
+    )
+    holds: bool = Field(
+        ...,
+        description="True only if the skill is a kind or a part of this candidate; false for a "
+        "sibling, a tool used alongside, a language it is built on or written in, "
+        "or a different thing",
+    )
 
 
 class BroaderAnswer(BaseModel):
-    broader: list[BroaderPick] = Field(default_factory=list, max_length=4,
-                                       description="The candidates considered; usually none or one holds, never more than two")
+    broader: list[BroaderPick] = Field(
+        default_factory=list,
+        max_length=4,
+        description="The candidates considered; usually none or one holds, never more than two",
+    )
 
 
 class ReviewVerdict(BaseModel):
@@ -90,8 +100,11 @@ IT_USED = """WITH used AS (
 
 async def gaps(conn, limit: int) -> list[dict]:
     """IT skills used by students or offers, without a specific parent, not asked about yet: most used first."""
-    return [dict(r) for r in await conn.fetch(
-        IT_USED + """
+    return [
+        dict(r)
+        for r in await conn.fetch(
+            IT_USED
+            + """
            SELECT u.concept_uri AS uri, sum(u.uses)::int AS uses,
                   (SELECT label FROM concept_labels WHERE concept_uri = u.concept_uri AND label_type = 'preferred'
                    ORDER BY language <> 'en' LIMIT 1) AS label
@@ -103,7 +116,12 @@ async def gaps(conn, limit: int) -> list[dict]:
                                AND r.object NOT LIKE $4)
              AND NOT EXISTS (SELECT 1 FROM broader_proposals p WHERE p.subject = u.concept_uri AND p.status = 'approved')
            GROUP BY u.concept_uri ORDER BY sum(u.uses) DESC, u.concept_uri LIMIT $3""",
-        list(SKILL_KINDS), GENERIC_FANOUT, limit, FIELD_GROUPS)]
+            list(SKILL_KINDS),
+            GENERIC_FANOUT,
+            limit,
+            FIELD_GROUPS,
+        )
+    ]
 
 
 async def narrower(conn, uri: str) -> set[str]:
@@ -111,7 +129,9 @@ async def narrower(conn, uri: str) -> set[str]:
     rows = await conn.fetch(
         """WITH RECURSIVE down(uri, depth) AS (SELECT $1::text, 0 UNION
              SELECT e.subject, d.depth + 1 FROM skill_hierarchy e JOIN down d ON e.object = d.uri WHERE d.depth < 6)
-           SELECT uri FROM down""", uri)
+           SELECT uri FROM down""",
+        uri,
+    )
     return {r["uri"] for r in rows}
 
 
@@ -119,8 +139,12 @@ async def candidates(conn, uri: str, model: str) -> list[dict]:
     """The knowledge areas that share a name with `uri`, then the nearest by the ontology's vectors (module docstring),
     with their documents."""
     below = await narrower(conn, uri)
-    below |= {r["subject"] for r in await conn.fetch(
-        "SELECT subject FROM broader_proposals WHERE object = $1 AND status <> 'rejected'", uri)}
+    below |= {
+        r["subject"]
+        for r in await conn.fetch(
+            "SELECT subject FROM broader_proposals WHERE object = $1 AND status <> 'rejected'", uri
+        )
+    }
     # First the knowledge areas that carry one of the skill's names among their own ("OCR" is an alternative name of
     # computer vision in ESCO): ESCO's own hint at what the skill belongs to, which vectors may rank far.
     shared = await conn.fetch(
@@ -129,7 +153,9 @@ async def candidates(conn, uri: str, model: str) -> list[dict]:
            JOIN concepts c ON c.uri = other.concept_uri
            JOIN concept_embeddings e ON e.concept_uri = c.uri AND e.model = $2
            WHERE mine.concept_uri = $1 AND (c.kind IN ('Knowledge', 'SkillGroup') OR c.uri LIKE 'custom:it:%')""",
-        uri, model)
+        uri,
+        model,
+    )
     rows = await conn.fetch(
         """WITH own AS (SELECT vec FROM concept_embeddings WHERE concept_uri = $1 AND model = $2),
                 fanout AS (SELECT object, count(*) AS n FROM concept_relations WHERE predicate = 'BROADER' GROUP BY 1)
@@ -139,7 +165,12 @@ async def candidates(conn, uri: str, model: str) -> list[dict]:
              AND (c.kind IN ('Knowledge', 'SkillGroup') OR c.uri LIKE 'custom:it:%')
              AND coalesce(f.n, 0) <= $3 AND c.uri NOT LIKE $5
            ORDER BY e.vec <=> own.vec LIMIT $4""",
-        uri, model, GENERIC_FANOUT, CANDIDATES * 2, FIELD_GROUPS)
+        uri,
+        model,
+        GENERIC_FANOUT,
+        CANDIDATES * 2,
+        FIELD_GROUPS,
+    )
     out: dict[str, dict] = {}
     for r in [*shared[:5], *rows]:
         if r["uri"] not in below and r["uri"] != uri:
@@ -149,7 +180,7 @@ async def candidates(conn, uri: str, model: str) -> list[dict]:
 
 def user_message(skill: dict, document: str, options: list[dict]) -> str:
     lines = [f"{i}. {o['document']}" for i, o in enumerate(options, 1)]
-    return (f"The skill:\n{document or skill['label']}\n\nCandidates:\n" + "\n".join(lines))
+    return f"The skill:\n{document or skill['label']}\n\nCandidates:\n" + "\n".join(lines)
 
 
 async def propose(app, limit: int = 40) -> dict:
@@ -165,27 +196,41 @@ async def propose(app, limit: int = 40) -> dict:
         async with app.pool.acquire() as conn:
             options = await candidates(conn, skill["uri"], model)
             options = [o for o in options if o["uri"] != skill["uri"]]
-            document = await conn.fetchval("SELECT document FROM concept_embeddings WHERE concept_uri = $1 AND model = $2",
-                                           skill["uri"], model)
+            document = await conn.fetchval(
+                "SELECT document FROM concept_embeddings WHERE concept_uri = $1 AND model = $2", skill["uri"], model
+            )
         picks: list[BroaderPick] = []
         if options:
             try:
-                result = await app.llm.structured(system=system, user=user_message(skill, document, options),
-                                                  schema=BroaderAnswer, max_output_tokens=400)
+                result = await app.llm.structured(
+                    system=system,
+                    user=user_message(skill, document, options),
+                    schema=BroaderAnswer,
+                    max_output_tokens=400,
+                )
                 picks = result.value.broader
-            except Exception:                                # one skill's failure never stops the run
+            except Exception:  # one skill's failure never stops the run
                 log.exception("broader: no answer for %s", skill["uri"])
                 continue
         held = [p for p in picks if p.holds and 1 <= p.number <= len(options)][:2]
         kept = {options[p.number - 1]["uri"]: p.reason for p in held}
         async with app.pool.acquire() as conn, conn.transaction():
             for obj, reason in kept.items():
-                await conn.execute("""INSERT INTO broader_proposals(subject, object, reason, model)
+                await conn.execute(
+                    """INSERT INTO broader_proposals(subject, object, reason, model)
                                       VALUES($1, $2, $3, $4) ON CONFLICT DO NOTHING""",
-                                   skill["uri"], obj, reason, app.llm.model)
-            await conn.execute("""INSERT INTO broader_asked(concept_uri, model, proposed) VALUES($1, $2, $3)
+                    skill["uri"],
+                    obj,
+                    reason,
+                    app.llm.model,
+                )
+            await conn.execute(
+                """INSERT INTO broader_asked(concept_uri, model, proposed) VALUES($1, $2, $3)
                                   ON CONFLICT (concept_uri) DO UPDATE SET model = $2, proposed = $3, asked_at = now()""",
-                               skill["uri"], app.llm.model, len(kept))
+                skill["uri"],
+                app.llm.model,
+                len(kept),
+            )
         asked += 1
         proposed += len(kept)
     log.info("broader: %d skills asked, %d links proposed", asked, proposed)
@@ -210,22 +255,32 @@ async def review(app, limit: int = 100) -> dict:
                       (SELECT count(DISTINCT a.job_id) FROM profile_skills a JOIN profile_skills b ON b.job_id = a.job_id
                        WHERE a.concept_uri = p.subject AND b.concept_uri = p.object) AS n_ab
                FROM broader_proposals p JOIN admin_broader_proposals v ON v.subject = p.subject AND v.object = p.object
-               WHERE p.status = 'proposed' ORDER BY p.proposed_at LIMIT $1""", limit, model)
+               WHERE p.status = 'proposed' ORDER BY p.proposed_at LIMIT $1""",
+            limit,
+            model,
+        )
     for p in todo:
         a = p["a_doc"] or p["subject_label"]
         b = p["b_doc"] or p["object_label"]
-        def ask(x: str, y: str, nx: int, ny: int) -> str:
-            return f"A: {x}\n\nB: {y}\n\nStudents who list A: {nx}; B: {ny}; both: {p['n_ab']}."
+
+        def ask(x: str, y: str, nx: int, ny: int, both: int = p["n_ab"]) -> str:
+            return f"A: {x}\n\nB: {y}\n\nStudents who list A: {nx}; B: {ny}; both: {both}."
 
         try:
             # Asked twice, the second time with A and B swapped: approved only when both answers say the same link.
-            verdict = (await app.llm.structured(system=system, user=ask(a, b, p["n_a"], p["n_b"]),
-                                                schema=ReviewVerdict, max_output_tokens=300)).value
+            verdict = (
+                await app.llm.structured(
+                    system=system, user=ask(a, b, p["n_a"], p["n_b"]), schema=ReviewVerdict, max_output_tokens=300
+                )
+            ).value
             swapped = None
             if verdict.narrower == "A":
-                swapped = (await app.llm.structured(system=system, user=ask(b, a, p["n_b"], p["n_a"]),
-                                                    schema=ReviewVerdict, max_output_tokens=300)).value
-        except Exception:                                    # one link's failure never stops the review
+                swapped = (
+                    await app.llm.structured(
+                        system=system, user=ask(b, a, p["n_b"], p["n_a"]), schema=ReviewVerdict, max_output_tokens=300
+                    )
+                ).value
+        except Exception:  # one link's failure never stops the review
             log.exception("broader review: no verdict for %s -> %s", p["subject"], p["object"])
             continue
         status = "approved" if swapped is not None and swapped.narrower == "B" else "rejected"
@@ -236,33 +291,48 @@ async def review(app, limit: int = 100) -> dict:
         await app.pool.execute(
             """UPDATE broader_proposals SET status = $3, reviewed_by = $4, reviewed_at = now(), review_reason = $5
                WHERE subject = $1 AND object = $2 AND status = 'proposed'""",
-            p["subject"], p["object"], status, f"model:{app.llm.model}", reason[:400])
+            p["subject"],
+            p["object"],
+            status,
+            f"model:{app.llm.model}",
+            reason[:400],
+        )
         approved += status == "approved"
         rejected += status == "rejected"
     log.info("broader review: %d approved, %d rejected", approved, rejected)
     return {"approved": approved, "rejected": rejected}
 
 
-AUTO = "auto"               # reviewed_by of what approve_waiting approved
+AUTO = "auto"  # reviewed_by of what approve_waiting approved
 
 
 async def approve_waiting(app) -> dict:
     """Every link still proposed approved, oldest first; one whose opposite link counts already is rejected instead."""
     approved = rejected = 0
-    for p in await app.pool.fetch("SELECT subject, object FROM broader_proposals WHERE status = 'proposed' ORDER BY proposed_at"):
+    for p in await app.pool.fetch(
+        "SELECT subject, object FROM broader_proposals WHERE status = 'proposed' ORDER BY proposed_at"
+    ):
         changed = await app.pool.execute(
             """UPDATE broader_proposals SET status = 'approved', reviewed_by = $3, reviewed_at = now(),
                       review_reason = 'Approved as proposed.'
                WHERE subject = $1 AND object = $2 AND status = 'proposed'
                  AND NOT EXISTS (SELECT 1 FROM broader_proposals r WHERE r.subject = $2 AND r.object = $1
-                                 AND r.status = 'approved')""", p["subject"], p["object"], AUTO)
+                                 AND r.status = 'approved')""",
+            p["subject"],
+            p["object"],
+            AUTO,
+        )
         if changed.endswith(" 1"):
             approved += 1
             continue
         await app.pool.execute(
             """UPDATE broader_proposals SET status = 'rejected', reviewed_by = $3, reviewed_at = now(),
                       review_reason = 'The opposite link counts already.'
-               WHERE subject = $1 AND object = $2 AND status = 'proposed'""", p["subject"], p["object"], AUTO)
+               WHERE subject = $1 AND object = $2 AND status = 'proposed'""",
+            p["subject"],
+            p["object"],
+            AUTO,
+        )
         rejected += 1
     log.info("broader: %d approved as proposed, %d rejected", approved, rejected)
     return {"approved": approved, "rejected": rejected}

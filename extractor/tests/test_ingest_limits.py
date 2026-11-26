@@ -1,6 +1,7 @@
 """The ingest output is checked against the limits its task was given: a PFE book (profile `offers`) longer than a
 CV is accepted, a CV that long is not (2026-10-31: two PFE books retried until stalled on 'limits exceeded'; one,
 ELIXIA's, was 17 pages against the CV cap of 15). A book's caps are set where no real book reaches them."""
+
 from types import SimpleNamespace
 
 from orchestrator import pipeline
@@ -12,8 +13,18 @@ SHA = "a" * 64
 
 def _output(lines: int, pages: int) -> dict:
     text = "\n".join(f"L{i:04d}: line {i}" for i in range(1, lines + 1))
-    return {"text": {"source_sha256": SHA, "format": "pdf", "numbered_text": text, "line_count": lines,
-                     "page_count": pages, "pages": [], "status": "success", "ocr_used": False}}
+    return {
+        "text": {
+            "source_sha256": SHA,
+            "format": "pdf",
+            "numbered_text": text,
+            "line_count": lines,
+            "page_count": pages,
+            "pages": [],
+            "status": "success",
+            "ocr_used": False,
+        }
+    }
 
 
 def _errors(profile: str, lines: int, pages: int) -> list[str]:

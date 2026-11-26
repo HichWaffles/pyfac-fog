@@ -9,6 +9,7 @@ EmploymentType = Literal["full_time", "part_time", "internship", "freelance", "c
 
 class Experience(BaseModel):
     """One role at one organisation. Output of `extract.experience` (one task per entry)."""
+
     company: str | None = Field(None, description="Name of the company or organisation, as written in the CV")
     title: str | None = Field(None, description="Job title as written, e.g. 'Backend Software Engineer'")
     employment_type: EmploymentType | None = None
@@ -32,6 +33,7 @@ class Experience(BaseModel):
 
 class Project(BaseModel):
     """Personal, academic or open-source project. Output of `extract.projects`."""
+
     name: str | None = Field(None, description="Project title or repository name, as written in the CV")
     role: str | None = Field(None, description="The candidate's role in the project")
     description: str | None = Field(None, description="What the project does and what the candidate did")

@@ -10,6 +10,7 @@ is in ("National Engineering School of Sfax" for ENIS). Two layers:
   maps the school to one of the pyfac site's choices. Its answers are kept only when `accept_cleanup` finds they say
   what the CV says (same letters and digits, other casing or fewer symbols); the school choice is a fixed list.
 """
+
 from __future__ import annotations
 
 import re
@@ -19,27 +20,67 @@ import unicodedata
 # `names`: how each is written, in French and English, for the model to recognise it in either language.
 ESTABLISHMENTS: list[tuple[str, list[str]]] = [
     ("enis", ["ENIS", "École Nationale d'Ingénieurs de Sfax", "National Engineering School of Sfax"]),
-    ("isims", ["ISIMS", "Institut Supérieur d'Informatique et de Multimédia de Sfax",
-               "Higher Institute of Computer Science and Multimedia of Sfax"]),
+    (
+        "isims",
+        [
+            "ISIMS",
+            "Institut Supérieur d'Informatique et de Multimédia de Sfax",
+            "Higher Institute of Computer Science and Multimedia of Sfax",
+        ],
+    ),
     ("fss", ["FSS", "Faculté des Sciences de Sfax", "Faculty of Sciences of Sfax"]),
-    ("iset-sfax", ["ISET Sfax", "Institut Supérieur des Études Technologiques de Sfax",
-                   "Higher Institute of Technological Studies of Sfax"]),
+    (
+        "iset-sfax",
+        [
+            "ISET Sfax",
+            "Institut Supérieur des Études Technologiques de Sfax",
+            "Higher Institute of Technological Studies of Sfax",
+        ],
+    ),
     ("iit", ["IIT", "Institut International de Technologie", "International Institute of Technology (Sfax)"]),
     ("polytech-sfax", ["Polytech Sfax", "Polytechnique Sfax"]),
-    ("insat", ["INSAT", "Institut National des Sciences Appliquées et de Technologie",
-               "National Institute of Applied Science and Technology (Tunis)"]),
-    ("ensi", ["ENSI", "École Nationale des Sciences de l'Informatique", "National School of Computer Science (Manouba)"]),
+    (
+        "insat",
+        [
+            "INSAT",
+            "Institut National des Sciences Appliquées et de Technologie",
+            "National Institute of Applied Science and Technology (Tunis)",
+        ],
+    ),
+    (
+        "ensi",
+        ["ENSI", "École Nationale des Sciences de l'Informatique", "National School of Computer Science (Manouba)"],
+    ),
     ("enit", ["ENIT", "École Nationale d'Ingénieurs de Tunis", "National Engineering School of Tunis"]),
     ("isi", ["ISI", "Institut Supérieur d'Informatique", "Higher Institute of Computer Science (Ariana)"]),
-    ("supcom", ["SUP'COM", "SUPCOM", "École Supérieure des Communications de Tunis", "Higher School of Communication of Tunis"]),
+    (
+        "supcom",
+        [
+            "SUP'COM",
+            "SUPCOM",
+            "École Supérieure des Communications de Tunis",
+            "Higher School of Communication of Tunis",
+        ],
+    ),
     ("fst", ["FST", "Faculté des Sciences de Tunis", "Faculty of Sciences of Tunis"]),
-    ("enicarthage", ["ENICarthage", "ENICar", "École Nationale d'Ingénieurs de Carthage", "National Engineering School of Carthage"]),
+    (
+        "enicarthage",
+        [
+            "ENICarthage",
+            "ENICar",
+            "École Nationale d'Ingénieurs de Carthage",
+            "National Engineering School of Carthage",
+        ],
+    ),
     ("esprit", ["ESPRIT", "École Supérieure Privée d'Ingénierie et de Technologies"]),
     ("smu-medtech", ["MedTech", "South Mediterranean University", "SMU"]),
     ("tek-up", ["TEK-UP", "TEKUP"]),
     ("sesame", ["SESAME", "SESAME University"]),
     ("eniso", ["ENISO", "École Nationale d'Ingénieurs de Sousse", "National Engineering School of Sousse"]),
-    ("isitcom", ["ISITCom", "ISITCOM", "Institut Supérieur d'Informatique et des Techniques de Communication de Hammam Sousse"]),
+    (
+        "isitcom",
+        ["ISITCom", "ISITCOM", "Institut Supérieur d'Informatique et des Techniques de Communication de Hammam Sousse"],
+    ),
     ("enim", ["ENIM", "École Nationale d'Ingénieurs de Monastir", "National Engineering School of Monastir"]),
     ("fsm", ["FSM", "Faculté des Sciences de Monastir", "Faculty of Sciences of Monastir"]),
     ("enib", ["ENIB", "École Nationale d'Ingénieurs de Bizerte", "National Engineering School of Bizerte"]),
@@ -74,7 +115,7 @@ def _trim_symbols(text: str) -> str:
     while start < len(text) and not (text[start].isalnum() or text[start] in "+("):
         start += 1
     end = len(text)
-    while end > start and not (text[end - 1].isalnum() or text[end - 1] in ").") :
+    while end > start and not (text[end - 1].isalnum() or text[end - 1] in ")."):
         end -= 1
     return text[start:end].strip()
 
@@ -111,7 +152,7 @@ def clean_phone(value: str | None) -> str | None:
     start = PHONE_START_RE.search(text)
     if not start:
         return None
-    kept = re.sub(r"[^0-9+()\-. ]", "", text[start.start():])
+    kept = re.sub(r"[^0-9+()\-. ]", "", text[start.start() :])
     kept = re.sub(r"\s+", " ", kept).strip(" -.")
     digits = re.sub(r"\D", "", kept)
     return kept if 8 <= len(digits) <= 15 else None
@@ -175,8 +216,9 @@ def establishment_for(institution: str | None) -> str | None:
     return None
 
 
-def accept_cleanup(original: dict[str, str | None], cleaned: dict[str, str | None],
-                   proposed: dict[str, str | None]) -> tuple[dict[str, str | None], list[str]]:
+def accept_cleanup(
+    original: dict[str, str | None], cleaned: dict[str, str | None], proposed: dict[str, str | None]
+) -> tuple[dict[str, str | None], list[str]]:
     """The model's answer, field by field, over the code layer's (`cleaned`): kept only where it is the CV's value
     tidied (`_same_value` against the CV's own text), or a valid email / phone / link found in it. Returns the
     fields and what the model changed (for the profile's warnings, never personal data)."""
@@ -193,8 +235,9 @@ def accept_cleanup(original: dict[str, str | None], cleaned: dict[str, str | Non
         elif field == "phone":
             ok = clean_phone(value) is not None and re.sub(r"\D", "", value) in re.sub(r"\D", "", source)
         elif field in ("linkedin_url", "github_url"):
-            ok = clean_url(value, "linkedin.com" if field == "linkedin_url" else "github.com") == value and \
-                _same_value(value, source)
+            ok = clean_url(value, "linkedin.com" if field == "linkedin_url" else "github.com") == value and _same_value(
+                value, source
+            )
         else:
             ok = _same_value(value, source) and (field not in NAME_FIELDS or clean_name(value) is not None)
         if ok and value != out.get(field):

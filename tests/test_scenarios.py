@@ -1,4 +1,5 @@
 """The fog scenarios (harness/run.py) against the real orchestrator and Postgres, with fake models."""
+
 from __future__ import annotations
 
 import pytest
