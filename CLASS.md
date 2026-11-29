@@ -75,6 +75,7 @@ it off again; `-NewCode` changes it.
 | CVs stay "waiting for a laptop" | No CV reader connected: someone with an NVIDIA GPU joins, or a strong laptop joins with `-CpuLlm` (minutes per CV) |
 | A laptop "gets no work" | Its reason is on the orchestrator view: usually another build of a model. On that laptop: `docker compose down`, then the join command again |
 | A laptop shows **outdated** | It runs an older worker than the host expects. Its updater brings it along within minutes. If it stays outdated (no internet, updates off), run `.\fog.ps1 update` on that laptop |
+| Is a laptop's updater alive? | On that laptop: `docker compose logs --tail 3 updater`. A live one writes a line about every 2 minutes, `all current (3 checked)` when there's nothing to do |
 | "refused by the orchestrator" on a friend's laptop | Their invite was already used, expired or revoked: make a new one |
 | A friend's laptop says its certificate expired; the orchestrator logs `CERTIFICATE_VERIFY_FAILED: certificate has expired` | It was offline more than a day: laptop certificates last 24 hours and renew only while connected. Make them a new invite; joining with it, the worker enrolls again by itself (a new laptop on the orchestrator view; the old one stays offline) |
 | The start says the setup (init) failed | Its log is printed; often the model download for the skill index was cut off. Rerun `.\host.ps1` |
