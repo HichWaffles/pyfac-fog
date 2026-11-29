@@ -389,6 +389,11 @@ def fog_parser():
 
 async def _main(args) -> None:
     agent = FogAgent(args)
+    log.info(
+        "worker %s, release %s",
+        os.environ.get("WORKER_VERSION") or "local build",
+        (os.environ.get("FOG_BUILD") or "local build")[:7],
+    )
     server = await serve(agent, args.status_host, args.status_port)
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
