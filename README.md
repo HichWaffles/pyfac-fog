@@ -46,11 +46,14 @@ Pause button.
 | `.\host.ps1 -AllowCode`: a join code on the dashboard instead of invites (anyone who sees it can join) | `.\join.ps1 -Class <host> -Code <code> -Name <name>` with that code |
 
 **Updates** come by themselves. Every push to main is tested, built and tagged `stable` on GHCR (see Deployment
-below). An updater on the host and on each laptop checks every couple of minutes and swaps in the new release
-without cutting work short:
+below). An updater runs on the host and on each laptop, and swaps in the new release without cutting work short:
 
-- A laptop pauses its worker, waits for the worker's tasks, swaps the worker and resumes it.
-- The host's orchestrator finishes its own steps first. Laptops keep their results and deliver them when it's back.
+- **The host leads.** Its updater follows `stable`, checking every couple of minutes. The orchestrator finishes its
+  own steps first; laptops keep their results and deliver them when it's back.
+- **The laptops follow the host.** Every 30 s a laptop's updater asks the host's join desk (`/api/fleet`) which
+  worker the orchestrator expects, and runs exactly that one: it pauses the worker, waits for its tasks, swaps it and
+  resumes it. A laptop never gets ahead of the host, and follows it within seconds; it downloads new images ahead of
+  time, so the switch needs no download.
 
 A laptop running another **worker version** than the host expects gets no work until it catches up. The worker
 version is a fingerprint of the laptop's code, so only a push that changes the worker sidelines the laptops; a push

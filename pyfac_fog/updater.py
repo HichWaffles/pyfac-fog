@@ -1,9 +1,14 @@
-"""Keeps this machine's fog containers on the latest build, smoothly: every push to main is built and tagged `stable`
-on GHCR (.github/workflows/deploy.yml), and this updater, one per machine (the host's compose file and each laptop's),
-follows that tag.
+"""Keeps this machine's fog containers on the right build, smoothly. Every push to main is built and tagged `stable`
+on GHCR (.github/workflows/deploy.yml); one updater runs on each machine (the host's compose file and each laptop's).
 
-Every UPDATE_INTERVAL_S, for each service in UPDATE_SERVICES (in that order), it pulls the image the container runs
-(e.g. ghcr.io/hichwaffles/pyfac-fog-llm:stable). When the tag points to a new image:
+- The host leads: it follows `stable`.
+- A laptop follows the host (UPDATE_FOLLOW, the join desk's /api/fleet): it runs exactly the worker version the
+  host's orchestrator expects, from the image CI tagged worker-<version>. It never gets ahead of the host, and it
+  follows within seconds of the host switching, whichever machine happens to check first. Meanwhile it downloads
+  `stable` ahead of time (by digest, so no tag moves), so the switch itself needs no download.
+
+Every UPDATE_INTERVAL_S, for each service in UPDATE_SERVICES (in that order), it finds the image the container
+should run. When that's a new image:
 
 1. drain: a laptop worker (UPDATE_DRAIN) is paused through its own control API, so it takes no new task, and the
    updater waits until the tasks it runs are done (up to UPDATE_DRAIN_MAX_S); the orchestrator drains itself on
@@ -24,6 +29,8 @@ image its containers already name, and only for the services listed. Configurati
   UPDATE_DRAIN         service=url,… of workers to drain first (their control API: /status, /pause, /resume)
   UPDATE_STOP_S        service=seconds,… of grace on stop (default 30)
   UPDATE_INTERVAL_S    between checks (default 120; ±15 % so a classroom of laptops doesn't pull at once)
+  UPDATE_FOLLOW        a laptop: the URL of the host's /api/fleet, whose worker version it follows
+  UPDATE_PREFETCH_S    a laptop: how often `stable` is downloaded ahead of time (default 120)
   UPDATES              off: change nothing (the machine stays on its build, and a laptop left behind gets no work)"""
 
 from __future__ import annotations
@@ -80,9 +87,30 @@ class Docker:
     def image_id(self, ref: str) -> str:
         return self.get(f"/images/{quote(ref, safe='')}/json")["Id"]
 
+    def local_id(self, ref: str) -> str | None:
+        """The image this reference names on this machine, or None when it isn't here."""
+        r = self.c.get(f"/images/{quote(ref, safe='')}/json")
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.json()["Id"]
+
+    def tag(self, source: str, ref: str) -> None:
+        repo, tag = split_ref(ref)
+        self.post(f"/images/{quote(source, safe='')}/tag", repo=repo, tag=tag)
+
+    def prefetch(self, ref: str) -> None:
+        """Downloads what `ref` names now, by its digest: the layers arrive, and no tag here moves."""
+        digest = self.get(f"/distribution/{quote(ref, safe='')}/json")["Descriptor"]["digest"]
+        self.pull(f"{split_ref(ref)[0]}@{digest}")
+
 
 def split_ref(ref: str) -> tuple[str, str]:
-    """ghcr.io/x/pyfac-fog-llm:stable → (ghcr.io/x/pyfac-fog-llm, stable); no tag → latest."""
+    """ghcr.io/x/pyfac-fog-llm:stable → (ghcr.io/x/pyfac-fog-llm, stable); no tag → latest; repo@sha256:… → the
+    digest as the tag, which is how the Engine API pulls one."""
+    if "@" in ref:
+        repo, digest = ref.split("@", 1)
+        return repo, digest
     last = ref.rsplit("/", 1)[-1]
     if ":" in last:
         repo, tag = ref.rsplit(":", 1)
@@ -129,8 +157,11 @@ class Updater:
         healthy_s: float = 240,
         control: httpx.Client | None = None,
         sleep=time.sleep,
+        follow=None,
     ):
         self.d, self.project, self.services = docker, project, services
+        self.follow = follow  # () -> the worker version the host expects, or None when it can't be had
+        self.wanted: str | None = None
         self.drain_urls, self.stop_s = drain or {}, stop_s or {}
         self.drain_max_s, self.healthy_s, self.sleep = drain_max_s, healthy_s, sleep
         self.control = control or httpx.Client(timeout=10, trust_env=False)
@@ -206,15 +237,31 @@ class Updater:
             self.sleep(3)
         return False
 
+    def target(self, ref: str) -> tuple[str | None, str]:
+        """The image the container should run, and what to report when there's nothing to do: following the host,
+        the worker it expects (CI tags it worker-<version>); otherwise what `ref` (stable) names on the registry."""
+        if not self.follow:
+            self.d.pull(ref)
+            return self.d.image_id(ref), "current"
+        if not self.wanted:
+            return None, "waiting for the host"
+        wanted = f"{split_ref(ref)[0]}:worker-{self.wanted}"
+        image = self.d.local_id(wanted)
+        if image is None:
+            self.d.pull(wanted)
+            image = self.d.image_id(wanted)
+        return image, "current"
+
     def update(self, svc: str, summary: dict) -> str:
         info = self.d.get(f"/containers/{summary['Id']}/json")
         ref = info["Config"]["Image"]
         if "@" in ref:
             return "pinned"
-        self.d.pull(ref)
-        new_image = self.d.image_id(ref)
-        if new_image == info["Image"]:
-            return "current"
+        new_image, unchanged = self.target(ref)
+        if new_image is None or new_image == info["Image"]:
+            return unchanged
+        if self.follow:
+            self.d.tag(new_image, ref)  # compose's own tag (stable) names what runs, so `compose up` keeps it
         old_image = self.d.get(f"/images/{info['Image']}/json")
         body = create_body(info, old_image.get("Config") or {}, ref)
         drained = svc in self.drain_urls
@@ -243,13 +290,28 @@ class Updater:
             log.error("%s: the new build isn't healthy: back on the previous one", svc)
             return "rolled back"
         self.d.delete(f"/containers/{old}")
+        for tag in old_image.get("RepoTags") or []:  # its worker-<version> tag, so the old image can go
+            if tag != ref:
+                self.d.delete(f"/images/{quote(tag, safe='')}")
         self.d.delete(f"/images/{info['Image']}")  # refused while another container uses it: fine
         if drained and owner_paused is False:
             self.resume(svc)
         log.info("%s: updated", svc)
         return "updated"
 
+    def prefetch(self) -> None:
+        """Following the host: download each service's `stable` ahead of time, so switching needs no download."""
+        for svc, summary in self.containers().items():
+            if svc in self.services:
+                ref = self.d.get(f"/containers/{summary['Id']}/json")["Config"]["Image"]
+                try:
+                    self.d.prefetch(ref)
+                except Exception as exc:
+                    log.warning("%s: couldn't download %s ahead (%s)", svc, ref, str(exc)[:200])
+
     def check(self) -> dict[str, str]:
+        if self.follow:
+            self.wanted = self.follow()
         found, out = self.containers(), {}
         for svc in self.services:
             if svc not in found:
@@ -263,7 +325,7 @@ class Updater:
 
 
 def summary(result: dict[str, str], services: list[str]) -> str:
-    """One line per round, also when nothing changed: an updater that stops logging has stopped."""
+    """One line for a round: the main loop prints it when it changes, and at least every 10 minutes."""
     missing = [s for s in services if s not in result]
     if all(v == "current" for v in result.values()):
         line = f"all current ({len(result)} checked)"
@@ -290,12 +352,42 @@ def main() -> None:
         stop_s={k: int(v) for k, v in pairs(env.get("UPDATE_STOP_S", "")).items()},
         drain_max_s=float(env.get("UPDATE_DRAIN_MAX_S", "900")),
     )
+    follow_url = env.get("UPDATE_FOLLOW", "").strip()
+    if follow_url:
+        updater.follow = host_version(follow_url)
     interval = float(env.get("UPDATE_INTERVAL_S", "120"))
-    log.info("following %s for %s, every %.0f s", updater.project, ", ".join(updater.services), interval)
+    prefetch_s = float(env.get("UPDATE_PREFETCH_S", "120"))
+    leader = f"the host ({follow_url})" if follow_url else "stable"
+    log.info("%s: %s follow %s, every %.0f s", updater.project, ", ".join(updater.services), leader, interval)
     time.sleep(30)  # let the stack settle after a start
+    last_line, last_prefetch, said = "", float("-inf"), 0.0
     while True:
-        log.info("%s", summary(updater.check(), updater.services))
+        if follow_url and time.monotonic() - last_prefetch >= prefetch_s:
+            updater.prefetch()
+            last_prefetch = time.monotonic()
+        line = summary(updater.check(), updater.services)
+        if follow_url and updater.wanted:
+            line += f" (host expects worker {updater.wanted[:7]})"
+        if line != last_line or time.monotonic() - said >= 600:  # changes at once, and a sign of life every 10 min
+            log.info("%s", line)
+            last_line, said = line, time.monotonic()
         time.sleep(interval * random.uniform(0.85, 1.15))
+
+
+def host_version(url: str):
+    """Asks the host's join desk which worker version its orchestrator expects (None: no answer, or a local build)."""
+    client = httpx.Client(timeout=5, trust_env=False)
+
+    def ask() -> str | None:
+        try:
+            r = client.get(url)
+            r.raise_for_status()
+            return r.json().get("worker_version") or None
+        except (httpx.HTTPError, ValueError) as exc:
+            log.debug("the host doesn't answer (%s)", type(exc).__name__)
+            return None
+
+    return ask
 
 
 if __name__ == "__main__":

@@ -22,6 +22,22 @@ def api(method: str, path: str, **kw) -> httpx.Response:
     return _client.request(method, CONFIG["api"] + path, headers=headers, **kw)
 
 
+_fleet: dict = {"at": float("-inf"), "answer": None}
+
+
+def fleet_version(max_age_s: float = 5) -> dict | None:
+    """The worker version (and release) the orchestrator expects, asked at most every few seconds: every laptop's
+    updater polls it. None when the orchestrator doesn't answer."""
+    if time.monotonic() - _fleet["at"] >= max_age_s:
+        try:
+            ready = api("GET", "/readyz").json()
+            answer = {"worker_version": ready.get("worker_version"), "release": ready.get("release")}
+        except (httpx.HTTPError, ValueError):
+            answer = None
+        _fleet.update(at=time.monotonic(), answer=answer)
+    return _fleet["answer"]
+
+
 def enroll_token(display_name: str, ttl_s: int = 3600) -> str:
     form = {"display_name": display_name, "trust_tier": "trusted", "region": "class", "ttl_s": str(ttl_s)}
     r = api("POST", "/admin/enrollment-tokens", data=form)

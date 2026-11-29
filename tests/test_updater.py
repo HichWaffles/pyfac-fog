@@ -104,14 +104,28 @@ class FakeDocker:
             self.containers.pop(path.split("/")[2], None)
 
     def pull(self, ref):
-        self.calls.append("pull")
-        if self.registry and self.registry not in self.images:
-            self.images[self.registry] = {"Id": self.registry, "Config": {"Env": ["FOG_BUILD=new", "PATH=/usr/bin"]}}
-        if self.registry:
-            self.tags[ref] = self.registry
+        self.calls.append("pull " + ref.rsplit(":", 1)[-1] if ref in self.published else "pull")
+        image = self.published.get(ref, self.registry)
+        if image and image not in self.images:
+            self.images[image] = {"Id": image, "Config": {"Env": ["FOG_BUILD=new", "PATH=/usr/bin"]}}
+        if image:
+            self.tags[ref] = image
 
     def image_id(self, ref):
         return self.tags[ref]
+
+    # following the host: worker-<version> tags on the registry, looked up and re-tagged here
+    published: dict[str, str] = {}
+
+    def local_id(self, ref):
+        return self.tags.get(ref)
+
+    def tag(self, source, ref):
+        self.calls.append(f"tag {ref.rsplit(':', 1)[-1]}")
+        self.tags[ref] = source
+
+    def prefetch(self, ref):
+        self.calls.append("prefetch")
 
 
 class Worker:
@@ -324,3 +338,67 @@ def test_the_worker_version_covers_the_workers_files_only():
     listed = {f for f in wv.WORKER_FILES if not f.startswith(":")}
     assert {"pyfac_fog/agent.py", "extractor/core", "docker/Dockerfile"} <= listed
     assert not any(f.startswith(("host", "pyfac_fog/updater", "README")) for f in listed)
+
+
+# a laptop follows the host: the worker version its orchestrator expects, never ahead of it
+WORKER_REPO = REF.rsplit(":", 1)[0]
+
+
+def following(d: FakeDocker, host_expects: str | None, worker: Worker | None = None) -> Updater:
+    d.published = {f"{WORKER_REPO}:worker-v2": "sha256:v2"}
+    d.images["sha256:old"]["RepoTags"] = [REF, f"{WORKER_REPO}:worker-v1"]
+    d.tags[f"{WORKER_REPO}:worker-v1"] = "sha256:old"
+    u = make(d, worker, follow=lambda: host_expects)
+    u.healthy = lambda cid, steady_s=30: True
+    return u
+
+
+def test_a_laptop_takes_the_worker_the_host_expects_not_what_stable_says():
+    d, w = FakeDocker(new_image="sha256:ahead-of-the-host"), Worker()
+    assert following(d, "v2", w).check() == {"worker-llm": "updated"}
+    assert "pull worker-v2" in d.calls and "pull" not in d.calls, "stable is never pulled to run"
+    assert d.containers["c-new"]["Image"] == "sha256:v2" and d.created["Image"] == REF
+    assert d.tags[REF] == "sha256:v2", "compose's own tag names what runs"
+    assert f"delete /images/{WORKER_REPO.replace('/', '%2F')}%3Aworker-v1" in d.calls, "the old worker's tag goes"
+    assert w.log[-1] == "POST /resume"
+
+
+def test_a_laptop_on_the_hosts_worker_does_nothing():
+    d = FakeDocker()
+    d.published = {}
+    u = following(d, "v1")
+    assert u.check() == {"worker-llm": "current"}
+    assert not [c for c in d.calls if c.startswith(("pull", "tag", "stop"))]
+
+
+def test_no_answer_from_the_host_means_no_change():
+    d = FakeDocker()
+    assert following(d, None).check() == {"worker-llm": "waiting for the host"}
+    assert not [c for c in d.calls if c.startswith(("pull", "tag", "stop"))]
+
+
+def test_stable_is_downloaded_ahead_without_moving_any_tag():
+    d = FakeDocker()
+    u = following(d, "v1")
+    u.prefetch()
+    assert d.calls == ["prefetch"] and d.tags[REF] == "sha256:old"
+
+
+def test_split_ref_takes_a_digest():
+    assert split_ref("ghcr.io/x/y@sha256:abc") == ("ghcr.io/x/y", "sha256:abc")
+
+
+def test_the_join_desk_says_which_worker_the_host_expects(monkeypatch):
+    from host.dashboard import orchestrator
+
+    calls = []
+
+    class Ready:
+        def json(self):
+            return {"ready": True, "worker_version": "fa48fba16fea", "release": "a" * 40}
+
+    monkeypatch.setattr(orchestrator, "api", lambda method, path: calls.append(path) or Ready())
+    monkeypatch.setitem(orchestrator._fleet, "at", float("-inf"))
+    assert orchestrator.fleet_version() == {"worker_version": "fa48fba16fea", "release": "a" * 40}
+    assert orchestrator.fleet_version()["worker_version"] == "fa48fba16fea"
+    assert calls == ["/readyz"], "asked once for a burst of laptops"

@@ -127,7 +127,7 @@ const ABOUT: Record<string, { title: string; text: ReactNode }> = {
   },
   update: {
     title: "GitHub → the updaters: new releases",
-    text: "HTTPS to GitHub's registry (GHCR), every two minutes or so: every push to main is tested, built and tagged stable. The host's updater swaps the dashboard, then the orchestrator, which first finishes the steps it runs (laptops keep theirs and deliver them when it's back). Each laptop has its own updater: it pauses a worker, waits for its tasks, swaps it and resumes it. Laptop images change only when the laptops' code does; a laptop on another worker version than the host expects gets no work until then (Overview shows each one's version).",
+    text: "HTTPS to GitHub's registry (GHCR), every two minutes or so: every push to main is tested, built and tagged stable. The host's updater swaps the dashboard, then the orchestrator, which first finishes the steps it runs (laptops keep theirs and deliver them when it's back). Each laptop has its own updater, which follows the host rather than GitHub: every 30 s it asks the join desk (/api/fleet) which worker the orchestrator expects, then pauses a worker, waits for its tasks, swaps it for that one and resumes it. Laptop images change only when the laptops' code does; a laptop on another worker version than the host expects gets no work until then (Overview shows each one's version).",
   },
   ollama: {
     title: "Worker → its model server",

@@ -26,7 +26,8 @@ Every push to main reaches the host and the laptops within a few minutes, during
 - The host's updater swaps the dashboard, then the orchestrator.
 - The orchestrator stops handing out work. It finishes the steps it runs itself and comes back on the new release.
   Laptops keep their running tasks and deliver the results once it's back.
-- A laptop's updater pauses each worker, waits for its tasks, swaps it and resumes it.
+- Each laptop's updater follows your host: as soon as the orchestrator expects a new worker, it pauses each
+  worker, waits for its tasks, swaps it for that worker and resumes it. A laptop never runs ahead of your host.
 
 A laptop running an older worker gets no work until it has updated. Only a push that changes the laptops' code
 does that; the others leave them working. The orchestrator view shows each laptop's release and worker version, in

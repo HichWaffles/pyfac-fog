@@ -1,6 +1,6 @@
 """The routes. Three audiences:
 
-- the class network (the join desk): /join, /kit.zip, POST /api/join;
+- the class network (the join desk): /join, /kit.zip, /api/fleet, POST /api/join;
 - this laptop (the class page, the orchestrator view): everything under /api, and /, /admin;
 - the apps (admin, recruiting), on the dashboard's port only: POST /internal/auth/verify.
 """
@@ -143,6 +143,11 @@ class Handler(BaseHTTPRequestHandler):
         disposition = 'attachment; filename="pyfac-fog-class.zip"'
         return self.send(200, CONFIG["kit"].read_bytes(), "application/zip", Content_Disposition=disposition)
 
+    def fleet(self, url):
+        """Which worker the orchestrator expects: the laptops' updaters follow it (pyfac_fog/updater.py)."""
+        answer = orchestrator.fleet_version()
+        return self.send(200 if answer else 503, answer or {"error": "the orchestrator doesn't answer"})
+
     def join(self, url):
         try:
             body = self.read_json(4096)
@@ -245,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 UUID = r"([0-9a-f-]{36})"
-PUBLIC_GET = [(r"/join", Handler.join_page), (r"/kit\.zip", Handler.kit)]
+PUBLIC_GET = [(r"/join", Handler.join_page), (r"/kit\.zip", Handler.kit), (r"/api/fleet", Handler.fleet)]
 PUBLIC_POST = [(r"/api/join", Handler.join)]
 APPS_POST = [(r"/internal/auth/verify", Handler.verify_sign_in)]
 LOCAL_GET = [
