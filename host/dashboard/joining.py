@@ -19,6 +19,7 @@ _wrong_codes: dict[str, list[float]] = {}  # per client address, for the rate li
 _throttle = accounts.Throttle()  # wrong passwords
 
 CODE_ATTEMPTS_PER_MINUTE = 8
+INVITE_DAYS = 14
 
 
 def join_answer(body: dict, client: str) -> tuple[int, dict]:
@@ -59,21 +60,21 @@ def join_answer(body: dict, client: str) -> tuple[int, dict]:
 
 
 def invite(name: str) -> str:
-    """One person's invite file: one-time tokens for 24 hours (the orchestrator keeps only their hashes) and the CA
+    """One person's invite file: one-time tokens for 14 days (the orchestrator keeps only their hashes) and the CA
     their laptop checks the orchestrator against. Read by join.ps1 -Invite and join.sh --invite."""
     if not NAME.match(name):
         raise ValueError("the name: letters, digits and dashes only")
     if not CONFIG["ca"].exists():
         raise ValueError("the orchestrator isn't started yet")
     lines = [
-        f"# PYFAC fog invite for {name}, made {time.strftime('%Y-%m-%d %H:%M')}. Works once, for 24 hours.",
+        f"# PYFAC fog invite for {name}, made {time.strftime('%Y-%m-%d %H:%M')}. Works once, for {INVITE_DAYS} days.",
         "# Keep it to yourself: whoever has it can join as you. Join with:  .\\join.ps1 -Invite <this file>"
         "   (macOS, Linux: ./join.sh --invite <this file>)",
         f"ORCHESTRATOR={CONFIG['host_ip']}",
         f"TLS_NAME={CONFIG['tls_name']}",
         f"NAME={name}",
-        f"LLM_TOKEN={orchestrator.enroll_token(f'{name}-llm', 86400)}",
-        f"EMBED_TOKEN={orchestrator.enroll_token(f'{name}-embed', 86400)}",
+        f"LLM_TOKEN={orchestrator.enroll_token(f'{name}-llm', INVITE_DAYS * 86400)}",
+        f"EMBED_TOKEN={orchestrator.enroll_token(f'{name}-embed', INVITE_DAYS * 86400)}",
     ]
     if (CONFIG["session_port"], CONFIG["enroll_port"]) != ("8443", "8444"):
         lines += [f"ORCHESTRATOR_PORT={CONFIG['session_port']}", f"ORCHESTRATOR_ENROLL_PORT={CONFIG['enroll_port']}"]

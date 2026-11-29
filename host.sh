@@ -2,7 +2,7 @@
 # Runs the class fog on this macOS or Linux laptop, all in Docker: one command (Windows: host.ps1).
 #   ./host.sh                   start (or restart) everything, then open the dashboard. The images are the stable
 #                               build on GHCR, and the updater keeps the host on it (every push to main)
-#   ./host.sh invite ali        ali's invite, host/invites/ali.invite: hand it over yourself; works once, for 24 hours
+#   ./host.sh invite ali        ali's invite, host/invites/ali.invite: hand it over yourself; works once, within 14 days
 #   ./host.sh account add ali   an account for the admin app and the recruiting site; its password is shown once
 #                               (also: account reset|disable|enable|remove <name>, account list). The first start
 #                               makes the owner, "admin" (admin@fog.local), and shows its password.
@@ -112,7 +112,7 @@ case "$CMD" in
     curl -fsS -m 15 -X POST -H "Content-Type: application/json" -d "{\"name\":\"$NAME\"}" "$DASHBOARD/api/invite" -o "host/invites/$NAME.invite" \
       || fail "No invite (is the host running? ./host.sh status)."
     printf '\033[32mInvite for %s in host/invites/%s.invite\033[0m\n' "$NAME" "$NAME"
-    echo "  Hand it over yourself; it works once, for 24 hours. $NAME runs, in the kit's folder:"
+    echo "  Hand it over yourself; it works once, within 14 days. $NAME runs, in the kit's folder:"
     echo "    ./join.sh --invite ./$NAME.invite     (Windows: .\\join.ps1 -Invite .\\$NAME.invite)"
     ;;
   account)

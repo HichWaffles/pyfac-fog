@@ -18,6 +18,8 @@ from orchestrator import pipeline, qos, skill_links
 from orchestrator.runtime import App
 
 log = logging.getLogger("api")
+# An enrollment token is one-time and only its hash is stored; an invite handed over in person may wait two weeks.
+MAX_ENROLLMENT_TTL_S = 14 * 86400
 
 
 class ReextractBatch(BaseModel):
@@ -205,6 +207,7 @@ def build_api(app: App) -> FastAPI:
         region: str = Form("tn"),
         ttl_s: int = Form(3600),
     ):
+        ttl_s = max(60, min(ttl_s, MAX_ENROLLMENT_TTL_S))
         token = secrets.token_urlsafe(24)
         async with app.pool.acquire() as conn:
             await conn.execute(
@@ -215,9 +218,9 @@ def build_api(app: App) -> FastAPI:
                 trust_tier,
                 region,
                 display_name,
-                dt.datetime.now(dt.UTC) + dt.timedelta(seconds=min(ttl_s, 86400)),
+                dt.datetime.now(dt.UTC) + dt.timedelta(seconds=ttl_s),
             )
-        return {"token": token, "expires_in_s": min(ttl_s, 86400)}
+        return {"token": token, "expires_in_s": ttl_s}
 
     @api.get("/admin/nodes", dependencies=[Depends(require_key)])
     async def nodes():

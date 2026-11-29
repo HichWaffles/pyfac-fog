@@ -57,3 +57,14 @@ def test_invites_only_turns_the_code_off(made, monkeypatch):
     monkeypatch.setitem(CONFIG, "invites_only", True)
     assert join("4821", "ali", "10.0.0.5", llm=True)[0] == 403
     assert made == []
+
+
+def test_an_invite_lasts_fourteen_days(made, monkeypatch):
+    from orchestrator.api import MAX_ENROLLMENT_TTL_S
+
+    asked: dict[str, int] = {}
+    monkeypatch.setattr(orchestrator, "enroll_token", lambda name, ttl_s=3600: asked.setdefault(name, ttl_s) and "t")
+    text = joining.invite("ali")
+    assert asked == {"ali-llm": 14 * 86400, "ali-embed": 14 * 86400}
+    assert max(asked.values()) <= MAX_ENROLLMENT_TTL_S, "the orchestrator would cut it short"
+    assert "Works once, for 14 days." in text and text.rstrip().endswith("-----END CERTIFICATE-----")

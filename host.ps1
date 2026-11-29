@@ -9,7 +9,7 @@
                                  build: every push to main reaches it within minutes, without cutting a CV short.
   .\host.ps1 -Build              the images built from this folder instead (development); updates are then off
   .\host.ps1 invite -Name ali    ali's invite, host\invites\ali.invite: hand it over yourself (USB, AirDrop, in
-                                 person). Ali runs: .\join.ps1 -Invite .\ali.invite. Works once, for 24 hours.
+                                 person). Ali runs: .\join.ps1 -Invite .\ali.invite. Works once, within 14 days.
   .\host.ps1 account -Name ali   an account for the admin app and the recruiting site (username and password):
                                  its password is shown once. -Action reset | disable | enable | remove; -Action list.
                                  The first start makes the owner, "admin" (admin@fog.local), and shows its password.
@@ -180,7 +180,7 @@ switch ($Command) {
     } catch { Fail "No invite: $($_.ErrorDetails.Message)" }
     [System.IO.File]::WriteAllText($file, $text)
     Write-Host "Invite for $Name in $file" -ForegroundColor Green
-    Write-Host "  Hand it over yourself; it works once, for 24 hours. $Name runs, in the kit's folder:"
+    Write-Host "  Hand it over yourself; it works once, within 14 days. $Name runs, in the kit's folder:"
     Write-Host "    powershell -ExecutionPolicy Bypass -File .\join.ps1 -Invite .\$Name.invite"
     Write-Host "    ./join.sh --invite ./$Name.invite          (macOS, Linux)"
   }

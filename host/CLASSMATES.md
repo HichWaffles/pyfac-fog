@@ -64,6 +64,6 @@ docker compose down --rmi all -v    # removes the images and the downloaded mode
 |---|---|
 | Docker isn't running | Start Docker Desktop, wait for "Engine running", rerun |
 | Can't reach the orchestrator | Same Wi-Fi as the host? Ask the host for their Wi-Fi address and join again with it: `.\join.ps1 -Invite .\ali.invite -Ip 192.168.x.y` (`--ip` on macOS, Linux). Still nothing: their firewall may be closed |
-| refused by the orchestrator | Your invite was already used or has expired (24 hours): ask the host for a new one, then `.\fog.ps1 leave` and join again |
+| refused by the orchestrator | Your invite was already used or has expired (14 days): ask the host for a new one, then `.\fog.ps1 leave` and join again |
 | certificate expired (offline more than a day) | A laptop's certificate lasts 24 hours and renews only while it is connected. Ask the host for a new invite and join with it (`.\join.ps1 -Invite .\<name>.invite`): the worker enrolls again by itself. If it still says expired, `.\fog.ps1 leave` and join again |
 | Not connected after 20 minutes | `.\fog.ps1 logs` and show the host |

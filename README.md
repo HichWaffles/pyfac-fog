@@ -22,7 +22,7 @@ Then, for each friend:
 .\host.ps1 invite -Name ali      # host\invites\ali.invite   (./host.sh invite ali)
 ```
 
-Give the file to that friend yourself (USB, AirDrop, chat). It works once, for 24 hours.
+Give the file to that friend yourself (USB, AirDrop, chat). It works once, within 14 days.
 
 ### Each friend's laptop
 

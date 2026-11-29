@@ -24,7 +24,7 @@ export function Invite() {
       URL.revokeObjectURL(url);
       setMsg(
         <>
-          Saved <b className="font-medium text-white">{name}.invite</b>. Valid 24 h, one use.
+          Saved <b className="font-medium text-white">{name}.invite</b>. Valid 14 days, one use.
         </>,
       );
       setName("");

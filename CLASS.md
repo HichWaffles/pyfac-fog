@@ -45,7 +45,7 @@ the address). It holds no secret. They unzip it and, ideally the night before, r
 ```
 
 Or on the orchestrator view: **Invite a laptop**. Give the file to that person yourself (USB stick, AirDrop, in
-person). It holds their one-time tokens, valid 24 hours (the host keeps only their hashes), and the certificate their
+person). It holds their one-time tokens, valid 14 days (the host keeps only their hashes), and the certificate their
 laptop checks your host against. They run, from the kit's folder:
 
 ```powershell
