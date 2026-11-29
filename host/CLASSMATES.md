@@ -50,6 +50,7 @@ laptop is doing. **Pause** there any time you need it; it finishes what it start
 
 Your laptop **updates itself** while it's in the fleet: when a new release comes out, it pauses, finishes the
 tasks it's running, switches to the new release and takes work again. Nothing to do. Your page shows the release.
+If the host's screen still calls your laptop **outdated** a few minutes after a release, run `.\fog.ps1 update`.
 
 ## After
 
