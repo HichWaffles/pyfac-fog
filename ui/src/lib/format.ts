@@ -125,3 +125,8 @@ export const embedOnly = (types?: string[]) => (types || []).every((t) => t === 
 export function releaseText(release?: string | null): string {
   return release ? release.slice(0, 7) : "local build";
 }
+
+/** A worker version (a fingerprint of the laptop worker's code): its first 7 characters; none = a local build. */
+export function versionText(version?: string | null): string {
+  return version ? version.slice(0, 7) : "local build";
+}

@@ -260,16 +260,28 @@ def test_healthy_waits_for_a_steady_run():
     assert u.healthy("c-old", steady_s=0) is False
 
 
-# the orchestrator's side: a laptop on another release gets no work
-def test_release_gate():
+def test_one_line_per_round_also_when_nothing_changed():
+    from pyfac_fog.updater import summary
+
+    services = ["status-ui", "worker-embed", "worker-llm"]
+    assert summary({"status-ui": "current", "worker-embed": "current", "worker-llm": "current"}, services) == (
+        "all current (3 checked)"
+    )
+    assert summary({"worker-embed": "updated", "worker-llm": "current"}, services) == (
+        "worker-embed updated, worker-llm current; not running here: status-ui"
+    )
+
+
+# the orchestrator's side: a laptop on another worker version gets no work; another commit alone changes nothing
+def test_worker_gate():
     from orchestrator import qos
 
-    caps = {"task_types": ["extract"], "release": "a" * 40}
-    assert qos.release_compatible(caps, "") == (caps, None)  # a local build checks nothing
-    assert qos.release_compatible(caps, "a" * 40) == (caps, None)
-    marked, why = qos.release_compatible(caps, "b" * 40)
+    caps = {"task_types": ["extract"], "release": "1" * 40, "worker_version": "a" * 12}
+    assert qos.worker_compatible(caps, "") == (caps, None)  # a local build checks nothing
+    assert qos.worker_compatible(caps, "a" * 12) == (caps, None), "same worker, whatever the commit"
+    marked, why = qos.worker_compatible(caps, "b" * 12)
     assert why and "aaaaaaa" in why and "bbbbbbb" in why and marked["outdated"] == why
-    assert qos.release_compatible({"task_types": ["extract"]}, "b" * 40)[1].startswith("outdated: runs release unknown")
+    assert qos.worker_compatible({"task_types": ["extract"]}, "b" * 12)[1].startswith("outdated: runs worker unknown")
     node = qos.NodeView(id="n", trust_tier="trusted", capabilities=marked, max_concurrency=1)
     task = qos.TaskView(id="t", type="extract", work_units=1)
     assert qos.supports(node, task) is False
@@ -281,8 +293,10 @@ async def test_drain_ends_when_the_orchestrator_is_back(tmp_path, monkeypatch):
     from test_control import make_agent
 
     monkeypatch.setenv("FOG_BUILD", "c" * 40)
+    monkeypatch.setenv("WORKER_VERSION", "d" * 12)
     agent = make_agent(tmp_path)
     assert agent.capabilities()["release"] == "c" * 40 and agent.status()["release"] == "c" * 40
+    assert agent.capabilities()["worker_version"] == "d" * 12 and agent.status()["worker_version"] == "d" * 12
     agent.out = asyncio.Queue()
     agent.paused = True  # what the orchestrator's drain leaves
     task = asyncio.create_task(agent._heartbeats(3600))
@@ -295,3 +309,18 @@ async def test_drain_ends_when_the_orchestrator_is_back(tmp_path, monkeypatch):
     await asyncio.sleep(0.05)
     task.cancel()
     assert agent.paused is True
+
+
+def test_the_worker_version_covers_the_workers_files_only():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "docker" / "worker_version.py"
+    spec = importlib.util.spec_from_file_location("worker_version", path)
+    wv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(wv)
+    version = wv.worker_version()
+    assert len(version) == 12 and int(version, 16) >= 0 and wv.worker_version() == version
+    listed = {f for f in wv.WORKER_FILES if not f.startswith(":")}
+    assert {"pyfac_fog/agent.py", "extractor/core", "docker/Dockerfile"} <= listed
+    assert not any(f.startswith(("host", "pyfac_fog/updater", "README")) for f in listed)

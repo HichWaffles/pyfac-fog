@@ -1,5 +1,5 @@
 // Every laptop worker in full: state, model and machine, load, scores, per-task-type statistics, and Revoke.
-import { ago, machine, modelText, releaseText } from "../lib/format";
+import { ago, machine, modelText, releaseText, versionText } from "../lib/format";
 import { colorOf, Empty, Status, type Tone } from "../lib/ui";
 import type { AdminState, LiveNode } from "../types";
 
@@ -61,7 +61,7 @@ export function Laptops({ s, onChange }: { s: AdminState; onChange: () => void }
                     agent {o?.agent_version || "?"} · seen {ago(o?.last_seen_s)} ago
                   </span>
                   <span className={`small font-mono ${n.outdated ? "!text-red-300" : ""}`}>
-                    release {releaseText(n.release)}
+                    release {releaseText(n.release)} · worker {versionText(n.worker_version)}
                     {n.outdated ? " (outdated)" : ""}
                   </span>
                 </td>

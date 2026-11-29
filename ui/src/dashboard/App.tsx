@@ -2,13 +2,13 @@
 // which laptop did each step.
 import { createRoot } from "react-dom/client";
 import "../styles.css";
-import { dur, embedOnly, machine, modelText, plural, releaseText, stepLabel, ts } from "../lib/format";
+import { dur, embedOnly, machine, modelText, plural, stepLabel, ts, versionText } from "../lib/format";
 import { Dispatch, Empty, getJson, Notice, Panel, Shell, Stat, Status, Title, usePoll, type Tone } from "../lib/ui";
 import type { ClassJob, ClassState, LiveNode } from "../types";
 
 function laptopState(n: LiveNode): [Tone, string, string] {
   if (n.status === "revoked") return ["bad", "revoked", ""];
-  if (n.outdated) return ["bad", "outdated", `release ${releaseText(n.release)}: updating, no work until then`];
+  if (n.outdated) return ["bad", "outdated", `worker ${versionText(n.worker_version)}: updating, no work until then`];
   if (n.excluded) return ["bad", "gets no work", n.excluded];
   if (n.status === "offline") return ["bad", "not reachable", ""];
   if (n.status === "suspect") return ["warn", "not answering", ""];

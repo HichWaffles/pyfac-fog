@@ -12,7 +12,8 @@ COPY ui/ ./
 RUN npm run build -- status
 
 FROM ${NODE_IMAGE}
-COPY pyfac_fog /app/pyfac_fog
+# Only what the worker runs: docker/worker_version.py fingerprints these same files.
+COPY pyfac_fog/__init__.py pyfac_fog/agent.py pyfac_fog/control.py /app/pyfac_fog/
 COPY --from=ui /ui/dist/status.html /app/pyfac_fog/status.html
 
 # The status page's port inside the container; docker-compose.yml publishes it on the laptop's 127.0.0.1 only.
@@ -22,4 +23,6 @@ EXPOSE 7801
 # The commit this image was built from (CI sets it). Last, so a new commit changes only this.
 ARG FOG_BUILD=""
 ENV FOG_BUILD=${FOG_BUILD}
+ARG WORKER_VERSION=""
+ENV WORKER_VERSION=${WORKER_VERSION}
 ENTRYPOINT ["python", "-m", "pyfac_fog.agent"]

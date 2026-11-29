@@ -199,6 +199,7 @@ async def overview(app) -> dict:
         "mode": s.mode,
         "pipeline_version": s.pipeline_version,
         "release": s.fog_build or None,
+        "worker_version": s.worker_version or None,
         "generated_at": dt.datetime.now(dt.UTC).isoformat(),
         "workers_available": app.workers_available(),
         "jobs": {

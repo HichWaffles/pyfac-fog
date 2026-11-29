@@ -1,6 +1,6 @@
 // The overview tab: what needs attention, the numbers, health, work in progress, dispatch, the selected job's graph,
 // every job, the laptops, and the scheduler's decisions.
-import { ago, clock, dur, releaseText, ts } from "../lib/format";
+import { ago, clock, dur, releaseText, ts, versionText } from "../lib/format";
 import { colorOf, Dispatch, Empty, Panel, Pill, Refreshed, Stat, Status } from "../lib/ui";
 import type { AdminState } from "../types";
 import { Invite } from "./Invite";
@@ -29,7 +29,7 @@ function problems(s: AdminState): string[] {
   for (const n of s.nodes || []) {
     if (n.outdated)
       out.push(
-        `${n.name} runs release ${releaseText(n.release)}, the host ${releaseText(o.release)}: no work until its updater brings it along (or on it: fog update).`,
+        `${n.name} runs worker ${versionText(n.worker_version)}, the host expects ${versionText(o.worker_version)}: no work until its updater brings it along (or on that laptop: fog update).`,
       );
     else if (n.excluded) out.push(`${n.name}: gets no work (${n.excluded}).`);
     if (n.status === "suspect") out.push(`${n.name}: not answering (missed heartbeats or failing).`);

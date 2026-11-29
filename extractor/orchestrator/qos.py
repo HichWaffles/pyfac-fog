@@ -269,16 +269,17 @@ def hardware_factor(caps: dict, task_type: str) -> float:
     return max(0.05, min(2.0, f * QUANT_SPEED.get(quant, 1.0)))
 
 
-def release_compatible(caps: dict, ours: str) -> tuple[dict, str | None]:
-    """A laptop on another release (commit) than the orchestrator's gets no task at all (it's marked `outdated`, which
-    `supports` honours): with every push to main deployed, laptop and orchestrator always run the same commit. With
-    no release of our own (a local build, development), nothing is checked."""
-    theirs = str(caps.get("release") or "")
+def worker_compatible(caps: dict, ours: str) -> tuple[dict, str | None]:
+    """A laptop running another worker than the one this orchestrator expects gets no task at all (it's marked
+    `outdated`, which `supports` honours). The version is a fingerprint of the worker's code, so only a release that
+    changes the worker sidelines laptops, until their updaters bring them along. With no version of our own (a
+    local build), nothing is checked."""
+    theirs = str(caps.get("worker_version") or "")
     if not ours or theirs == ours:
         return caps, None
     why = (
-        f"outdated: runs release {theirs[:7] or 'unknown'}, the host runs {ours[:7]}; "
-        "it gets no work until its updater brings it to the new release"
+        f"outdated: runs worker {theirs[:7] or 'unknown'}, the host expects {ours[:7]}; "
+        "it gets no work until its updater brings it to the new worker"
     )
     return caps | {"outdated": why}, why
 

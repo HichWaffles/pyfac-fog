@@ -157,7 +157,7 @@ services:
       context: ..
       dockerfile: docker/updater.Dockerfile
     image: ${FOG_IMAGE_REGISTRY:-ghcr.io/hichwaffles}/pyfac-fog-updater:${FOG_IMAGE_TAG:-stable}
-    restart: unless-stopped
+    restart: always                     # back whenever Docker starts, even after a stop
     environment:
       UPDATES: ${UPDATES:-on}                # off: it only says so, and changes nothing
       UPDATE_PROJECT: pyfac-class

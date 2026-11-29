@@ -14,8 +14,8 @@ Every UPDATE_INTERVAL_S, for each service in UPDATE_SERVICES (in that order), it
    comes back: a bad build never leaves a machine without its service;
 4. resume: a worker it paused takes work again (a pause its owner set stays).
 
-The orchestrator gives work only to laptops on its own build, so a laptop left behind is visible (the dashboard shows
-every build) and idle until this brings it along.
+The orchestrator gives work only to laptops on the worker version it expects (docker/worker_version.py), so a
+laptop left behind is visible (the dashboard shows every version) and idle until this brings it along.
 
 It talks to the Docker engine through /var/run/docker.sock, which is root on this machine: so it only ever pulls the
 image its containers already name, and only for the services listed. Configuration (environment):
@@ -262,8 +262,19 @@ class Updater:
         return out
 
 
+def summary(result: dict[str, str], services: list[str]) -> str:
+    """One line per round, also when nothing changed: an updater that stops logging has stopped."""
+    missing = [s for s in services if s not in result]
+    if all(v == "current" for v in result.values()):
+        line = f"all current ({len(result)} checked)"
+    else:
+        line = ", ".join(f"{k} {v}" for k, v in result.items())
+    return line + (f"; not running here: {', '.join(missing)}" if missing else "")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s updater %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per Docker call would bury the updates
     env = os.environ
     if env.get("UPDATES", "on").strip().lower() in ("off", "false", "0", "no"):
         log.info(
@@ -283,9 +294,7 @@ def main() -> None:
     log.info("following %s for %s, every %.0f s", updater.project, ", ".join(updater.services), interval)
     time.sleep(30)  # let the stack settle after a start
     while True:
-        result = updater.check()
-        if any(v != "current" for v in result.values()):
-            log.info("%s", ", ".join(f"{k} {v}" for k, v in result.items()))
+        log.info("%s", summary(updater.check(), updater.services))
         time.sleep(interval * random.uniform(0.85, 1.15))
 
 

@@ -1,18 +1,22 @@
 # Continuous deployment: every push to main is tested, built and released to every machine of the fog.
 #
 #   1. tests      the whole suite (tests.yml)
-#   2. images     every image, built with the commit baked in (FOG_BUILD) and pushed as sha-<commit>:
+#   2. images     every image, pushed as sha-<commit>, with the commit baked in (FOG_BUILD):
 #                   ghcr.io/<owner>/pyfac-class-orchestrator   host/orchestrator.Dockerfile  (the host's orchestrator)
 #                   ghcr.io/<owner>/pyfac-class-dashboard      host/Dockerfile               (dashboard, join desk, kit)
+#                   ghcr.io/<owner>/pyfac-fog-updater          docker/updater.Dockerfile
+#                 and the laptop's images, which carry the worker version (WORKER_VERSION, docker/worker_version.py:
+#                 a fingerprint of the files they are built from):
 #                   ghcr.io/<owner>/pyfac-fog-llm              extractor/node/Dockerfile + docker/Dockerfile
 #                   ghcr.io/<owner>/pyfac-fog-embed            extractor/node/Dockerfile.embed + docker/Dockerfile
 #                   ghcr.io/<owner>/pyfac-fog-status           docker/status-ui.Dockerfile   (a laptop's own page)
-#                   ghcr.io/<owner>/pyfac-fog-updater          docker/updater.Dockerfile
-#   3. release    only once all of them are built: each sha-<commit> is tagged `stable` (and `latest`). The updaters on
-#                 the host and on every laptop follow `stable` (pyfac_fog/updater.py): within a few minutes everyone
-#                 runs this commit, and the orchestrator gives work only to laptops on its own build.
+#                 A laptop image is built only for a new worker version; otherwise the one already built for it
+#                 (tag worker-<version>) is reused, so the laptops' updaters find nothing to do.
+#   3. release    only once all of them are pushed: each sha-<commit> is tagged `stable` (and `latest`). The updaters on
+#                 the host and on every laptop follow `stable` (pyfac_fog/updater.py). The orchestrator gives work only
+#                 to laptops on the worker version it expects, so only a push that changes the worker sidelines them,
+#                 for the few minutes their updaters take.
 #
-# The layers are cached between runs (GitHub's cache), so a commit that changes little makes laptops download little.
 # Once, by hand: make each package public (GitHub → the package → Package settings → Change visibility → Public), so
 # laptops and the host download them without logging in. Until then they build the images themselves.
 name: deploy
@@ -35,8 +39,17 @@ jobs:
   tests:
     uses: ./.github/workflows/tests.yml
 
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      worker: ${{ steps.v.outputs.worker }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "worker=$(python3 docker/worker_version.py)" >> "$GITHUB_OUTPUT"
+
   images:
-    needs: tests
+    needs: [tests, version]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: true
@@ -46,16 +59,21 @@ jobs:
             dockerfile: host/orchestrator.Dockerfile
           - image: pyfac-class-dashboard
             dockerfile: host/Dockerfile
-          - image: pyfac-fog-status
-            dockerfile: docker/status-ui.Dockerfile
           - image: pyfac-fog-updater
             dockerfile: docker/updater.Dockerfile
+          - image: pyfac-fog-status
+            dockerfile: docker/status-ui.Dockerfile
+            laptop: true
           - image: pyfac-fog-llm
             dockerfile: docker/Dockerfile
             base: extractor/node/Dockerfile
+            laptop: true
           - image: pyfac-fog-embed
             dockerfile: docker/Dockerfile
             base: extractor/node/Dockerfile.embed
+            laptop: true
+    env:
+      WORKER_VERSION: ${{ needs.version.outputs.worker }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -70,10 +88,21 @@ jobs:
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "image=ghcr.io/$owner/${{ matrix.image }}" >> "$GITHUB_OUTPUT"
           echo "base=ghcr.io/$owner/${{ matrix.image }}-base" >> "$GITHUB_OUTPUT"
+      # A laptop image already built for this worker version is reused as is: same image, so nothing to update.
+      - name: Already built for worker ${{ env.WORKER_VERSION }}?
+        id: reuse
+        if: matrix.laptop
+        run: |
+          name="${{ steps.names.outputs.image }}"
+          if docker buildx imagetools inspect "$name:worker-$WORKER_VERSION" >/dev/null 2>&1; then
+            docker buildx imagetools create -t "$name:sha-${GITHUB_SHA}" "$name:worker-$WORKER_VERSION"
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            echo "${{ matrix.image }}: worker $WORKER_VERSION unchanged, reused" >> "$GITHUB_STEP_SUMMARY"
+          fi
       # A laptop worker is the extractor's node image with the fog's layer on it: the node image first (its own
       # package, never pulled by laptops), then the layer, FROM it.
       - name: The node image
-        if: matrix.base
+        if: matrix.base && steps.reuse.outputs.hit != 'true'
         uses: docker/build-push-action@v6
         with:
           context: extractor
@@ -83,14 +112,18 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}-base
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-base
       - name: The image
+        if: steps.reuse.outputs.hit != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           push: true
-          tags: ${{ steps.names.outputs.image }}:sha-${{ github.sha }}
+          tags: |
+            ${{ steps.names.outputs.image }}:sha-${{ github.sha }}
+            ${{ matrix.laptop && format('{0}:worker-{1}', steps.names.outputs.image, env.WORKER_VERSION) || '' }}
           build-args: |
             FOG_BUILD=${{ github.sha }}
+            WORKER_VERSION=${{ env.WORKER_VERSION }}
             ${{ matrix.base && format('NODE_IMAGE={0}:sha-{1}', steps.names.outputs.base, github.sha) || '' }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
@@ -99,7 +132,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   release:
-    needs: images
+    needs: [images, version]
     runs-on: ubuntu-latest
     steps:
       - uses: docker/setup-buildx-action@v3
@@ -115,4 +148,4 @@ jobs:
             name="ghcr.io/$owner/$image"
             docker buildx imagetools create -t "$name:stable" -t "$name:latest" "$name:sha-${GITHUB_SHA}"
           done
-          echo "Released ${GITHUB_SHA::7}: the host and the laptops pick it up within a few minutes." >> "$GITHUB_STEP_SUMMARY"
+          echo "Released ${GITHUB_SHA::7}, worker ${{ needs.version.outputs.worker }}: the host and the laptops pick it up within a few minutes." >> "$GITHUB_STEP_SUMMARY"

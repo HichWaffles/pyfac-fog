@@ -89,6 +89,7 @@ def build_api(app: App) -> FastAPI:
             "nodes": sum(1 for n in app.nodes.values() if n.status == "active"),
             "mode": settings.mode,
             "release": settings.fog_build or None,
+            "worker_version": settings.worker_version or None,
         }
 
     @api.post("/v1/jobs", status_code=202, dependencies=[Depends(require_key)])
@@ -245,6 +246,7 @@ def build_api(app: App) -> FastAPI:
                     "hardware": caps.get("hardware"),
                     "excluded": caps.get("outdated") or caps.get("no_llm") or caps.get("no_embedding"),
                     "release": caps.get("release") or None,
+                    "worker_version": caps.get("worker_version") or None,
                     "outdated": bool(caps.get("outdated")),
                     "scores": qos.node_scores(v, [n.view for n in app.nodes.values()]),
                     "stats": {

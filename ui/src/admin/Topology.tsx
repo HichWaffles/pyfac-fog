@@ -15,7 +15,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { modelText, releaseText } from "../lib/format";
+import { modelText, releaseText, versionText } from "../lib/format";
 import { colorOf, Panel } from "../lib/ui";
 import type { LiveNode } from "../types";
 
@@ -127,7 +127,7 @@ const ABOUT: Record<string, { title: string; text: ReactNode }> = {
   },
   update: {
     title: "GitHub → the updaters: new releases",
-    text: "HTTPS to GitHub's registry (GHCR), every two minutes or so: every push to main is tested, built and tagged stable. The host's updater swaps the dashboard, then the orchestrator, which first finishes the steps it runs (laptops keep theirs and deliver them when it's back). Each laptop has its own updater: it pauses a worker, waits for its tasks, swaps it and resumes it. A laptop on another release than the host's gets no work until then (Overview shows each one's release).",
+    text: "HTTPS to GitHub's registry (GHCR), every two minutes or so: every push to main is tested, built and tagged stable. The host's updater swaps the dashboard, then the orchestrator, which first finishes the steps it runs (laptops keep theirs and deliver them when it's back). Each laptop has its own updater: it pauses a worker, waits for its tasks, swaps it and resumes it. Laptop images change only when the laptops' code does; a laptop on another worker version than the host expects gets no work until then (Overview shows each one's version).",
   },
   ollama: {
     title: "Worker → its model server",
@@ -282,7 +282,9 @@ function build(nodes: LiveNode[]) {
         ? "search vectors"
         : "reads CVs";
       const live = w.status === "active";
-      const release = `${w.outdated ? "outdated: " : "release "}${releaseText(w.release)}`;
+      const release = w.outdated
+        ? `outdated worker ${versionText(w.worker_version)}`
+        : `release ${releaseText(w.release)}`;
       N.push({
         id: `w:${w.id}`,
         type: "box",

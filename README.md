@@ -52,8 +52,10 @@ without cutting work short:
 - A laptop pauses its worker, waits for the worker's tasks, swaps the worker and resumes it.
 - The host's orchestrator finishes its own steps first. Laptops keep their results and deliver them when it's back.
 
-A laptop on another release than the host's gets no work until it catches up. Overview and Topology show each one's
-release, marked *outdated* when it's behind. By hand: `.\fog.ps1 update` on a laptop, or `.\host.ps1 -Build` for a
+A laptop running another **worker version** than the host expects gets no work until it catches up. The worker
+version is a fingerprint of the laptop's code, so only a push that changes the worker sidelines the laptops; a push
+that only changes the host, the docs or the other pages leaves them working. Overview and Topology show each laptop's
+release and worker version, marked *outdated* when it's behind. By hand: `.\fog.ps1 update` on a laptop, or `.\host.ps1 -Build` for a
 host built from this folder (development; updates are off then).
 
 **Accounts** for the admin app and the recruiting site: a username and password each, not Google (which can't
@@ -110,19 +112,23 @@ npm install && npm run format                                     # TypeScript i
 `.github/workflows/deploy.yml`, on every push to main:
 
 1. **Tests.** `tests.yml` runs them, against Postgres.
-2. **Images.** Every image is built with the commit baked in (`FOG_BUILD`) and pushed as `sha-<commit>`:
+2. **Images.** Every image is pushed as `sha-<commit>`, with the commit baked in (`FOG_BUILD`):
    - `pyfac-class-orchestrator`: the orchestrator, with the fog's planner and the host's setup inside.
    - `pyfac-class-dashboard`.
-   - `pyfac-fog-llm` and `pyfac-fog-embed`: the laptop workers.
-   - `pyfac-fog-status`: a laptop's page.
    - `pyfac-fog-updater`.
-3. **Release.** Only once every image is built, each one is tagged `stable` (and `latest`).
+   - The laptop's images: `pyfac-fog-llm` and `pyfac-fog-embed` (the workers) and `pyfac-fog-status` (its page).
+     These carry the worker version (`docker/worker_version.py`: a fingerprint of the files they're built from), and
+     are built only when it changes. Otherwise the image already built for that version is reused, so the laptops'
+     updaters find nothing to do.
+3. **Release.** Only once every image is pushed, each one is tagged `stable` (and `latest`).
 
 The updaters follow `stable` (`pyfac_fog/updater.py`):
 
 - They talk to the machine's Docker engine and pull only the images their own containers name.
 - Each new container gets its old container's settings: ports, volumes, GPU and networks.
 - A release that isn't healthy within four minutes is rolled back to the previous one.
+- They log one line per round, also when everything is current: an updater that goes quiet has stopped. They restart
+  with Docker, even after a stop.
 
 The newest push wins: an older run never moves `stable` back. Layers are cached between runs, so a small commit means
 a small download.

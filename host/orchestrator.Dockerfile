@@ -36,5 +36,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
 # changes only this.
 ARG FOG_BUILD=""
 ENV FOG_BUILD=${FOG_BUILD}
+ARG WORKER_VERSION=""
+ENV WORKER_VERSION=${WORKER_VERSION}
 
 ENTRYPOINT ["python", "/fog/planner.py"]

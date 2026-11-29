@@ -207,7 +207,7 @@ class NodeGatewayService(pbg.NodeGatewayServicer):
         caps, no_llm = qos.llm_compatible(caps, self.app.llm_quantizations)
         if no_llm:
             log.warning("node %s (%s): %s", node["display_name"], node_id[:8], no_llm)
-        caps, outdated = qos.release_compatible(caps, self.app.settings.fog_build)
+        caps, outdated = qos.worker_compatible(caps, self.app.settings.worker_version)
         if outdated:
             log.warning("node %s (%s): %s", node["display_name"], node_id[:8], outdated)
         public_key = (

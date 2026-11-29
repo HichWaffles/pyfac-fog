@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     # The build this orchestrator runs (the commit its image was built from, FOG_BUILD, set by CI). A laptop on another
     # build gets no work until it updates (its updater follows the same release). Empty: no check (development).
     fog_build: str = ""
+    # The laptop worker this orchestrator expects (WORKER_VERSION, set by CI: a fingerprint of the files the worker
+    # image is built from, docker/worker_version.py). A laptop on another one gets no work until it updates; a push
+    # that doesn't change the worker leaves the laptops working. Empty: no check (a local build).
+    worker_version: str = ""
     # On shutdown (an update, docker stop), how long to let the steps running on the host itself finish first.
     stop_wait_s: float = 90.0
     embed_digest: str = ""

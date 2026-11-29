@@ -137,9 +137,13 @@ class FogAgent(Agent):
         )
 
     def capabilities(self) -> dict:
-        # release: the commit this image was built from (FOG_BUILD, set by CI): the orchestrator gives work only to
-        # laptops on its own release, and the updater (pyfac_fog/updater.py) keeps this one on the latest.
-        caps = super().capabilities() | {"hardware": self.hardware(), "release": os.environ.get("FOG_BUILD", "")}
+        # worker_version: a fingerprint of this worker's code (set by CI): the orchestrator gives work only to
+        # laptops running the worker it expects; the updater keeps this one on it. release: the commit, for display.
+        caps = super().capabilities() | {
+            "hardware": self.hardware(),
+            "release": os.environ.get("FOG_BUILD", ""),
+            "worker_version": os.environ.get("WORKER_VERSION", ""),
+        }
         if "llm" in caps:
             caps["llm"] = caps["llm"] | self.builds.get(self.args.model, {})
         if "embedder" in caps:
@@ -368,6 +372,7 @@ class FogAgent(Agent):
             "agent_version": AGENT_VERSION,
             "fog_version": FOG_VERSION,
             "release": os.environ.get("FOG_BUILD") or None,
+            "worker_version": os.environ.get("WORKER_VERSION") or None,
         }
 
 

@@ -35,8 +35,10 @@ export interface LiveNode {
   excluded: string | null;
   scores: Scores;
   stats: Record<string, TypeStats>;
-  /** The commit its image was built from; outdated: not the host's, so it gets no work until its updater catches up. */
+  /** The commit its image was built from, for display. */
   release?: string | null;
+  /** A fingerprint of its worker's code; outdated: not the one the host expects, so no work until it updates. */
+  worker_version?: string | null;
   outdated?: boolean;
 }
 
@@ -88,6 +90,7 @@ export interface Overview {
   pipeline_version: string;
   workers_available: boolean;
   release?: string | null;
+  worker_version?: string | null;
   jobs: {
     by_status: Record<string, number>;
     oldest_queued_s: number | null;
@@ -253,4 +256,5 @@ export interface WorkerStatus {
   fog_version?: string;
   peers?: number[];
   release?: string | null;
+  worker_version?: string | null;
 }
